@@ -1026,7 +1026,7 @@ steps:[
    meters:s.mode==="div"?[["Wiper position",Math.round(s.f*100)+"%",true],["Wiper voltage",fV(d.vo),true]]:[["Pot in the loop",fR(Math.round(d.Rp/10)*10),false],["LED current",fI(d.I),d.I>1e-4]],
    now:s.mode==="div"?"With 5 V across the whole track, the wiper picks off a fraction of it: "+Math.round(s.f*100)+"% of the way up gives "+fV(d.vo)+".":"Using only two legs, the pot is just a variable resistor: more resistance in the loop means less current and a dimmer LED."};},
  ctl:[{k:"mode",type:"seg",label:"Use it as",opts:[["div","a voltage divider (3 legs)"],["var","a variable resistor (2 legs)"]]},{k:"f",type:"range",label:"Dial position",min:0,max:1,step:0.01,fmt:function(v){return Math.round(v*100)+"%";}}],
- text:`<p>A <b>potentiometer</b> ("pot") is a resistor track with a <b>sliding contact (the wiper)</b>. Turn the knob and the wiper moves along.</p>
+ text:`<p>A <b>potentiometer</b> ("pot") is a resistor track with a <b>sliding contact (the wiper)</b>. Turn the knob and the wiper moves along. You met the three-leg use in the Voltage dividers module; this step adds the two-leg use and the real part.</p>
 <h3>Three legs: a voltage divider</h3>
 <ul><li>Ends go to 5 V and 0 V.</li><li>The wiper (middle leg) gives <b>any voltage in between</b>.</li><li>Halfway gives half.</li></ul>
 <h3>Two legs: a variable resistor</h3>
@@ -1037,7 +1037,7 @@ steps:[
  diag:function(s){var d=senDiag(s);return {svg:d.svg,meters:[[s.sen==="ldr"?"Light":"Temperature",s.sen==="ldr"?Math.round(s.lvl*100)+"%":s.T+" °C",true],["Sensor resistance",fR(Math.round(d.Rs/10)*10),false],["Output voltage",fV(d.vo),d.vo>2.5]],
    now:"A sensor is a resistor whose value changes. Put it in a voltage divider with a fixed 10 kΩ, and the changing resistance becomes a changing voltage you can read: "+fV(d.vo)+"."};},
  ctl:[{k:"sen",type:"seg",label:"Sensor",opts:[["ldr","LDR (light)"],["ntc","NTC thermistor"]]},{k:"lvl",type:"range",label:"Light",min:0,max:1,step:0.01,fmt:function(v){return Math.round(v*100)+"%";}},{k:"T",type:"range",label:"Temperature",min:0,max:50,step:1,fmt:function(v){return v+" °C";}}],
- text:`<p>Some resistors change value with the world around them.</p>
+ text:`<p>Some resistors change value with the world around them. You built an LDR divider in the Voltage dividers module; here you meet both sensor types.</p>
 <ul><li><b>LDR</b> (light-dependent resistor): about <b>1 kΩ in bright light</b>, 100 kΩ or more in the dark.</li><li><b>NTC thermistor:</b> resistance <b>falls as it warms</b>. (NTC means negative temperature coefficient.) A common one is 10 kΩ at 25 °C.</li></ul>
 <p>A chip such as a microcontroller can't read resistance, only voltage. So put the sensor over a fixed resistor and read the voltage in the middle. That's a divider, and the voltage moves as the sensor changes.</p>
 <p class="hint">Move the sliders and watch the output voltage. Swap sensors with the buttons.</p>
@@ -1293,7 +1293,7 @@ function par(rs){var g=0;rs.forEach(function(r){g+=1/r;});return 1/g;}
 function serDiag(s){
   var V=s.V,R1=s.R1,R2=s.R2,I=V/(R1+R2),v1=I*R1,v2=I*R2,mid=V-v1,k=kf(I,0.12),o="";begin(24,262,V);
   o+=FLAG(200,50,k,"b")+R(200,50,200,115,fR(R1),-1)+W([200,115,200,140],mid)+D(200,128,mid)+R(200,140,200,205,fR(R2),-1)+GND(200,205,k,"b");
-  o+=TAG(214,84,"drop "+fV(v1),"start")+TAG(214,176,"drop "+fV(v2),"start")+TAG(214,132,"middle "+fV(mid),"start")+TAG(100,128,"I = "+fI(I),"start");
+  o+=TAG(214,84,s.hide?"drop ?":"drop "+fV(v1),"start")+TAG(214,176,s.hide?"drop ?":"drop "+fV(v2),"start")+TAG(214,132,s.hide?"middle ?":"middle "+fV(mid),"start")+TAG(100,128,"I = "+fI(I),"start");
   return {svg:finish(o,340,262,50),I:I,v1:v1,v2:v2};
 }
 function parDiag(s,n){
@@ -1358,7 +1358,7 @@ var bank=[
 ];
 
 (MODS.banks=MODS.banks||{}).kirch=bank;
-MODS.push({id:"kirch",n:5,title:"Series, parallel, KCL and KVL",blurb:"What happens when resistors share a path or split it. Voltage dividers, the two Kirchhoff laws, and working through a combined circuit.",mistakes:"Adding too many loads in parallel, mixing up what's shared (current or voltage).",needs:"Voltage, current & resistance",
+MODS.push({id:"kirch",n:5,title:"Series, parallel, KCL and KVL",blurb:"What happens when resistors share a path or split it. How the push is shared in series, how current splits in parallel, the two Kirchhoff laws, and working through a combined circuit.",mistakes:"Adding too many loads in parallel, mixing up what's shared (current or voltage).",needs:"Voltage, current & resistance",
 steps:[
 {title:"Series: one path",part:"Part 1 · Series and parallel",init:{V:9,R1:1000,R2:2200},
  diag:function(s){var d=serDiag(s);return {svg:d.svg,meters:[["Current through R1",fI(d.I),true],["Current through R2",fI(d.I),true],["Total resistance R1 + R2",fR(s.R1+s.R2),false],["Battery ÷ (R1 + R2)",fI(d.I),true]],
@@ -1377,12 +1377,7 @@ steps:[
  ctl:[{k:"V",type:"seg",label:"Battery",opts:VSEL},{k:"R1",type:"seg",label:"R1",opts:RSEL},{k:"R2",type:"seg",label:"R2",opts:RSEL}],
  text:`<p>The current is the same in both resistors. <b>Question: how much of the battery's push does each one use up?</b> (A resistor's <b>drop</b> is the voltage across it, the push it uses up.)</p>
 <ul><li>Ohm's law works on each resistor on its own: drop = I × its resistance.</li><li>I is the same for both, so the drops are in the same ratio as the resistances. The bigger resistor takes the bigger share.</li><li>Watch the two percentage meters. Change R1 and R2 and try to make them differ.</li></ul>
-<p>Put numbers on it. The current is V ÷ (R1 + R2), and R2's drop is that current times R2:</p>
-<div class="formula">V<sub>R2</sub> = V ÷ (R1 + R2) × R2 = V × R2 ÷ (R1 + R2)</div>
-<p>This is the <b>voltage divider</b>. Two resistors in series chop a bigger voltage into a smaller one, and each takes a share equal to its share of the resistance.</p>
-<h3>Worked example</h3>
-<ul><li>9 V battery, R1 = 1 kΩ, R2 = 2.2 kΩ.</li><li>Total = 3.2 kΩ, so R2's share is 2.2 ÷ 3.2 = 0.6875.</li><li>V<sub>R2</sub> = 9 × 0.6875 = <b>6.19 V</b>. R1 gets the other 2.81 V.</li></ul>
-<div class="why"><span class="k">Why it's useful</span>You can make any smaller voltage from a bigger one, and a sensor whose resistance changes becomes a voltage that changes. You'll use this idea again in the parts and bridge modules.</div>
+<p>Splitting a voltage this way is useful enough to get its own module next: <b>Voltage dividers</b>.</p>
 <div class="why"><span class="k">Water version</span>Two narrow pipes in a row. The same flow goes through both. The pump's push is used up along the way, and the narrower pipe uses up more of it.</div>
 <p class="hint">The two drops always add up to the battery. Is that a coincidence? The voltage-law step explains.</p>`},
 
@@ -1462,6 +1457,118 @@ steps:[
 <h3>Build it yourself</h3>
 <p>In a simulator or on a breadboard: 9 V, 1 kΩ and 2.2 kΩ in series. Measure each drop and the current (see the Multimeter module). Then put them in parallel and compare.</p>`}
 ]});
+/* ======================= MODULE: Voltage dividers ======================= */
+function goal(t){return '<div class="why"><span class="k">In this lesson</span>'+t+'</div>';}
+function chk(q,a){return '<details class="reveal"><summary>Check yourself</summary><p><b>Question:</b> '+q+'</p><p><b>Answer:</b> '+a+'</p></details>';}
+function dvStrips(s){
+  var Rs=s.R1+s.R2,V=s.V,I=V/Rs,v1=I*s.R1,v2=I*s.R2,X=20,W=300,o="";
+  function seg(y,a,b,la,lb,tot){var w1=W*a/tot,w2=W*b/tot,r="";
+    r+='<rect x="'+X+'" y="'+y+'" width="'+w1+'" height="24" style="fill:var(--s1)"/><rect x="'+(X+w1)+'" y="'+y+'" width="'+w2+'" height="24" style="fill:var(--s2)"/>';
+    function lt(x,t){return '<text x="'+x+'" y="'+(y+16)+'" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:700">'+t+'</text>';}if(w1>44)r+=lt(X+w1/2,la);if(w2>44)r+=lt(X+w1+w2/2,lb);return r;}
+  o+=T(X,22,"RESISTANCE (width = ohms)","nlbl","start")+seg(30,s.R1,s.R2,"R1 "+fR(s.R1),"R2 "+fR(s.R2),Rs);
+  o+=T(X,86,"VOLTAGE USED UP (width = volts)","nlbl","start")+seg(94,v1,v2,fx(v1,2)+" V",fx(v2,2)+" V",V);
+  o+='<path d="M'+(X+W*s.R1/Rs)+' 56 V94" style="stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3"/>';
+  return svg(340,130,o);
+}
+var DV=[[5,"5 V"],[9,"9 V"],[12,"12 V"]];
+MODS.push({id:"divider",n:3,title:"Voltage dividers",blurb:"How to get a smaller voltage out of a bigger one using two resistors. Build the idea up from a guess, design your own, then see how pots and sensors use it and what goes wrong when you connect something.",mistakes:"Forgetting the load changes the answer, mixing up which resistor is on top.",needs:"Voltage, current & resistance; Series, parallel, KCL and KVL",
+steps:[
+{title:"The problem: you have 9 V, you need less",part:"Lesson 1 · The idea",init:{V:9,ans:false},
+ diag:function(s){var d=serDiag({V:s.V,R1:1000,R2:1000,hide:s.ans===false});return {svg:d.svg,meters:[["Battery",fV(s.V),false],["Both resistors","1 kΩ each",false],["Voltage at the middle point",s.ans===false?"?":fV(s.V/2),s.ans!==false]],
+   now:s.ans===false?"Two equal resistors in series across "+s.V+" V. The middle point is the join between them, measured against the bottom wire (0 V). Make a guess, then tick <b>Show the answer</b>.":"The middle point sits at "+fV(s.V/2)+": exactly half. Each equal resistor uses up half of the "+s.V+" V."};},
+ ctl:[{k:"V",type:"seg",label:"Battery",opts:DV},{k:"ans",type:"tog",label:"Show the answer"}],
+ text:goal("see why we want to turn a big voltage into a smaller one, and make your first prediction.")+`<p>Batteries come in fixed sizes, but parts need different voltages. A 9 V battery can't directly feed something that wants 3 V. <b>How could you get a smaller voltage out of a bigger one, using only resistors?</b></p>
+<p>You already know two facts from the last module:</p>
+<ul><li>In a <b>series</b> loop the same current flows through every resistor.</li><li>Each resistor <b>uses up part of the battery's push</b> (its drop), and the drops add up to the battery voltage.</li></ul>
+<p>So between the two resistors there is a point whose voltage is <b>part-way between</b> the battery and 0 V. Think of height: the top wire is at the battery voltage, the bottom wire is at 0 V, and the join sits on a step in between.</p>
+<ul><li>Here both resistors are the same, 1 kΩ. <b>Guess the voltage at the middle point.</b></li><li>Then tick <b>Show the answer</b> and try a different battery.</li></ul>
+<p>Equal resistors use up equal shares of the push, so the middle sits <b>half-way</b>. This arrangement, two resistors in series with the output taken from the join, is called a <b>voltage divider</b>.</p>
+<div class="why"><span class="k">Water version</span>A tall tank at the top and a drain at the bottom, with two equal narrow pipes in a row. The water pressure half-way down, between the pipes, is half the pressure at the top.</div>`+chk("A 12 V battery drives two equal resistors in series. What is the voltage at the middle?","6 V. Equal resistors use equal shares, so half of 12 V.")},
+
+{title:"Unequal resistors: where does the middle go?",part:"Lesson 2 · Exploring",init:{V:9,R1:1000,R2:1000},
+ diag:function(s){var d=serDiag(s),Rt=s.R1+s.R2;return {svg:d.svg+dvStrips(s),meters:[["Voltage at the middle (R2's drop)",fV(d.v2),true],["R2's share of the resistance",fx(100*s.R2/Rt,0)+" %",false],["R2's share of the voltage",fx(100*d.v2/s.V,0)+" %",false]],
+   now:"R2 is "+fx(100*s.R2/Rt,0)+"% of the total resistance and the middle point is at "+fx(100*d.v2/s.V,0)+"% of the battery voltage: "+fV(d.v2)+". The two bars have the same proportions."};},
+ ctl:[{k:"V",type:"seg",label:"Battery",opts:DV},{k:"R1",type:"seg",label:"R1 (top)",opts:RSEL},{k:"R2",type:"seg",label:"R2 (bottom)",opts:RSEL}],
+ text:goal("find out how the middle voltage depends on the two resistors, by experiment.")+`<p>Now make the resistors different. <b>Question: what moves the middle point up or down?</b> Change one thing at a time and watch the middle voltage and the two bars.</p>
+<ul><li>Make <b>R2</b> (the bottom one) bigger. The middle voltage <b>rises</b>.</li><li>Make <b>R1</b> (the top one) bigger. The middle voltage <b>falls</b>.</li><li>Make them equal again. It returns to half.</li></ul>
+<p>Now look at the two bars. The top bar shows each resistor's share of the <b>resistance</b>. The bottom bar shows each one's share of the <b>voltage</b>. <b>They match every time.</b></p>
+<p>That makes sense. The same current flows through both, so each resistor uses up push in proportion to its resistance. A bigger resistor takes a bigger slice.</p>
+<div class="why"><span class="k">The real words</span>The voltage at the middle is the drop across the <b>bottom</b> resistor, and the drop is that resistor's <b>share</b> of the battery voltage. Its share equals its share of the total resistance.</div>`+chk("R1 = 1 kΩ on top and R2 = 3 kΩ below, on an 8 V battery. What fraction of the resistance is R2, and what is the middle voltage?","R2 is 3 of the 4 kΩ in total, three quarters. So the middle is three quarters of 8 V: 6 V.")},
+
+{title:"Working it out: from the idea to the formula",part:"Lesson 3 · The shortcut",init:{V:9,R1:2200,R2:1000},
+ diag:function(s){var d=serDiag(s),Rt=s.R1+s.R2,v2=s.V*s.R2/Rt;return {svg:d.svg,meters:[["1. Total resistance R1 + R2",fR(Rt),false],["2. Current V ÷ total",fI(d.I),false],["3. Middle = current × R2",fV(d.I*s.R2),true],["Shortcut V × R2 ÷ (R1 + R2)",fV(v2),true]],
+   now:"Total "+fR(Rt)+". Current "+s.V+" ÷ "+Rt+" = "+fI(d.I)+". Middle = "+fI(d.I)+" × "+s.R2+" Ω = "+fV(d.I*s.R2)+". The shortcut formula gives the same answer, "+fV(v2)+"."};},
+ ctl:[{k:"V",type:"seg",label:"Battery",opts:DV},{k:"R1",type:"seg",label:"R1 (top)",opts:RSEL},{k:"R2",type:"seg",label:"R2 (bottom)",opts:RSEL}],
+ text:goal("calculate the middle voltage for any two resistors, and see where the shortcut formula comes from.")+`<p>You can already work out the middle voltage with things you know. Do it in three steps, using the meters:</p>
+<ul><li><b>1. Total resistance.</b> Series resistances add: R1 + R2.</li><li><b>2. Current.</b> Ohm's law on the whole loop: I = V ÷ (R1 + R2).</li><li><b>3. Drop across R2.</b> Ohm's law on R2 alone: I × R2. That is the middle voltage.</li></ul>
+<h3>Worked example</h3>
+<ul><li>9 V battery, R1 = 2.2 kΩ, R2 = 1 kΩ.</li><li>Total = 3.2 kΩ. Current = 9 ÷ 3200 = 2.8 mA.</li><li>Middle = 2.8 mA × 1 kΩ = <b>2.8 V</b>.</li></ul>
+<p>That works, but it is three steps every time. Join the steps up: the middle is I × R2, and I is V ÷ (R1 + R2). So:</p>
+<div class="formula">V<sub>middle</sub> = V × R2 ÷ (R1 + R2)</div>
+<p>It is the same sum written in one line: <b>battery voltage × R2's share of the resistance</b>. The last meter confirms it gives the same answer. Change the values and compare the bottom two meters.</p>
+<p class="hint">You don't need to memorise it. If you forget it, redo the three steps.</p>`+chk("9 V battery, R1 = 6 kΩ, R2 = 3 kΩ. Find the middle voltage using the shortcut.","9 × 3 ÷ (6 + 3) = 3 V. Check with the steps: current 9 ÷ 9000 = 1 mA, then 1 mA × 3 kΩ = 3 V.")},
+
+{title:"Design a divider",part:"Lesson 4 · Try it",init:{V:9,T:3,R1:1000,R2:1000},
+ diag:function(s){var d=serDiag(s),v2=d.v2,ok=Math.abs(v2-s.T)<=0.3;return {svg:d.svg+dvStrips(s),meters:[["Target",fV(s.T),false],["Your middle voltage",fV(v2),ok],["Result",ok?"✓ close enough":(v2>s.T?"too high: make R2 smaller or R1 bigger":"too low: make R2 bigger or R1 smaller"),ok],["Battery current (always flowing)",fI(d.I),false]],
+   now:ok?"Within 0.3 V of "+fV(s.T)+". Real resistors come in set values, so close is good enough. Check the battery current too: it flows all the time, even when nothing uses the output.":"Your middle is "+fV(v2)+", the target is "+fV(s.T)+". Adjust R1 and R2."};},
+ ctl:[{k:"T",type:"seg",label:"Target voltage (from 9 V)",opts:[[3,"3 V"],[4.5,"4.5 V"],[6,"6 V"]]},{k:"R1",type:"seg",label:"R1 (top)",opts:RSEL},{k:"R2",type:"seg",label:"R2 (bottom)",opts:RSEL}],
+ text:goal("choose resistors to make a voltage you want.")+`<p><b>Challenge:</b> your 9 V battery must supply the target voltage at the middle. Pick R1 and R2 until the result says ✓.</p>
+<ul><li>Start with <b>4.5 V</b>. Which pair makes exactly half?</li><li>Then <b>3 V</b>. The middle is a third of the battery. What ratio of R1 to R2 does that need?</li><li>Then <b>6 V</b>, two thirds.</li></ul>
+<p>Look at the pattern. <b>Only the ratio matters.</b> 3 V needs R1 twice as big as R2: 2.2 kΩ and 1 kΩ, or 220 Ω and 100 Ω, give nearly the same voltage. Why choose big or small?</p>
+<ul><li><b>Small resistors</b> let a big current flow through the divider all the time. That wastes battery.</li><li><b>Big resistors</b> waste little, but they make the output weak when you connect something to it. The load step shows this.</li></ul>
+<p>Watch the battery current meter as you pick your pair.</p>`+chk("To get 3 V from 9 V with R2 = 1 kΩ, what should R1 be?","The middle must be a third of the battery, so R2 is a third of the total. That makes R1 twice R2: 2 kΩ. (2.2 kΩ is the nearest standard value and gives 2.8 V.)")},
+
+{title:"A divider you can turn: the potentiometer",part:"Lesson 5 · Dividers in use",init:{p:50},
+ diag:function(s){var Rt=10000,f=s.p/100,v={V:5,R1:Rt*(1-f),R2:Rt*f},d=serDiag(v);return {svg:d.svg,meters:[["Knob position",s.p+" %",false],["Output (the wiper)",fV(5*f),true],["Fraction of the supply",s.p+" %",false]],
+   now:"The knob is at "+s.p+"%, so "+fx(100-s.p,0)+"% of the track is above the wiper and "+s.p+"% is below. The output is "+s.p+"% of 5 V: "+fV(5*f)+"."};},
+ ctl:[{k:"p",type:"range",label:"Turn the knob",min:0,max:100,step:10,fmt:function(v){return v+" %";}}],
+ text:goal("see a divider whose ratio you can change by hand.")+`<p>A <b>potentiometer</b> (a <b>pot</b>) is a resistor with a sliding contact, the <b>wiper</b>, that touches the track. Turning the knob moves the wiper along the track.</p>
+<ul><li>The track is one 10 kΩ resistor, from the top wire to the bottom wire.</li><li>The wiper splits it into two pieces: R1 above the wiper, R2 below it.</li><li>The wiper is the middle point. <b>That's a voltage divider where you set the ratio with your thumb.</b></li></ul>
+<p>Turn the knob and watch the output. At 0% it sits at 0 V. At 100% it reaches the full 5 V. At 50% it is half-way. The R1 and R2 always add up to 10 kΩ, so the output is just the knob position times the supply.</p>
+<div class="why"><span class="k">Where you'll see it</span>Volume knobs, dimmer controls, a joystick's position. All of them turn a movement into a voltage.</div>`+chk("A pot is across 5 V and the knob is at 30%. What is the output?","30% of 5 V = 1.5 V.")},
+
+{title:"A divider that senses: light and heat",part:"Lesson 5 · Dividers in use",init:{R1:10000},
+ diag:function(s){var d=serDiag({V:5,R1:s.R1,R2:10000}),lv=s.R1===100000?"dark":s.R1===10000?"room light":"bright light";return {svg:d.svg,meters:[["Light level",lv,false],["Sensor resistance (R1)",fR(s.R1),false],["Output (what a chip reads)",fV(d.v2),true]],
+   now:"In "+lv+" the sensor is "+fR(s.R1)+". The sensor is the top resistor, the fixed 10 kΩ is the bottom one, so the output is 5 V × 10 kΩ ÷ ("+fR(s.R1)+" + 10 kΩ) = "+fV(d.v2)+"."};},
+ ctl:[{k:"R1",type:"seg",label:"Light on the sensor",opts:[[100000,"Dark"],[10000,"Room light"],[1000,"Bright"]]}],
+ text:goal("see how a changing resistance becomes a changing voltage.")+`<p>An <b>LDR</b> (light-dependent resistor) is a resistor whose value <b>falls as light on it increases</b>: very high in the dark, low in bright light. A thermistor does the same job with heat.</p>
+<p>The trouble is that circuits and chips can read <b>voltages</b>, not resistances. The fix is a divider:</p>
+<ul><li>Put the sensor on top and a fixed 10 kΩ below it.</li><li>When the light changes, the sensor's resistance changes, so its share of the resistance changes.</li><li>The middle voltage moves with it.</li></ul>
+<p>Press <b>Dark</b>, <b>Room light</b> and <b>Bright</b>. In the dark the sensor is huge, so it uses most of the push and the middle sits near 0 V. In bright light the sensor shrinks, so the middle rises towards 5 V.</p>
+<p class="hint">Swap the two resistors and the output goes the other way: bright light would give a low voltage.</p>`+chk("An LDR is on top of a divider with a fixed resistor below. Night falls. Does the output go up or down?","Down. In the dark the LDR's resistance rises, so it uses more of the supply and leaves less across the bottom resistor.")},
+
+{title:"The catch: connecting a load changes the answer",part:"Lesson 6 · A common mistake",init:{V:9,R1:10000,R2:10000,R3:1000000},
+ diag:function(s){var d=mixDiag(s),un=s.V*s.R2/(s.R1+s.R2);return {svg:d.svg,meters:[["Without the load (calculated)",fV(un),false],["With the load connected",fV(d.vp),d.vp>un*0.9?true:false],["Lost",fx(100*(un-d.vp)/un,0)+" %",d.vp<=un*0.9?"warn":false]],
+   now:"A divider of two "+fR(s.R1)+" resistors should give "+fV(un)+". With a "+fR(s.R3)+" load across R2 the middle is "+fV(d.vp)+". The load sits in parallel with R2, so the pair is "+fR(Math.round(d.Rp))+", not "+fR(s.R2)+"."};},
+ ctl:[{k:"R3",type:"seg",label:"Load connected to the output",opts:[[1000000,"1 MΩ"],[100000,"100 kΩ"],[10000,"10 kΩ"],[1000,"1 kΩ"]]}],
+ text:goal("learn why a divider only gives its calculated voltage if the load is light.")+`<p>So far nothing was connected to the middle point. But the point of a divider is to <b>supply</b> something, like a sensor input or a small circuit. That thing is the <b>load</b>.</p>
+<ul><li>Press <b>1 MΩ</b>, then <b>100 kΩ</b>, <b>10 kΩ</b> and <b>1 kΩ</b>.</li><li>Watch "With the load connected" against the calculated value.</li></ul>
+<p>The load is wired <b>across R2</b>, so it is in parallel with it. Two resistors in parallel are smaller than either (last module). So R2's share of the resistance shrinks, and so does the middle voltage.</p>
+<h3>Rule of thumb</h3>
+<ul><li>Make the load at least <b>10 times bigger</b> than R2 and the error is small.</li><li>If the load is comparable to R2, the output collapses.</li></ul>
+<div class="why"><span class="k">Water version</span>A second pipe tapped off half-way down the tank's drain gives the water a second way out, so the pressure at that point drops.</div>
+<p>This is why dividers suit light loads such as sensors and chip inputs, but can't power a motor or a lamp.</p>`+chk("A divider's two resistors are both 10 kΩ. You connect a 1 kΩ load across the bottom one. Does the output stay near half, or fall a lot?","It falls a lot (about 0.7 V instead of 4.5 V on 9 V). The 1 kΩ load is far smaller than R2, so the load parallel R2 is under 1 kΩ and takes almost no share.")},
+
+(function(){var bank=[
+ function(R){var V=R.pick([5,9,12]),a=R.pick([1000,2000,4700,10000]),b=R.pick([1000,2000,4700,10000,22000]),v=V*b/(a+b);return mcn("A divider has R1 = "+fR(a)+" on top and R2 = "+fR(b)+" below, on a "+V+" V supply. What is the middle voltage (nothing connected to it)?",v,"V",[V*a/(a+b),V/2,V*b/a>V?V*0.9:V*b/a],"Middle = V × R2 ÷ (R1 + R2) = "+V+" × "+b+" ÷ "+(a+b)+" = "+eng(v,"V")+".",{k:"mDiv",V:V,a:a,b:b,ans:v});},
+ function(R){var V=R.pick([6,9,12]),r=R.pick([1000,4700,10000]);return mcn("Two equal "+fR(r)+" resistors are in series across "+V+" V. What is the voltage at the middle?",V/2,"V",[V,V/4,V*2/3],"Equal resistors use equal shares of the push, so the middle is half the supply: "+V+" ÷ 2 = "+V/2+" V.",{k:"mDiv",V:V,a:r,b:r,ans:V/2});},
+ function(R){var Vo=R.pick([3,6]),a=R.pick([2000,4700,10000]),r2=Vo*a/(9-Vo);return mcn("You need "+Vo+" V from a 9 V battery. R1 (top) is "+fR(a)+". What should R2 (bottom) be?",r2,"Ω",[a*(9-Vo)/Vo,a,a*Vo/9],"Middle = V × R2 ÷ (R1 + R2). R2 must have a "+Vo+"/9 share of the total, so R2 = "+Vo+" × "+a+" ÷ (9 − "+Vo+") = "+eng(r2,"Ω")+".",{k:"dvR2",V:9,Vo:Vo,R1:a,ans:r2});},
+ function(R){var V=R.pick([9,12]),rt=R.pick([10000]),rl=R.pick([1000,10000,100000]),p=rt*rl/(rt+rl),v=V*p/(rt+p);return mcn("A divider of two "+fR(rt)+" resistors on "+V+" V has a "+fR(rl)+" load connected across the bottom one. What is the output voltage now?",v,"V",[V/2,V*p/(2*rt),2*v>V?v/2:2*v],"The load is in parallel with R2: "+eng(p,"Ω")+". Output = "+V+" × "+Math.round(p)+" ÷ ("+rt+" + "+Math.round(p)+") = "+eng(v,"V")+".",{k:"dvLoad",V:V,Rt:rt,RL:rl,ans:v});},
+ function(R){var up=R.pick([true,false]),w=R.pick(["R1","R2"]);var rises=(w==="R2")===up;return mct("In a voltage divider (R1 on top, R2 at the bottom, output between them), you swap "+w+" for a "+(up?"bigger":"smaller")+" resistor. What happens to the output voltage?",rises?"It rises":"It falls",[rises?"It falls":"It rises","It stays the same","It becomes 0 V"],"The output is the bottom resistor's share of the total. "+(w==="R2"?"A "+(up?"bigger":"smaller")+" R2 has a "+(up?"bigger":"smaller")+" share, so the output "+(up?"rises":"falls")+".":"A "+(up?"bigger":"smaller")+" R1 leaves "+(up?"less":"more")+" share for R2, so the output "+(up?"falls":"rises")+"."));},
+ function(R){return mct("You build a divider that gives exactly 3 V, then connect a motor that draws a large current across the output. What happens to the 3 V?",R.pick(["It collapses to much less than 3 V","It falls well below 3 V"]),["It stays exactly 3 V","It rises above 3 V","The battery voltage drops to 3 V"],"The motor is a heavy load in parallel with the bottom resistor. That pulls the output far below the calculated value. Dividers only suit light loads.");}
+];
+return {quiz:true,gen:true,count:5,title:"Check: voltage dividers",part:"Check",bank:bank};})(),
+
+{final:true,title:"Explain it back",part:"Finish",
+ text:`<details class="reveal"><summary>1. What is a voltage divider, and why use one?</summary><p>Two resistors in series, with the output taken from the join. It turns a bigger voltage into a smaller one, because each resistor uses up a share of the supply in proportion to its resistance.</p></details>
+<details class="reveal"><summary>2. How do you find the output voltage?</summary><p>Total resistance, then the current (V ÷ total), then I × R2. Or in one go: V × R2 ÷ (R1 + R2).</p></details>
+<details class="reveal"><summary>3. Which way does the output move if R2 grows?</summary><p>Up. R2 takes a bigger share. If R1 grows, it goes down.</p></details>
+<details class="reveal"><summary>4. How does a pot or a sensor use a divider?</summary><p>A pot moves the join along one resistor track by hand. A sensor such as an LDR changes one of the two resistors, so the output voltage follows the light or the heat.</p></details>
+<details class="reveal"><summary>5. Why does a load change the answer?</summary><p>The load is in parallel with R2, which lowers R2's effective resistance and its share. Keep the load at least 10 times bigger than R2.</p></details>
+<h3>Build it yourself</h3>
+<p>In a circuit simulator or on a breadboard: 9 V battery, 2 kΩ on top, 1 kΩ below. Measure the middle: it should be about 3 V. Then connect a 1 kΩ load across the bottom resistor and watch it fall.</p>`}
+]});
+
 })();
 
 /*FRAG-END*/
@@ -1586,14 +1693,9 @@ steps:[
    now:el<tau?"Less than one time constant has passed. The capacitor is filling fast because the current is still large.":el<5*tau?"After 1 τ it reached 63% (3.16 V). Every further τ closes 63% of the gap that's left: 86% after 2 τ, 95% after 3 τ.":"After 5 τ it's over 99% full. Engineers treat that as “done”."};},
  ctl:[{k:"R",type:"seg",label:"R",opts:[[10000,"10 kΩ"],[22000,"22 kΩ"],[47000,"47 kΩ"]]},{k:"C",type:"seg",label:"C",opts:[[47e-6,"47 µF"],[100e-6,"100 µF"],[220e-6,"220 µF"]]},{label:"Start charging from empty",type:"act",run:function(s){s.v=0;s.pos=0;hclear(s);s.t0=s.t;s.win=clamp(5.5*s.R*s.C,3,60);}}],
  scope:function(s){return {panels:rcPanels(s,[{v:3.16,label:"63% (after 1 τ)"},{v:4.97,label:"99% (5 τ)"}]),win:s.win||6};},
- text:`<p>How fast a capacitor fills depends on two things:</p>
-<ul><li><b>R</b>: a bigger resistor lets less current through, so filling takes longer.</li><li><b>C</b>: a bigger capacitor holds more charge, so filling takes longer.</li></ul>
-<p>Multiply them and you get the <b>time constant</b>, written τ (the Greek letter tau):</p>
-<div class="formula">τ = R × C &nbsp;&nbsp; 10 kΩ × 100 µF = 10 000 × 0.0001 = 1 second</div>
-<p>The rule of thumb:</p>
-<ul><li>After <b>1 τ</b> the capacitor is <b>63%</b> full.</li><li>After <b>5 τ</b> it's over <b>99%</b> full.</li></ul>
-<p>Discharging follows the same rule backwards: after 1 τ, 63% of the charge has gone.</p>
-<p>Try the buttons. Doubling R or C doubles the time. That's the whole basis of every RC timer: pick R and C to get the delay you want.</p>
+ text:`<div class="why"><span class="k">Recap</span>You found τ = R × C by experiment in the Capacitors module. Here you put it to work.</div>
+<p><b>Challenge:</b> use the buttons to pick R and C so the capacitor is 63% full after about <b>1 second</b>, then after about <b>10 seconds</b>.</p>
+<ul><li><b>τ = R × C</b>, the time to reach 63%.</li><li>After 5 τ it is over <b>99%</b> full. Discharging follows the same rule backwards.</li><li>Doubling R or C doubles the time. That's the basis of every RC timer: pick R and C for the delay you want.</li></ul>
 <div class="why"><span class="k">Units tip</span>Ω × F = seconds. Convert to plain numbers first: 47 kΩ = 47 000 Ω and 220 µF = 0.000 22 F, so 47 000 × 0.000 22 = 10.3 s.</div>`},
 
 {title:"Watching a capacitor power an LED",part:"Part 1 · Capacitors",init:{v:0,pos:0},
@@ -1866,6 +1968,8 @@ steps:[
  ctl:[SPEED,{k:"RB2",type:"seg",label:"RB2",opts:[[22000,"22k"],[47000,"47k"],[100000,"100k"]]},{k:"C1",type:"seg",label:"C1",opts:[[10e-6,"10µ"],[22e-6,"22µ"],[47e-6,"47µ"]]},{k:"RB1",type:"seg",label:"RB1",opts:[[22000,"22k"],[47000,"47k"],[100000,"100k"]]},{k:"C2",type:"seg",label:"C2",opts:[[10e-6,"10µ"],[22e-6,"22µ"],[47e-6,"47µ"]]}],
  scope:function(s){return {panels:asPanels(),win:4};},
  text:`<p>Each half of the cycle is one RC charge: the off transistor's base climbing from about −2.25 V to +0.65 V through its base resistor.</p>
+<p><b>Question: how long is that climb?</b> Use the time constant rule from the capacitor modules:</p>
+<ul><li>The base is heading towards the 5 V supply through RB, so it follows the same fill curve as a capacitor.</li><li>It starts 7.25 V away from 5 V (at −2.25 V) and turns the transistor on at 0.65 V, 4.35 V away.</li><li>So it covers 2.9 V of the 7.25 V gap: about <b>40%</b> of the distance.</li><li>One τ covers 63%, so 40% takes a bit more than <b>half a τ</b>.</li></ul>
 <div class="formula">time one LED stays on ≈ 0.5 × RB × C &nbsp;(with LEDs, 5 V supply)</div>
 <p>With 47 kΩ and 22 µF: 0.5 × 47 000 × 0.000 022 ≈ 0.53 s.</p>
 <div class="why"><span class="k">Why 0.5 and not the textbook 0.69?</span>Most textbooks give <b>0.69 × R × C</b>. That assumes the collector swings the full supply (about 5 V), so the base gets kicked down to about −4.35 V. Here the LEDs keep the collectors near 3 V when off, so the kick is smaller (to about −2.25 V) and the climb back is shorter. Same idea, different number. Your simulator will agree with the measured value.</div>
@@ -2295,7 +2399,8 @@ steps:[
    now:s.sw?"ON state. The switch feeds 0.43 mA through the 10 kΩ into the base: (5 − 0.7) ÷ 10 000. The transistor multiplies that by its gain (about 100), which could allow 43 mA, far more than the LED circuit can draw (8.8 mA). So it's fully on, or saturated: collector to emitter drops to about 0.1 V, like a closed switch.":"OFF state. The switch is open and the 10 kΩ pull-down holds the input at 0 V, so no current flows into the base. With no base current there's no collector current: collector to emitter acts like an open switch. The LED's loop is broken, so the LED is dark."};},
  ctl:[{k:"sw",type:"tog",label:"Switch"}],
  text:`<p>Let's look at each transistor properly on its own before comparing them. First the <b>NPN BJT</b> (bipolar junction transistor), the kind used in the XOR, RC timer and flasher modules.</p><div class="why"><span class="k">Water version</span>A big tap whose handle is pushed by a thin trickle of water: a small flow into the base controls a much bigger flow through the collector. The real term for how many times bigger is <b>gain</b>.</div>
-<h3>Its one rule</h3>
+<h3>Gain: how many times bigger?</h3>
+<p>Measure the current into the base and the current through the collector. Divide the second by the first. That ratio is the transistor's <b>gain</b>, written <b>β</b> (beta). A typical small transistor has a gain of about 100. Turn it round and you can predict the collector current:</p>
 <div class="formula">collector current = gain (β) × base current, until the load can't take any more</div>
 <ul><li><b>OFF:</b> no base current gives no collector current.</li><li><b>Partly ON (“active”):</b> a little base current gives a proportional collector current. This is how BJTs amplify.</li><li><b>Fully ON (“saturated”):</b> so much base current that the collector current is limited by the load instead. The transistor acts like a closed switch with about 0.1–0.2 V across it.</li></ul>
 <p>For switching we always want the two ends: fully off or fully on. Flip the switch and read both states.</p>
@@ -2305,8 +2410,9 @@ steps:[
  diag:function(s){var d=bjtDiag(s),c=d.c;return {svg:d.svg,bad:s.sw&&!c.sat&&c.Ic>1e-4,meters:bjtMeters(c,s),
    now:!s.sw?"OFF: no base current, no LED current. The base resistor value doesn't matter when nothing flows.":c.sat?"Fully ON: "+fI(c.Ib)+" × 100 = "+fI(BETA*c.Ib)+" is more than the LED circuit can take, so the LED is at full brightness and the transistor is saturated (0.1 V across it). Making the resistor smaller now changes nothing except wasting base current.":"Partly ON: only "+fI(c.Ib)+" reaches the base, and × 100 = "+fI(c.Ic)+". The transistor limits the LED current. It has "+fV(c.vce)+" across it, so it's acting like a variable resistor, not a switch. Turn the dial towards smaller resistance."};},
  ctl:[{k:"sw",type:"tog",label:"Switch"},{k:"rbv",type:"range",label:"Base resistor",min:0,max:1,step:0.01,fmt:function(v){return fR(RBlog(v));}}],
- text:`<p>The same circuit, but now you choose the base resistor, from 4.7 kΩ up to 2.2 MΩ. A bigger resistor means less base current.</p>
-<p>Start at the high end and turn it down slowly. The LED gets brighter and brighter (that's the <b>active</b> region, where current is multiplied) until it stops getting brighter (that's <b>saturation</b>).</p>
+ text:`<p>The same circuit, but now you choose the base resistor, from 4.7 kΩ up to 2.2 MΩ. <b>Question: how much LED current does a given base resistor give?</b> Work it out in three moves:</p>
+<ul><li><b>1. Base current.</b> The base-emitter junction uses up about 0.7 V itself (it acts like a diode), so the base resistor gets 5 − 0.7 V. Ohm's law: base current = (5 − 0.7) ÷ R<sub>base</sub>. A bigger resistor means less base current.</li><li><b>2. Multiply by the gain.</b> This part has a gain of 100.</li><li><b>3. Limit.</b> The LED and its resistor can only pass 8.8 mA, however much the transistor would like to.</li></ul>
+<p>Now test it. Start at the high end and turn it down slowly. The LED gets brighter and brighter (that's the <b>active</b> region, where current is multiplied) until it stops getting brighter (that's <b>saturation</b>).</p>
 <div class="formula">LED current ≈ 100 × (5 − 0.7) ÷ R<sub>base</sub> &nbsp;until it reaches 8.8 mA</div>
 <p>Saturation happens when 100 × base current ≥ 8.8 mA, which needs a base current of 88 µA, so R<sub>base</sub> ≤ about 49 kΩ.</p>
 <div class="why"><span class="k">Why this matters for switching</span>In the partly-on region the transistor has voltage across it <b>and</b> current through it, so it wastes power as heat. A good switch design gives the base enough current to saturate, usually with a 2× safety margin because real gain varies from part to part.</div>`},
@@ -2321,7 +2427,7 @@ steps:[
 <h3>Its one rule</h3>
 <div class="formula">gate–source voltage above the threshold → channel conducts</div>
 <p>The gate is a metal plate separated from the channel by a very thin layer of glass, so it's really a tiny capacitor. Putting voltage on it pulls charges into the channel and lets current flow from drain to source.</p>
-<ul><li><b>OFF:</b> gate at 0 V, so no channel.</li><li><b>ON:</b> gate at 5 V (well above this part's 1.5 V threshold), so the channel is wide open, with only milliohms of resistance.</li></ul>
+<ul><li><b>OFF:</b> gate at 0 V, so no channel.</li><li><b>ON:</b> gate at 5 V (well above this part's 2 V threshold (the <b>threshold voltage</b> is the gate voltage at which the channel starts to conduct)), so the channel is wide open, with only milliohms of resistance.</li></ul>
 <p>Flip the switch both ways and watch the gate wire. A brief pulse flows only while the gate charges or discharges, then nothing. No base resistor is needed.</p>
 <div class="why"><span class="k">Notice what's missing</span>There's no base resistor, and no steady control current. The MOSFET is controlled by <b>voltage</b>.</div>`},
 
@@ -3085,7 +3191,7 @@ steps:OPBUILD_STEPS.concat([
    now:d.clip?"Clipped. The input × "+s.g+" wants "+fV(d.ideal)+", but the output can't go above "+fV(d.vmax)+(s.type==="lm358"?". An LM358's output only reaches about 1.5 V below its top rail.":", just under the top rail.")+" No amplifier can output more than its supply.":"Rf and Rg feed back a fraction of the output to V−. The op-amp makes V− equal V+, so the output must be "+s.g+"× the input."};},
  ctl:[{k:"f",type:"range",label:"Input",min:0,max:1,step:0.01,fmt:function(v){return fV(5*v);}},{k:"g",type:"seg",label:"Gain",opts:[[2,"×2"],[3,"×3"],[11,"×11"]]},{k:"type",type:"seg",label:"Op-amp",opts:[["rr","rail-to-rail"],["lm358","LM358"]]}],
  text:`<p>Instead of feeding all of the output back, feed back only a <b>fraction</b> using two resistors, Rf and Rg.</p>
-<p>Rf and Rg form a divider, so V− = output × Rg ÷ (Rf + Rg). The op-amp forces V− to equal V+ (the input), so:</p>
+<p>Rf and Rg form a divider, so V− = output × Rg ÷ (Rf + Rg). The op-amp forces V− to equal V+ (the input), so input = output × Rg ÷ (Rf + Rg). Rearrange for the output: output = input × (Rf + Rg) ÷ Rg = input × (1 + Rf ÷ Rg). So:</p>
 <div class="formula">gain = 1 + Rf ÷ Rg &nbsp;&nbsp; 10k and 10k → ×2</div>
 <p>Try an input of 0.5 V at ×3: out = 1.5 V. Now push the input up until the output hits the rail.</p>
 <div class="why bad"><span class="k">Common mistake: expecting more than the supply</span>An op-amp's output can never go beyond its power rails. With a 5 V supply, “2 V × 3 = 6 V” really gives about 5 V: the signal <b>clips</b>. Older op-amps like the <b>LM358</b> are worse, only reaching about 3.5 V from a 5 V supply. If your output seems stuck below the top rail, check whether your op-amp is rail-to-rail.</div>`},
@@ -3199,7 +3305,7 @@ steps:[
  diag:function(s){var d=divDiag(s);return {svg:d.svg,meters:[["Vout (calculated)",fV(d.vth),true],["Vout (actual)",fV(d.v),Math.abs(d.v-d.vth)>0.05?"warn":true],["LED current",fI(d.il),d.il>1e-4]],
    now:s.led?"With the LED connected, current is drawn from the middle point. That current flows through R1, which drops extra voltage, so Vout sags below the formula's value. The divider is being loaded.":"Two resistors in series share the 5 V in proportion to their resistance. Equal resistors give exactly half: 2.5 V."};},
  ctl:[{k:"r2",type:"seg",label:"R2",opts:[[4700,"4.7k"],[10000,"10k"],[22000,"22k"],[47000,"47k"]]},{k:"led",type:"tog",label:"LED load on Vout"}],
- text:`<p>Two resistors in series across a supply make a <b>voltage divider</b> (you met this in the Series and parallel module). The middle point sits at a fixed fraction of the supply:</p>
+ text:`<p><b>Recap</b> from the Voltage dividers module: two resistors in series across a supply make a <b>voltage divider</b>. The middle point sits at a fixed fraction of the supply:</p>
 <div class="formula">Vout = V × R2 ÷ (R1 + R2)</div>
 <p>R1 = R2 gives half. Make R2 bigger and Vout rises.</p>
 <p>Dividers are everywhere: a pot is an adjustable divider, and most sensors (LDRs, thermistors) are used as one half of a divider, turning a change in resistance into a change in voltage.</p>
@@ -3212,6 +3318,7 @@ steps:[
  ctl:[{k:"rx",type:"range",label:"Rx",min:5000,max:20000,step:100,fmt:function(v){return fR(Math.round(v/100)*100);}}],
  text:`<p>A <b>Wheatstone bridge</b> is two dividers side by side, sharing the same supply. We don't watch each middle voltage on its own. We watch the <b>difference</b> between them.</p>
 <ul><li>The left divider (R1, R2) is the <b>reference</b>: point A sits at 2.5 V.</li><li>The right divider has the unknown or sensing resistor <b>Rx</b>: point B moves as Rx changes.</li></ul>
+<p><b>Question: when is the difference zero?</b> When A and B are at the same voltage. Each middle voltage is the bottom resistor's share of the supply (see the Voltage dividers module). So A and B match when both dividers split the supply the <b>same way</b>: the top resistor is the same multiple of the bottom one on both sides.</p>
 <div class="formula">Balanced (difference = 0) when R1 ÷ R2 = R3 ÷ Rx</div>
 <p>Move Rx through 10 kΩ. At balance the difference is exactly zero. Either side of it, the difference grows, and it changes sign.</p>
 <div class="why"><span class="k">Why measure a difference?</span>Spotting a change from 0 V to 0.01 V is easy. Spotting a change from 2.500 V to 2.510 V is hard. The bridge cancels out the big, boring 2.5 V and leaves only the small, interesting change. Strain gauges, load cells (kitchen scales) and precise temperature sensors all use bridges.</div>
@@ -3286,7 +3393,7 @@ steps:[
 /* ======================= APP ======================= */
 var XOR_URL="xor-from-scratch.html";
 var MOD=null,cur=0,ST={},QA=load("answers",{}),ORDER={},VISITED=load("visited",{});
-var FOUND=5;
+var FOUND=6;
 var SEEDS=load("seeds",{}),PASSED=load("passed",{}),ATT=load("attempts",{}),GEN={};
 function modById(id){for(var i=0;i<MODS.length;i++)if(MODS[i].id===id)return MODS[i];return null;}
 function S(i){var key=MOD.id+"-"+i;if(!ST[key]){var st=MOD.steps[i];var s=st.init?JSON.parse(JSON.stringify(st.init)):{};s.t=0;s.h={t:[]};if(st.reset)st.reset(s);ST[key]=s;}return ST[key];}
@@ -3314,7 +3421,7 @@ function renderHome(){
   document.getElementById("dots").innerHTML="";document.getElementById("count").textContent="";document.getElementById("crumb").textContent="";
   var GL=[["Voltage (V)","The push that moves current. Like water pressure."],["Current (A)","How much charge flows per second. Like flow rate."],["Resistance (Ω)","How hard it is to push current through. Like a narrow pipe."],["Rail","A long wire held at a fixed voltage: the + rail at the battery's + voltage, the 0 V rail (ground) at its −."],["Ground (0 V)","The reference level other voltages are measured against. Like sea level."],["Load","Whatever the circuit is driving: an LED, a motor, a lamp."],["Short circuit","A path with almost no resistance between + and −. Huge current, heat, damage."],["Node","A point where wires or parts join. Every point on one node has the same voltage."],["Forward voltage","The voltage a diode or LED drops when it conducts (about 0.7 V, or about 2 V for a red LED)."],["Gain","How many times bigger the output is than the input."],["Time constant τ","How long an RC or LR circuit takes to move 63% of the way. τ = R × C or L ÷ R."],["DC (direct current)","Current that flows steadily one way, like from a battery. AC (alternating current) swaps direction many times a second, like mains."],["Prefixes","k (kilo) = × 1000, m (milli) = ÷ 1000, µ (micro) = ÷ 1,000,000, n (nano) = ÷ 1,000,000,000, p (pico) = a millionth of a millionth. So 4.7 kΩ = 4700 Ω and 22 µF = 0.000022 F."],["Series","Parts joined one after another in a single path. The same current goes through each."],["Parallel","Parts side by side across the same two points. Each gets the same voltage."],["Voltage drop","The voltage a part uses up when current flows through it."],["LED","Light-emitting diode: a tiny lamp that only works one way round."],["Diode","A one-way valve for current."],["Relay / solenoid","Coils that work something mechanical when current flows: a relay closes a switch, a solenoid pulls a metal rod."],["Microcontroller","A tiny programmable chip. Its pins output either 0 V or the supply voltage (3.3 V or 5 V), and can read voltages too."],["Datasheet","The maker's specification sheet for a part: limits, pinouts and typical values."],["Breadboard","A plastic board of connected holes for building circuits without soldering."],["Pull-up / pull-down","A resistor that holds a wire at + or at 0 V when nothing else is driving it."]];
   var h='<div class="home"><div class="intro"><div class="eyebrow">A course in circuit electronics</div><h2>Learn circuits by building them, breaking them, and fixing them</h2>'+
-  '<ul><li><b>No knowledge assumed.</b> Start with Modules 1 to 5: voltage and current, series and parallel, capacitors, parts, measuring</li><li>One circuit per module, one idea per step</li><li>Live diagrams you can switch and adjust</li><li>Water pictures first, then the real electrical term</li><li><b style="color:var(--bad)">Mistake steps</b>: make the common error, see what breaks, fix it</li><li>Checks have fresh numbers each attempt, with a pass mark</li><li>After the basics, go top to bottom. Each module lists what it needs</li></ul>'+
+  '<ul><li><b>No knowledge assumed.</b> Start with Modules 1 to 6: voltage and current, series and parallel, voltage dividers, capacitors, parts, measuring</li><li>One circuit per module, one idea per step</li><li>Live diagrams you can switch and adjust</li><li>Water pictures first, then the real electrical term</li><li><b style="color:var(--bad)">Mistake steps</b>: make the common error, see what breaks, fix it</li><li>Checks have fresh numbers each attempt, with a pass mark</li><li>After the basics, go top to bottom. Each module lists what it needs</li></ul>'+
   '<details class="reveal" style="margin-top:12px"><summary>Glossary: words used in this course</summary><ul>'+GL.map(function(g){return "<li><b>"+g[0]+":</b> "+g[1]+"</li>";}).join("")+'</ul></details></div><div class="mods">';
   var xorCard='<a class="mod" href="'+XOR_URL+'" target="_blank" rel="noopener"><span class="n">MODULE '+(FOUND+1)+' · OPENS SEPARATELY</span><h3>XOR from scratch</h3><p>Transistors as switches, pull-ups and pull-downs, and NOT, NAND, OR and AND gates combined into an XOR.</p><span class="mistakes">Mistakes: the leaky OR stage, voltage budget.</span><span class="meta"><span>17 steps</span><span>open ↗</span></span></a>';
   MODS.forEach(function(m,i){
@@ -3451,10 +3558,10 @@ function loop(ts){
 /* ======================= post-build: numbering, prerequisites, extra number-practice checks ======================= */
 (function(){
 var B=MODS.banks||{};
-(function(){var ord=["basics","kirch","caps","parts","meter"],first=ord.map(modById),rest=MODS.filter(function(m){return ord.indexOf(m.id)<0;});MODS.length=0;first.concat(rest).forEach(function(m){MODS.push(m);});})();
+(function(){var ord=["basics","kirch","divider","caps","parts","meter"],first=ord.map(modById),rest=MODS.filter(function(m){return ord.indexOf(m.id)<0;});MODS.length=0;first.concat(rest).forEach(function(m){MODS.push(m);});})();
 MODS.forEach(function(m,i){m.n=i+1+(i>=FOUND?1:0);});
-var NEEDS0={kirch:"Voltage, current & resistance",caps:"Voltage, current & resistance; Series, parallel, KCL and KVL (the idea of 'in series')",parts:"Voltage, current & resistance; Series, parallel, KCL and KVL (for dividers); Capacitors from scratch",meter:"Voltage, current & resistance; Series, parallel, KCL and KVL; Capacitors from scratch; Other basic parts"};for(var k0 in NEEDS0){var m1=modById(k0);if(m1)m1.needs=NEEDS0[k0];}
-var NEEDS={rc:"Voltage, current & resistance; Capacitors from scratch",astable:"RC circuits & timing; the transistor basics in XOR from scratch",ind:"RC circuits & timing (the same idea of 'slow to change')",mos:"XOR from scratch (transistors as switches)",pnp:"MOSFET vs BJT (or at least NPN transistors from XOR)",opprimer:"NPN vs PNP",opamp:"Op-amp primer; Series, parallel (dividers)",bridge:"Other basic parts (sensors); Series, parallel (dividers); Op-amps (comparator)"};
+var NEEDS0={kirch:"Voltage, current & resistance",caps:"Voltage, current & resistance; Series, parallel, KCL and KVL (the idea of 'in series')",parts:"Voltage, current & resistance; Series, parallel, KCL and KVL; Voltage dividers; Capacitors from scratch",meter:"Voltage, current & resistance; Series, parallel, KCL and KVL; Capacitors from scratch; Other basic parts"};for(var k0 in NEEDS0){var m1=modById(k0);if(m1)m1.needs=NEEDS0[k0];}
+var NEEDS={rc:"Voltage, current & resistance; Capacitors from scratch",astable:"RC circuits & timing; the transistor basics in XOR from scratch",ind:"RC circuits & timing (the same idea of 'slow to change')",mos:"XOR from scratch (transistors as switches)",pnp:"MOSFET vs BJT (or at least NPN transistors from XOR)",opprimer:"NPN vs PNP",opamp:"Op-amp primer; Series, parallel (dividers)",bridge:"Other basic parts (sensors); Voltage dividers; Op-amps (comparator)"};
 for(var k in NEEDS){var m0=modById(k);if(m0)m0.needs=NEEDS[k];}
 function addQuiz(id,title,bank,count){var m=modById(id);if(!m)return;m.steps.splice(m.steps.length-1,0,{quiz:true,gen:true,count:count||4,title:title,part:"Number practice",bank:bank});}
 function fx2(n){return (+n.toPrecision(4)).toString();}
@@ -3508,7 +3615,7 @@ window.__cfs={MODS:MODS,S:S,go:function(m,i){MOD=modById(m);cur=i;},render:funct
 var v0=load("view",null);if(v0&&modById(v0))openMod(v0);else renderHome();
 requestAnimationFrame(loop);
 /* ======================= GitHub Pages extras: version, menu, full screen, self-update ======================= */
-const VERSION='v6 · 28 Nov 2026';
+const VERSION='v7 · 29 Nov 2026';
 (function(){
   var css=document.createElement("style");
   css.textContent=".pbar{display:flex;gap:8px;align-items:center}.mbtn{font:600 15px var(--mono);border:1.5px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:5px 11px;cursor:pointer}"+
