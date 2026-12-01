@@ -1571,6 +1571,239 @@ return {quiz:true,gen:true,count:5,title:"Check: voltage dividers",part:"Check",
 
 })();
 
+/* ======================= MODULES: Current dividers, and A blinker from one capacitor ======================= */
+(function(){
+function kf(I,max){return clamp(Math.sqrt(Math.abs(I)/max),0.06,1);}
+function goal(t){return '<div class="why"><span class="k">In this lesson</span>'+t+'</div>';}
+function chk(q,a){return '<details class="reveal"><summary>Check yourself</summary><p><b>Question:</b> '+q+'</p><p><b>Answer:</b> '+a+'</p></details>';}
+function lt(x,y,t){return '<text x="'+x+'" y="'+y+'" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:700">'+t+'</text>';}
+
+/* ================= CURRENT DIVIDERS ================= */
+var RSEL=[[100,"100 Ω"],[220,"220 Ω"],[470,"470 Ω"],[1000,"1 kΩ"],[2200,"2.2 kΩ"],[4700,"4.7 kΩ"]];
+var ISEL=[[0.006,"6 mA"],[0.012,"12 mA"],[0.024,"24 mA"]];
+function forkDiag(s,t1,t2){
+  var Rp=s.R1*s.R2/(s.R1+s.R2),V=s.I*Rp,i1=V/s.R1,i2=V/s.R2,k=kf(s.I,0.03),k1=kf(i1,0.03),k2=kf(i2,0.03),o="";
+  begin(24,262,Math.max(V,0.001));
+  o+='<circle cx="60" cy="130" r="22" style="fill:var(--canvas);stroke:var(--ink);stroke-width:1.8"/><path d="M60 142 V118 M54 124 L60 117 L66 124" style="stroke:var(--ink);stroke-width:2;fill:none"/>';
+  o+=W([60,108,60,70,250,70],true)+W([60,152,60,190,250,190],false);
+  o+=R(150,70,150,190,fR(s.R1),-1)+R(250,70,250,190,fR(s.R2),1)+D(150,70,true)+D(250,70,true)+D(150,190,false)+D(250,190,false);
+  o+=F([60,108,60,70,150,70],"b",k)+F([150,190,60,190,60,152],"b",k)+F([150,70,250,70],"b",k2)+F([250,190,150,190],"b",k2)+F([150,70,150,190],"b",k1)+F([250,70,250,190],"b",k2);
+  o+=TAG(150,214,(t1||"I1")+" "+(s.hide?"?":fI(i1)),"middle")+TAG(250,214,(t2||"I2")+" "+(s.hide?"?":fI(i2)),"middle")+TAG(110,58,"I "+fI(s.I),"middle");
+  o+=TAG(200,244,"same "+fV(V)+" across both","middle");
+  return {svg:svg(340,262,o),V:V,i1:i1,i2:i2,Rp:Rp};
+}
+function curBars(s){
+  var Rt=s.R1+s.R2,I=s.I,i1=I*s.R2/Rt,i2=I*s.R1/Rt,X=20,W0=300,o="";
+  function seg(y,a,b,la,lb,tot){var w1=W0*a/tot,w2=W0*b/tot,r="";
+    r+='<rect x="'+X+'" y="'+y+'" width="'+w1+'" height="24" style="fill:var(--s1)"/><rect x="'+(X+w1)+'" y="'+y+'" width="'+w2+'" height="24" style="fill:var(--s2)"/>';
+    if(w1>44)r+=lt(X+w1/2,y+16,la);if(w2>44)r+=lt(X+w1+w2/2,y+16,lb);return r;}
+  o+=T(X,22,"RESISTANCE (width = ohms)","nlbl","start")+seg(30,s.R1,s.R2,"R1 "+fR(s.R1),"R2 "+fR(s.R2),Rt);
+  o+=T(X,86,"CURRENT (width = amps)","nlbl","start")+seg(94,i1,i2,"I1 "+fI(i1),"I2 "+fI(i2),I);
+  return svg(340,130,o);
+}
+function shareBars(s,mode){
+  var a=s.R1,b=s.R2,Rt=a+b,X=20,W0=300,o="",sa=mode==="ser"?a/Rt:b/Rt,sb=1-sa;
+  function seg(y,p,q,la,lb){var w1=W0*p,w2=W0*q,r='<rect x="'+X+'" y="'+y+'" width="'+w1+'" height="24" style="fill:var(--s1)"/><rect x="'+(X+w1)+'" y="'+y+'" width="'+w2+'" height="24" style="fill:var(--s2)"/>';if(w1>44)r+=lt(X+w1/2,y+16,la);if(w2>44)r+=lt(X+w1+w2/2,y+16,lb);return r;}
+  o+=T(X,22,"RESISTANCE (width = ohms)","nlbl","start")+seg(30,a/Rt,b/Rt,"R1 "+fR(a),"R2 "+fR(b));
+  o+=T(X,86,mode==="ser"?"VOLTAGE each one uses up":"CURRENT each one carries","nlbl","start")+seg(94,sa,sb,Math.round(100*sa)+"%",Math.round(100*sb)+"%");
+  return svg(340,130,o);
+}
+MODS.push({id:"cdiv",n:4,title:"Current dividers",blurb:"What happens to a current when its wire splits in two. Find out by experiment which branch gets more, build the shortcut from Ohm's law, compare it with a voltage divider, then use it to make an ammeter safe.",mistakes:"Putting the wrong resistor in the formula (it is the other one), mixing it up with the voltage divider.",needs:"Series, parallel, KCL and KVL; Voltage dividers",
+steps:[
+{title:"The problem: a current meets a fork",part:"Lesson 1 · The idea",init:{I:0.012,R1:1000,R2:1000,ans:false},
+ diag:function(s){var d=forkDiag({I:s.I,R1:s.R1,R2:s.R2,hide:s.ans===false});return {svg:d.svg,meters:[["Current arriving",fI(s.I),false],["Resistors","equal: "+fR(s.R1)+" each",false],["Down the left branch (I1)",s.ans===false?"?":fI(d.i1),s.ans!==false],["Down the right branch (I2)",s.ans===false?"?":fI(d.i2),s.ans!==false]],
+   now:s.ans===false?"A current of "+fI(s.I)+" arrives at a fork and has to split between two equal resistors. Guess how much goes each way, then tick <b>Show the answer</b>.":"Equal paths, equal shares: "+fI(d.i1)+" each, and "+fI(d.i1)+" + "+fI(d.i2)+" = "+fI(s.I)+" again. That is Kirchhoff's current law: what goes in comes out."};},
+ ctl:[{k:"I",type:"seg",label:"Current arriving",opts:ISEL},{k:"ans",type:"tog",label:"Show the answer"}],
+ text:goal("see why you sometimes need to know how a current splits, and make a first guess.")+`<p>Sometimes a current doesn't come from a battery you choose. It <b>arrives</b> from the rest of the circuit, and then your wire <b>forks</b> into two paths. You will need this when you protect a meter or share a current between parts. <b>Question: how much goes down each path?</b></p>
+<p>You already know two facts:</p>
+<ul><li>In parallel the currents <b>add up</b> to the total (Kirchhoff's current law, from the Series and parallel module).</li><li>Both branches are joined at the same two points, so they have the <b>same voltage</b> across them.</li></ul>
+<ul><li>Both resistors here are equal. <b>Guess</b> the current in each branch.</li><li>Then tick <b>Show the answer</b> and try the other currents.</li></ul>
+<p>Equal paths take equal shares. A fork in a wire that shares a current like this is called a <b>current divider</b>.</p>
+<div class="why"><span class="k">Water version</span>A river splits round an island into two equal channels. Half the flow goes each way.</div>`+chk("18 mA arrives at a fork with two equal resistors. How much goes down each?","9 mA each. Equal resistors share equally, and 9 + 9 = 18.")},
+
+{title:"Unequal resistors: who gets more?",part:"Lesson 2 · Exploring",init:{I:0.012,R1:1000,R2:2200},
+ diag:function(s){var d=forkDiag(s),Rt=s.R1+s.R2;return {svg:d.svg+curBars(s),meters:[["I1 (through R1)",fI(d.i1),true],["I2 (through R2)",fI(d.i2),true],["R1's share of the current",fx(100*d.i1/s.I,0)+" %",false],["R1's share of the resistance",fx(100*s.R1/Rt,0)+" %",false]],
+   now:d.i1>d.i2?"R1 is the smaller resistor, so it carries more: "+fI(d.i1)+" against "+fI(d.i2)+".":(d.i1<d.i2?"R2 is the smaller resistor, so it carries more: "+fI(d.i2)+" against "+fI(d.i1)+".":"Equal resistors, equal currents.")};},
+ ctl:[{k:"I",type:"seg",label:"Current arriving",opts:ISEL},{k:"R1",type:"seg",label:"R1 (left)",opts:RSEL},{k:"R2",type:"seg",label:"R2 (right)",opts:RSEL}],
+ text:goal("find out, by experiment, which branch gets the bigger current.")+`<p>Now make the resistors different. <b>Question: does the bigger resistor get more current or less?</b> Change one thing at a time.</p>
+<ul><li>Make <b>R1</b> bigger. I1 <b>falls</b> and I2 rises.</li><li>Make <b>R2</b> bigger. I2 falls and I1 rises.</li><li>Change the arriving current. The <b>shares stay the same</b>, only the sizes scale.</li></ul>
+<p>The current takes the <b>easier path</b>: a bigger resistance means a narrower pipe, so less of the flow goes that way. Look at the two bars. The current bar is the resistance bar <b>flipped</b>: wherever the resistance is large, the current is small.</p>
+<div class="why"><span class="k">Compare with the voltage divider</span>In a voltage divider (resistors in series) the <b>bigger</b> resistor takes the <b>bigger</b> share of the voltage. Here the bigger resistor takes the <b>smaller</b> share of the current. The next lesson shows why.</div>`+chk("A current arrives at a fork with 1 kΩ on the left and 3 kΩ on the right. Which side gets more, and roughly how many times more?","The 1 kΩ side. It is three times easier, so it carries three times the current: three quarters of the total against one quarter.")},
+
+{title:"Working it out: where the shortcut comes from",part:"Lesson 3 · The shortcut",init:{I:0.012,R1:1000,R2:3000},
+ diag:function(s){var d=forkDiag(s),Rt=s.R1+s.R2,sc=s.I*s.R2/Rt;return {svg:d.svg,meters:[["1. Both together: R1 × R2 ÷ (R1 + R2)",fR(Math.round(d.Rp*10)/10),false],["2. Voltage across both: I × that",fV(d.V),false],["3. Branch current I1 = V ÷ R1",fI(d.i1),true],["Shortcut I × R2 ÷ (R1 + R2)",fI(sc),true]],
+   now:"Together the branches are "+fR(Math.round(d.Rp))+". The arriving "+fI(s.I)+" through that is "+fV(d.V)+", and both branches have that voltage. So I1 = "+fV(d.V)+" ÷ "+fR(s.R1)+" = "+fI(d.i1)+". The shortcut gives "+fI(sc)+": the same."};},
+ ctl:[{k:"I",type:"seg",label:"Current arriving",opts:ISEL},{k:"R1",type:"seg",label:"R1 (left)",opts:RSEL},{k:"R2",type:"seg",label:"R2 (right)",opts:RSEL}],
+ text:goal("calculate each branch current for any two resistors, and see where the shortcut comes from.")+`<p>You already know enough to work this out, using the meters:</p>
+<ul><li><b>1. The two branches together.</b> Two resistors in parallel: R1 × R2 ÷ (R1 + R2).</li><li><b>2. The voltage across them.</b> The whole current goes through that combined resistance, so V = I × R<sub>together</sub>. Both branches have this same voltage.</li><li><b>3. Each branch.</b> Ohm's law on one resistor: I1 = V ÷ R1.</li></ul>
+<h3>Worked example</h3>
+<ul><li>12 mA arrives. R1 = 1 kΩ, R2 = 3 kΩ.</li><li>Together: 1000 × 3000 ÷ 4000 = 750 Ω.</li><li>Voltage: 12 mA × 750 Ω = 9 V.</li><li>I1 = 9 V ÷ 1 kΩ = <b>9 mA</b>. I2 = 9 V ÷ 3 kΩ = <b>3 mA</b>. They add to 12 mA. ✓</li></ul>
+<p>Join the steps up. I1 = V ÷ R1 and V = I × R1 × R2 ÷ (R1 + R2). The R1 cancels:</p>
+<div class="formula">I1 = I × R2 ÷ (R1 + R2)</div>
+<p>It is <b>the arriving current × the <u>other</u> resistor's share of the total resistance</b>. The last meter confirms it matches the three steps.</p>
+<div class="why"><span class="k">Careful</span>The branch current uses the <b>other</b> resistor on top. I1 (through R1) has R2 above the line. That is the opposite of the voltage divider, and it is the same flip you saw in the bars.</div>
+<p class="hint">If you forget it, redo the three steps. They always work.</p>`+chk("30 mA arrives at a fork. R1 = 2 kΩ, R2 = 6 kΩ. Find I1 with the shortcut.","I1 = 30 × 6 ÷ (2 + 6) = 22.5 mA. (R1 is the smaller resistor, so it carries the bigger share.) I2 = 7.5 mA, and they add to 30 mA.")},
+
+{title:"Don't mix them up: voltage divider or current divider?",part:"Lesson 4 · Compare",init:{mode:"ser",R1:1000,R2:3000},
+ diag:function(s){var Rt=s.R1+s.R2,big=s.R2>s.R1,ser=s.mode==="ser";return {svg:shareBars(s,s.mode),meters:[["Circuit",ser?"series: a voltage divider":"parallel: a current divider",false],["What is being shared",ser?"the battery's voltage":"the arriving current",false],["R1's share",fx(100*(ser?s.R1/Rt:s.R2/Rt),0)+" %",true],["R2's share",fx(100*(ser?s.R2/Rt:s.R1/Rt),0)+" %",true]],
+   now:ser?"Series: the same current flows through both, so the bigger resistor uses up the bigger share of the voltage. R2 is "+(big?"bigger":"smaller")+", so it takes "+fx(100*s.R2/Rt,0)+"%.":"Parallel: the same voltage is across both, so the bigger resistor lets through the smaller share of the current. R2 is "+(big?"bigger":"smaller")+", so it carries "+fx(100*s.R1/Rt,0)+"%."};},
+ ctl:[{k:"mode",type:"seg",label:"Wiring",opts:[["ser","Series (voltage divider)"],["par","Parallel (current divider)"]]},{k:"R1",type:"seg",label:"R1",opts:RSEL},{k:"R2",type:"seg",label:"R2",opts:RSEL}],
+ text:goal("keep the two dividers apart, by seeing what is the same in each.")+`<p>The two dividers look similar but behave in opposite ways. The reason is what each wiring <b>keeps the same</b>.</p>
+<ul><li><b>Series:</b> the <b>current</b> is the same everywhere. The voltage gets shared. A bigger resistor uses up <b>more</b> voltage.</li><li><b>Parallel:</b> the <b>voltage</b> is the same across each branch. The current gets shared. A bigger resistor passes <b>less</b> current.</li></ul>
+<ul><li>Switch between the two wirings with the same R1 and R2. Watch the second bar flip.</li><li>Make R2 much bigger than R1 in each wiring.</li></ul>
+<table class="cmp"><tr><th></th><th>Voltage divider</th><th>Current divider</th></tr><tr><td>Wired</td><td>series</td><td>parallel</td></tr><tr><td>Same in both</td><td>current</td><td>voltage</td></tr><tr><td>Shared out</td><td>voltage</td><td>current</td></tr><tr><td>Bigger resistor gets</td><td>more</td><td>less</td></tr></table>`+chk("Two resistors share a current, and one is ten times the other. Is this a voltage or a current divider, and does the big one get the bigger share?","The wiring decides: parallel gives a current divider. The big resistor gets the small share (a tenth of what the small one carries).")},
+
+{title:"Using it: protecting a meter with a shunt",part:"Lesson 5 · A real use",init:{I:0.01,R1:100,R2:100},
+ diag:function(s){var d=forkDiag({I:s.I,R1:100,R2:s.R2},"meter","shunt"),pct=100*d.i1/0.001,ok=pct>=89.5&&pct<=100.5;return {svg:d.svg,meters:[["Total current to measure",fI(s.I),false],["Through the meter",fI(d.i1),ok],["Meter pointer",fx(pct,0)+" % of full scale",ok],["Result",ok?"✓ reads full scale at 10 mA":(pct>100.5?"too much: the meter is overloaded":"too little: the pointer barely moves"),ok]],
+   now:ok?"The meter gets "+fI(d.i1)+", just under its limit, and the shunt takes the other "+fI(d.i2)+". At 10 mA in total, the pointer sits at full scale.":(pct>100.5?"The meter would get "+fI(d.i1)+", more than the 1 mA it can take. Choose a smaller shunt so it steals more current.":"The meter only gets "+fI(d.i1)+". Choose a bigger shunt so less is stolen.")};},
+ ctl:[{k:"R2",type:"seg",label:"Shunt resistor (parallel with the meter)",opts:[[1,"1 Ω"],[5,"5 Ω"],[11,"11 Ω"],[22,"22 Ω"],[100,"100 Ω"]]}],
+ text:goal("use a current divider to solve a real problem.")+`<p>A simple meter movement (the needle part of an analogue meter) can only take <b>1 mA</b> through it. It has about <b>100 Ω</b> of resistance inside. But you want to measure up to <b>10 mA</b>. <b>How do you stop the meter being overloaded?</b></p>
+<ul><li>Put a second, small resistor, a <b>shunt</b>, in parallel with the meter.</li><li>The arriving current divides: the shunt takes most, the meter takes a safe share.</li><li>Choose the shunt so the meter gets <b>1 mA when 10 mA arrives</b>: one tenth.</li></ul>
+<p><b>Challenge:</b> pick the shunt that makes the result say ✓.</p>
+<ul><li>A tenth to the meter means nine tenths to the shunt, so the shunt must be about <b>nine times easier</b>: roughly a ninth of 100 Ω.</li><li>Check your choice with the shortcut: I<sub>meter</sub> = 10 mA × shunt ÷ (100 Ω + shunt).</li></ul>
+<div class="why"><span class="k">The real words</span>This is how an <b>ammeter</b> measures big currents. The shunt is a very precise, small resistor. Its small value also means the whole thing barely disturbs the circuit you are measuring. (Measuring itself is in the Multimeter module.)</div>`+chk("A 100 Ω meter that can take 1 mA is to measure up to 5 mA. What shunt does it need?","The meter must get 1 mA of the 5 mA, so the shunt takes 4 mA. The shunt must be 4 times easier: 100 ÷ 4 = 25 Ω. (Check: 5 × 25 ÷ 125 = 1 mA.)")},
+
+(function(){var PR=[[1000,3000],[2000,6000],[3000,1000],[6000,2000],[1000,2000],[2000,1000],[4700,10000],[10000,4700]];
+var bank=[
+ function(R){var p=R.pick(PR),I=R.pick([12,24,30,60]),ask=R.pick([0,1]),ra=ask?p[1]:p[0],rb=ask?p[0]:p[1],i=I*1e-3*rb/(ra+rb);return mcn("A current of "+I+" mA arrives at a fork. One branch is "+fR(p[0])+" (R1) and the other is "+fR(p[1])+" (R2). How much current goes through "+(ask?"R2":"R1")+"?",i,"A",[I*1e-3*ra/(ra+rb),I*5e-4,I*1e-3],"The branch current has the <b>other</b> resistor on top: "+I+" mA × "+rb+" ÷ ("+ra+" + "+rb+") = "+eng(i,"A")+".",{k:"cdI",I:I*1e-3,Ra:ra,Rb:rb,ans:i});},
+ function(R){var I=R.pick([12,24,30,60]),n=R.pick([2,3,4,5,6]),i=I*1e-3/n;return mcn("A current of "+I+" mA arrives at a fork with "+n+" identical resistors in parallel. How much goes through each?",i,"A",[I*1e-3,I*1e-3/(n+1),I*1e-3*n],"Identical paths share equally: "+I+" ÷ "+n+" = "+eng(i,"A")+".",{k:"cdEq",I:I*1e-3,n:n,ans:i});},
+ function(R){var rm=R.pick([100,200,500,1000]),r=R.pick([3,5,6,11]),rs=rm/(r-1);return mcn("A meter with "+fR(rm)+" inside can take 1 mA. To measure up to "+r+" mA, you put a shunt in parallel. The shunt must take "+(r-1)+" mA. What value should it be?",rs,"Ω",[rm/r,rm*(r-1),rm],"The shunt takes "+(r-1)+" times the meter's current, so its resistance is "+(r-1)+" times smaller: "+rm+" ÷ "+(r-1)+" = "+eng(rs,"Ω")+".",{k:"cdShunt",Rm:rm,r:r,ans:rs});},
+ function(R){var p=R.pick(PR),I=R.pick([6,12,24]),v=I*1e-3*p[0]*p[1]/(p[0]+p[1]);return mcn("A current of "+I+" mA arrives at a fork of "+fR(p[0])+" and "+fR(p[1])+". What voltage is across the pair?",v,"V",[I*1e-3*(p[0]+p[1]),I*1e-3*p[0],I*1e-3*p[1]],"The pair together is "+eng(p[0]*p[1]/(p[0]+p[1]),"Ω")+". Voltage = I × R = "+I+" mA × "+eng(p[0]*p[1]/(p[0]+p[1]),"Ω")+" = "+eng(v,"V")+".",{k:"cdV",I:I*1e-3,R1:p[0],R2:p[1],ans:v});},
+ function(R){var a=R.pick([1000,2200,4700]),b=a*R.pick([3,5,10]);return mct("A current arrives at a fork with "+fR(a)+" on one side and "+fR(b)+" on the other. Which branch carries more current?",fR(a)+" branch (the smaller resistor)",[fR(b)+" branch (the bigger resistor)","Both the same","It depends on the battery voltage"],"Both have the same voltage across them, so I = V ÷ R is bigger for the smaller resistor.");},
+ function(R){return mct("In a current divider, what is the same for both branches?",R.pick(["The voltage across them","The voltage across each branch"]),["The current through them","The resistance","The power"],"Parallel branches are joined at the same two points, so they share one voltage. The current is what gets shared out.");}
+];
+return {quiz:true,gen:true,count:5,title:"Check: current dividers",part:"Check",bank:bank};})(),
+
+{final:true,title:"Explain it back",part:"Finish",
+ text:`<details class="reveal"><summary>1. What is a current divider?</summary><p>Two (or more) resistors in parallel, where a current arrives and splits between them. Each branch has the same voltage, so each carries its own current.</p></details>
+<details class="reveal"><summary>2. Which branch gets more current?</summary><p>The one with the smaller resistance. With the same voltage, I = V ÷ R is bigger when R is smaller.</p></details>
+<details class="reveal"><summary>3. How do you find one branch current?</summary><p>Work out the pair's combined resistance, multiply by the arriving current to get the voltage, then divide by the branch's resistance. Or in one go: I × (the other resistor) ÷ (R1 + R2).</p></details>
+<details class="reveal"><summary>4. How is it different from a voltage divider?</summary><p>A voltage divider is in series, shares out voltage, and the bigger resistor gets more. A current divider is in parallel, shares out current, and the bigger resistor gets less.</p></details>
+<details class="reveal"><summary>5. Where is it used?</summary><p>Shunts that let a small meter measure a big current, and any time a current has to be shared between paths.</p></details>
+<h3>Build it yourself</h3>
+<p>In a simulator or on a breadboard: a 9 V battery in series with 1 kΩ, then a fork of 1 kΩ and 3 kΩ. Measure each branch with a meter in series (see the Multimeter module) and check they add up to the total.</p>`}
+]});
+
+/* ================= A BLINKER FROM ONE CAPACITOR ================= */
+var VH=3.0,VL=1.8;
+function gate(o,x,y){return '<path class="body" style="stroke:var(--ink);stroke-width:1.8" d="M'+x+' '+(y-30)+' L'+x+' '+(y+30)+' L'+(x+50)+' '+y+' Z"/><circle class="body" cx="'+(x+54)+'" cy="'+y+'" r="4" style="stroke:var(--ink);stroke-width:1.8"/><path d="M'+(x+7)+' '+(y+8)+' H'+(x+17)+' V'+(y-8)+' H'+(x+27)+' M'+(x+13)+' '+(y-8)+' H'+(x+23)+' V'+(y+8)+' H'+(x+33)+'" style="fill:none;stroke:var(--ink);stroke-width:1.4"/>'+o;}
+function blinkDiag(s){
+  var v=s.v,out=s.plain?0.5:s.out,vo=out*5,I=(vo-v)/s.R,k=kf(I,5/s.R),b=s.plain?0.4:(s.out?0.9:0),o="";
+  begin(24,262,5);
+  o+=gate("",100,130)+W([60,130,100,130],v)+W([158,130,230,130],vo>2.5)+FLAG(125,115,0.1,"b")+GND(125,145,0.1,"b");
+  o+=W([230,130,230,60],vo>2.5)+R(200,60,80,60,fR(s.R),1)+W([230,60,200,60],vo>2.5)+W([80,60,60,60,60,130],v);
+  o+=W([60,130,60,160],v)+CAP(60,160,215,fC(s.C),true,-1)+GND(60,215,0,"b");
+  o+=W([230,130,290,130],vo>2.5)+R(290,130,290,175,"330 Ω",1)+W([290,175,290,185],b>0?"mid":false)+LED(290,205,b)+GND(290,225,b>0?0.5:0,"b");
+  if(Math.abs(I)>1e-6){var up=I>0,path=up?[230,130,230,60,60,60,60,215]:[60,215,60,60,230,60,230,130];o+=F(path,"b",k);}
+  o+=D(60,130,v)+D(230,130,vo>2.5);
+  o+=TAG(66,112,"Vc "+fV(v),"start")+TAG(236,112,"out "+(s.plain?"≈ 2.5 V":(s.out?"5 V":"0 V")),"start")+T(134,176,"Schmitt inverter","lbl","start");
+  return {svg:finish(o,340,262,50),b:b,I:I};
+}
+function blinkSim(s,dt){
+  var tau=s.R*s.C,rem=dt,guard=0,t0=s.t-dt,el=0,win=tau*3.5;
+  if(s.plain){var tg=2.5;s.v=tg+(s.v-tg)*Math.exp(-dt/(tau*0.3));s.out=0.5;hpush(s,{v:s.v,o:2.5},win);return;}
+  while(rem>1e-9&&guard++<200){
+    var tgt=s.out?5:0,th=s.out?VH:VL,need=s.out?(s.v>=th?0:tau*Math.log((5-s.v)/(5-th))):(s.v<=th?0:tau*Math.log(s.v/th));
+    if(need>rem){s.v=tgt+(s.v-tgt)*Math.exp(-rem/tau);rem=0;}
+    else{s.v=th;el+=need;rem-=need;s.out=s.out?0:1;var te=t0+el;if(s.out){if(s.last!=null)s.per=te-s.last;s.last=te;}}
+  }
+  hpush(s,{v:s.v,o:s.out*5},win);
+}
+function blinkScope(s){var tau=s.R*s.C;return {panels:[{title:"Capacitor voltage (what the chip's input sees)",unit:"V",min:0,max:5,ticks:[0,2.5,5],series:[{key:"v",name:"Capacitor voltage",c:1}],refs:[{v:VH,label:"flips low at 3.0 V"},{v:VL,label:"flips high at 1.8 V"}]},{title:"Chip output (the LED is on when it is high)",unit:"V",min:0,max:5,ticks:[0,5],series:[{key:"o",name:"Output",c:2}]}],win:tau*3.5};}
+function bReset(s){s.v=0;s.out=1;s.last=null;s.per=null;s.t=0;hclear(s);}
+var RB=[[47000,"47 kΩ"],[100000,"100 kΩ"],[220000,"220 kΩ"]],CB=[[4.7e-6,"4.7 µF"],[10e-6,"10 µF"],[47e-6,"47 µF"]];
+function schDiag(s){
+  var o="",vin=s.vin,Y=function(v){return 230-170*v/5;};
+  o+=gate("",100,130)+'<path d="M40 130 H100" style="stroke:var(--ink);stroke-width:2"/><path d="M158 130 H210" style="stroke:var(--ink);stroke-width:2"/>';
+  o+=T(64,118,"in "+fV(vin),"lbl")+T(184,118,s.out?"out 5 V":"out 0 V","lbl")+'<circle cx="228" cy="130" r="13" style="fill:'+(s.out?"var(--led)":"var(--canvas)")+';fill-opacity:'+(s.out?0.6:1)+';stroke:var(--ink);stroke-width:1.6"/>'+T(228,134,s.out?"1":"0","lbl");
+  o+='<rect x="300" y="'+Y(5)+'" width="14" height="'+(Y(0)-Y(5))+'" style="fill:var(--canvas);stroke:var(--line)"/>';
+  o+='<rect x="300" y="'+Y(VL)+'" width="14" height="'+(Y(0)-Y(VL))+'" style="fill:var(--s1);fill-opacity:.35"/><rect x="300" y="'+Y(5)+'" width="14" height="'+(Y(VH)-Y(5))+'" style="fill:var(--s2);fill-opacity:.35"/>';
+  o+='<path d="M294 '+Y(VH)+' H320 M294 '+Y(VL)+' H320" style="stroke:var(--ink);stroke-width:1.4"/>'+T(290,Y(VH)+4,"3.0 V","lbl","end")+T(290,Y(VL)+4,"1.8 V","lbl","end")+T(307,Y(5)-6,"5 V","lbl")+T(307,Y(0)+14,"0 V","lbl");
+  o+='<path d="M324 '+Y(vin)+' l12 -6 v12 z" style="fill:var(--ink)"/>';
+  o+=T(129,176,"Schmitt inverter","lbl")+T(20,Y(0)+14,"slide the input, watch the marker","lbl","start");
+  return {svg:svg(340,262,o)};
+}
+MODS.push({id:"blink",n:9,title:"A blinker from one capacitor",blurb:"The fewest parts that make an LED blink: one chip, one resistor, one capacitor. Learn the chip that has two thresholds, wire it to a capacitor, measure the blink, then design your own.",mistakes:"Using an ordinary gate instead of one with two thresholds, a capacitor that is too small (a flicker you can't see).",needs:"RC circuits & timing; Capacitors from scratch",
+steps:[
+{title:"The chip that has two thresholds",part:"Lesson 1 · The building block",init:{vin:0,out:1},
+ diag:function(s){var d=schDiag(s),zone=s.vin>=VH?"above 3.0 V":(s.vin<=VL?"below 1.8 V":"in the gap");return {svg:d.svg,meters:[["Input",fV(s.vin),false],["Output",s.out?"high (5 V)":"low (0 V)",!!s.out],["Where the input is",zone,false],["Output decided by",s.vin>=VH||s.vin<=VL?"the input":"its last state (memory)",false]],
+   now:s.vin>=VH?"The input is above 3.0 V, so the output is low. It is an <b>inverter</b>: high in, low out.":(s.vin<=VL?"The input is below 1.8 V, so the output is high.":"In the gap between 1.8 V and 3.0 V nothing changes: the output stays "+(s.out?"high":"low")+", whatever it was before.")};},
+ ctl:[{k:"vin",type:"range",label:"Input voltage",min:0,max:5,step:0.1,fmt:function(v){return (+v).toFixed(1)+" V";}}],
+ onChange:function(s,k){if(k==="vin"){if(s.vin>=VH)s.out=0;else if(s.vin<=VL)s.out=1;}},
+ text:goal("meet the one part that makes blinking possible, by playing with its input.")+`<p><b>Question: what do we need, to make a light blink?</b> Something that <b>turns the light on, then off, then on again by itself</b>, with nobody pressing anything.</p>
+<p>Picture a tank with a slow tap above it. When it is full, a valve opens and dumps it. When it is empty, the valve shuts and it starts filling again. That fill, dump, fill, dump never needs a person. A capacitor can be the tank. What we need is a part that does the <b>"it is full" and "it is empty" deciding</b>.</p>
+<p>That part is a <b>Schmitt inverter</b>, a small logic chip. An <b>inverter</b> flips the signal: input high gives output low, and the other way round. This one decides at <b>two different levels</b>:</p>
+<ul><li>Slide the input <b>up</b>. Nothing happens until it passes <b>3.0 V</b>, then the output drops to low.</li><li>Slide it <b>down</b>. Nothing happens until it passes <b>1.8 V</b>, then the output rises to high.</li><li>Park the input at <b>2.4 V</b>, in the gap. The output depends on <b>where you came from</b>.</li></ul>
+<div class="why"><span class="k">The real words</span>The two decision levels are the <b>thresholds</b>. Having two, so that the chip remembers its last state in the gap, is called <b>hysteresis</b>. The 3.0 V and 1.8 V here are example values chosen so the sums are easy. Real chips such as the 74HC14 differ from chip to chip: the datasheet lists theirs.</div>`+chk("The input has just risen from 0 V to 2.4 V. Is the output high or low? What if it had fallen from 5 V to 2.4 V?","High when rising (it has not reached 3.0 V so it never flipped). Low when falling (it has not reached 1.8 V so it never flipped back). Same input, different output: that is the memory.")},
+
+{title:"Close the loop: the capacitor listens to the output",part:"Lesson 2 · Build it",init:{v:0,out:1,R:100000,C:10e-6,per:null,last:null},sim:blinkSim,
+ onChange:function(s,k){if(k==="R"||k==="C"){s.per=null;s.last=null;}},
+ diag:function(s){var d=blinkDiag(s);return {svg:d.svg,meters:[["Capacitor (the input)",fV(s.v),true],["Output",s.out?"high":"low",!!s.out],["LED",s.out?"on":"off",!!s.out],["Time for one blink (measured)",s.per!=null?fT(s.per):"…wait for two blinks",s.per!=null]],
+   now:s.out?"The output is high, so current flows from it through R into the capacitor. The capacitor voltage climbs. When it reaches 3.0 V the chip flips its output to low.":"The output is low, so the capacitor drains back through R into the output. Its voltage falls. When it reaches 1.8 V the chip flips back to high."};},
+ ctl:[{k:"R",type:"seg",label:"Resistor",opts:RB},{k:"C",type:"seg",label:"Capacitor",opts:CB},{type:"act",label:"Empty it and restart",run:bReset}],
+ scope:blinkScope,
+ text:goal("wire the chip to a resistor and a capacitor and watch it blink on its own.")+`<p>Now use the two thresholds. <b>Question: what if the output feeds the capacitor, and the capacitor feeds the input?</b> Look at the wiring: the output goes back to the input through a <b>resistor R</b>, and a <b>capacitor C</b> sits between the input and 0 V. The LED has its own resistor and hangs off the output.</p>
+<ul><li>The capacitor starts empty, so the input is low and the output is <b>high</b>. The LED is on.</li><li>The high output pushes current through R into the capacitor. It fills, like the RC circuits you know.</li><li>At <b>3.0 V</b> the chip flips. The output goes <b>low</b>, the LED goes off, and the capacitor now <b>drains</b> back through R.</li><li>At <b>1.8 V</b> the chip flips back, and everything repeats.</li></ul>
+<p>Watch the scope: the capacitor voltage zig-zags between the two thresholds, and the output goes up and down in step with it. <b>That is the blinker.</b> It never stops, because after each flip the capacitor has somewhere new to go.</p>
+<div class="why"><span class="k">Water version</span>The tank fills through a narrow pipe until the float valve trips and dumps it through the same pipe. The two trip levels are the two thresholds. The capacitor is the tank. The resistor is the pipe.</div>`+chk("Why can't the capacitor just sit at some middle voltage and stay there?","Whenever it is near a threshold the chip flips the output, which pushes the capacitor the other way. The only steady state would be inside the gap, and in the gap the output is always pushing towards one end.")},
+
+{title:"How fast does it blink?",part:"Lesson 3 · Timing",init:{v:0,out:1,R:100000,C:10e-6,per:null,last:null},sim:blinkSim,
+ onChange:function(s,k){if(k==="R"||k==="C"){s.per=null;s.last=null;}},
+ diag:function(s){var d=blinkDiag(s),rc=s.R*s.C;return {svg:d.svg,meters:[["Time for one blink (measured)",s.per!=null?fT(s.per):"…wait for two blinks",s.per!=null],["R × C",fT(rc),false],["Blinks per second",s.per!=null?fx(1/s.per,2):"…",false],["Measured ÷ (R × C)",s.per!=null?fx(s.per/rc,2):"…",false]],
+   now:s.per!=null?"One full blink (on and off) takes "+fT(s.per)+". R × C is "+fT(rc)+". The measured time is "+fx(s.per/rc,2)+" times that: about the same.":"Let it run for two flashes, then read the measured time."};},
+ ctl:[{k:"R",type:"seg",label:"Resistor",opts:RB},{k:"C",type:"seg",label:"Capacitor",opts:CB},{type:"act",label:"Empty it and restart",run:bReset}],
+ scope:blinkScope,
+ text:goal("find out what sets the blink speed, then write it as a rule.")+`<p><b>Question: what decides how long one blink takes?</b> Run these experiments. Wait for two flashes each time, then read <b>Time for one blink</b>.</p>
+<ul><li><b>Start:</b> 100 kΩ and 10 µF. Note the time.</li><li><b>Bigger resistor:</b> change to 220 kΩ. It slows down. A narrower pipe fills the tank more slowly.</li><li><b>Bigger capacitor:</b> back to 100 kΩ, change to 47 µF. It slows down again. A bigger tank takes longer.</li></ul>
+<p>Slower with R and slower with C: that is the same <b>R × C</b> you met as the time constant τ. Compare the two meters. The measured time is <b>about R × C</b>:</p>
+<div class="formula">time for one blink ≈ R × C</div>
+<p>Example: 100 kΩ × 10 µF = 1 s, so about one blink every second.</p>
+<h3>Why about R × C?</h3>
+<ul><li>The capacitor never goes all the way to full or empty. It only travels between 1.8 V and 3.0 V.</li><li>Each leg is less than one τ long, roughly half a τ. Two legs make about one τ.</li></ul>
+<div class="why"><span class="k">Careful</span>"About" is the right word. The exact time depends on the chip's real thresholds, which vary. Treat the formula as a starting point, then adjust with a trial capacitor.</div>`+chk("You want twice as many blinks per second. What do you do to the capacitor?","Halve it. Blinks per second go up when the time per blink goes down, and time is proportional to C. (Halving R also works.)")},
+
+{title:"Design: one blink every second",part:"Lesson 4 · Try it",init:{v:0,out:1,R:47000,C:10e-6,per:null,last:null},sim:blinkSim,
+ onChange:function(s,k){if(k==="R"||k==="C"){s.per=null;s.last=null;}},
+ diag:function(s){var d=blinkDiag(s),rc=s.R*s.C,ok=rc>=0.85&&rc<=1.2;return {svg:d.svg,meters:[["Your R × C",fT(rc),ok],["Target","about 1 s",false],["Time for one blink (measured)",s.per!=null?fT(s.per):"…",s.per!=null&&Math.abs(s.per-1)<0.25],["Result",ok?"✓ close to once a second":(rc<0.85?"too fast: raise R or C":"too slow: lower R or C"),ok]],
+   now:ok?"R × C = "+fT(rc)+". The blink should take about that long. Watch the measured time to confirm.":"R × C is "+fT(rc)+", the target is about 1 s. Change R or C."};},
+ ctl:[{k:"R",type:"seg",label:"Resistor",opts:RB},{k:"C",type:"seg",label:"Capacitor",opts:CB},{type:"act",label:"Empty it and restart",run:bReset}],
+ scope:blinkScope,
+ text:goal("choose R and C to hit a blink speed you want.")+`<p><b>Challenge:</b> make the LED blink about <b>once a second</b>. Pick R and C until the result says ✓, then check with the measured time.</p>
+<ul><li>Use the rule: R × C should be about 1 s.</li><li>There is more than one answer. Which pairs work?</li><li>Which would you choose? A <b>bigger resistor</b> draws less current from the chip. A <b>smaller capacitor</b> is smaller and cheaper.</li></ul>
+<p>Now count the parts in the whole blinker: one chip, one resistor, one capacitor, plus the LED and its own resistor. A blinker that uses <b>transistors</b> (the Astable module) needs more parts to do the same job. The chip has the deciding built in.</p>
+<div class="why"><span class="k">Even fewer parts</span>An LED sold as a <b>flashing LED</b> has a tiny version of this circuit built into it, so it blinks with no extra parts at all.</div>`+chk("You have 100 kΩ. Which capacitor gives about 2 seconds per blink?","R × C = 2 s means C = 2 ÷ 100 000 = 20 µF. The nearest common value is 22 µF.")},
+
+{title:"Mistake: an ordinary gate has only one threshold",part:"Mistake · Wrong chip",mist:true,init:{v:0,out:1,R:100000,C:10e-6,plain:true,per:null,last:null},sim:blinkSim,
+ diag:function(s){var d=blinkDiag(s);return {svg:d.svg,meters:[["Capacitor",fV(s.v),false],["Output","flickers: 5 V and 0 V in turn",false],["LED","dim, not blinking",false]],
+   now:"With one threshold (about 2.5 V) the chip flips the instant the capacitor passes it, and flips back a moment later. The capacitor settles at 2.5 V and the LED is half-lit."};},
+ ctl:[{type:"act",label:"Empty it and restart",run:function(s){bReset(s);s.plain=true;}}],
+ scope:function(s){var sc=blinkScope(s);sc.panels[0].refs=[{v:2.5,label:"the single threshold, about 2.5 V"}];return sc;},
+ text:goal("see why the chip has to have two thresholds.")+`<p>What if you build the same circuit with an <b>ordinary inverter</b> (one threshold)? Press <b>Empty it and restart</b> and watch.</p>
+<ul><li>The capacitor climbs to the single threshold.</li><li>The output flips low, which makes the capacitor fall. A tiny fall brings it back below the threshold, so the output flips high again.</li><li>This repeats extremely fast. The capacitor <b>hovers at 2.5 V</b> and the LED glows dimly, not blinking.</li></ul>
+<p>The gap between 1.8 V and 3.0 V is what gives the capacitor room to travel. <b>No gap, no travel, no blink.</b> That is why you need a part with hysteresis, such as a Schmitt inverter.</p>`+chk("Why must the capacitor have to travel between two different voltages for the LED to blink?","If the flip happens at the same voltage in both directions, the output reverses the moment the capacitor starts to move away, and it never gets far. Two thresholds force it to travel the whole gap each time, and that takes time.")},
+
+(function(){var bank=[
+ function(R){var r=R.pick([47000,100000,220000,470000]),c=R.pick([4.7e-6,10e-6,22e-6,47e-6,100e-6]),t=r*c;return mcn("A Schmitt-inverter blinker has R = "+fR(r)+" and C = "+fC(c)+". About how long is one blink (using time ≈ R × C)?",t,"s",[t*2,t/2,t*1000],"time ≈ R × C = "+r+" Ω × "+(c*1e6)+" µF = "+eng(t,"s")+".",{k:"blP",R:r,C:c,ans:t});},
+ function(R){var r=R.pick([47000,100000,220000]),T=R.pick([0.5,1,2,5]),c=T/r;return mcn("The blinker uses R = "+fR(r)+". You want one blink about every "+T+" s. What capacitor should you use?",c,"F",[c*10,c/10,T/(2*r)],"time ≈ R × C, so C = time ÷ R = "+T+" ÷ "+r+" = "+eng(c,"F")+".",{k:"blC",R:r,T:T,ans:c});},
+ function(R){var r=R.pick([47000,100000]),c=R.pick([10e-6,22e-6]),f=R.pick([2,3,5,10]),t=r*c*f;return mcn("A blinker with R = "+fR(r)+" and C = "+fC(c)+" is changed to a capacitor "+f+" times bigger. About how long is one blink now?",t,"s",[r*c,r*c/f,t*f],"Time is proportional to C. "+f+" × "+eng(r*c,"s")+" = "+eng(t,"s")+".",{k:"blScale",R:r,C:c,f:f,ans:t});},
+ function(R){return mct("What does hysteresis mean for a Schmitt inverter?","It flips at two different input levels, and keeps its output in the gap between them",["It flips at one level only","It has no output until the input is exactly 2.5 V","It inverts the input twice"],"The upper threshold flips it low, the lower threshold flips it high, and in between it remembers its last state.");},
+ function(R){return mct("Which two parts set the blink speed?",R.pick(["The resistor and the capacitor","R and C"]),["The LED and its resistor","The chip and the battery","Only the capacitor"],"The time is about R × C. The LED just shows the output.");},
+ function(R){return mct("You build the blinker with an ordinary inverter (one threshold). What do you see?","A dim, steady glow: the capacitor hovers at the threshold",["A fast, bright blink","A slow blink","Nothing, the LED is off"],"The output flips back and forth around one threshold so quickly that the capacitor stays near it and the LED looks half-lit.");}
+];
+return {quiz:true,gen:true,count:5,title:"Check: the one-capacitor blinker",part:"Check",bank:bank};})(),
+
+{final:true,title:"Explain it back",part:"Finish",
+ text:`<details class="reveal"><summary>1. What does a Schmitt inverter do?</summary><p>It flips its output when the input crosses an upper threshold going up, and a lower threshold going down. In between, it keeps its last output. The two thresholds are called hysteresis.</p></details>
+<details class="reveal"><summary>2. How does the blinker work?</summary><p>The output feeds the capacitor through a resistor. A high output charges the capacitor until the upper threshold flips the chip. The low output then drains it until the lower threshold flips it back. Round and round.</p></details>
+<details class="reveal"><summary>3. What sets the blink speed?</summary><p>R × C: the time constant. Bigger R or bigger C means a slower blink. The time for one blink is about R × C.</p></details>
+<details class="reveal"><summary>4. Why does it need two thresholds?</summary><p>With one threshold the capacitor can't travel anywhere. The output flips back as soon as it moves, so it hovers and the LED glows dimly.</p></details>
+<details class="reveal"><summary>5. How is this different from the transistor flasher?</summary><p>Same idea (a capacitor charging and a flip at a level), but the chip does the deciding, so you need only one capacitor and one resistor.</p></details>
+<h3>Build it yourself</h3>
+<p>You need a 74HC14 (or similar Schmitt-trigger inverter), a 100 kΩ resistor, a 10 µF capacitor (the − leg to 0 V), an LED and a 330 Ω resistor. Connect the output to the input through the 100 kΩ, put the capacitor from the input to 0 V, and the LED with its resistor from the output to 0 V. Power the chip from 5 V. It should blink about once a second.</p>`}
+]});
+
+})();
+
 /*FRAG-END*/
 /* ======================= MODULE: RC circuits & timing ======================= */
 (function(){
@@ -3393,7 +3626,7 @@ steps:[
 /* ======================= APP ======================= */
 var XOR_URL="xor-from-scratch.html";
 var MOD=null,cur=0,ST={},QA=load("answers",{}),ORDER={},VISITED=load("visited",{});
-var FOUND=6;
+var FOUND=7;
 var SEEDS=load("seeds",{}),PASSED=load("passed",{}),ATT=load("attempts",{}),GEN={};
 function modById(id){for(var i=0;i<MODS.length;i++)if(MODS[i].id===id)return MODS[i];return null;}
 function S(i){var key=MOD.id+"-"+i;if(!ST[key]){var st=MOD.steps[i];var s=st.init?JSON.parse(JSON.stringify(st.init)):{};s.t=0;s.h={t:[]};if(st.reset)st.reset(s);ST[key]=s;}return ST[key];}
@@ -3421,7 +3654,7 @@ function renderHome(){
   document.getElementById("dots").innerHTML="";document.getElementById("count").textContent="";document.getElementById("crumb").textContent="";
   var GL=[["Voltage (V)","The push that moves current. Like water pressure."],["Current (A)","How much charge flows per second. Like flow rate."],["Resistance (Ω)","How hard it is to push current through. Like a narrow pipe."],["Rail","A long wire held at a fixed voltage: the + rail at the battery's + voltage, the 0 V rail (ground) at its −."],["Ground (0 V)","The reference level other voltages are measured against. Like sea level."],["Load","Whatever the circuit is driving: an LED, a motor, a lamp."],["Short circuit","A path with almost no resistance between + and −. Huge current, heat, damage."],["Node","A point where wires or parts join. Every point on one node has the same voltage."],["Forward voltage","The voltage a diode or LED drops when it conducts (about 0.7 V, or about 2 V for a red LED)."],["Gain","How many times bigger the output is than the input."],["Time constant τ","How long an RC or LR circuit takes to move 63% of the way. τ = R × C or L ÷ R."],["DC (direct current)","Current that flows steadily one way, like from a battery. AC (alternating current) swaps direction many times a second, like mains."],["Prefixes","k (kilo) = × 1000, m (milli) = ÷ 1000, µ (micro) = ÷ 1,000,000, n (nano) = ÷ 1,000,000,000, p (pico) = a millionth of a millionth. So 4.7 kΩ = 4700 Ω and 22 µF = 0.000022 F."],["Series","Parts joined one after another in a single path. The same current goes through each."],["Parallel","Parts side by side across the same two points. Each gets the same voltage."],["Voltage drop","The voltage a part uses up when current flows through it."],["LED","Light-emitting diode: a tiny lamp that only works one way round."],["Diode","A one-way valve for current."],["Relay / solenoid","Coils that work something mechanical when current flows: a relay closes a switch, a solenoid pulls a metal rod."],["Microcontroller","A tiny programmable chip. Its pins output either 0 V or the supply voltage (3.3 V or 5 V), and can read voltages too."],["Datasheet","The maker's specification sheet for a part: limits, pinouts and typical values."],["Breadboard","A plastic board of connected holes for building circuits without soldering."],["Pull-up / pull-down","A resistor that holds a wire at + or at 0 V when nothing else is driving it."]];
   var h='<div class="home"><div class="intro"><div class="eyebrow">A course in circuit electronics</div><h2>Learn circuits by building them, breaking them, and fixing them</h2>'+
-  '<ul><li><b>No knowledge assumed.</b> Start with Modules 1 to 6: voltage and current, series and parallel, voltage dividers, capacitors, parts, measuring</li><li>One circuit per module, one idea per step</li><li>Live diagrams you can switch and adjust</li><li>Water pictures first, then the real electrical term</li><li><b style="color:var(--bad)">Mistake steps</b>: make the common error, see what breaks, fix it</li><li>Checks have fresh numbers each attempt, with a pass mark</li><li>After the basics, go top to bottom. Each module lists what it needs</li></ul>'+
+  '<ul><li><b>No knowledge assumed.</b> Start with Modules 1 to 7: voltage and current, series and parallel, voltage dividers, current dividers, capacitors, parts, measuring</li><li>One circuit per module, one idea per step</li><li>Live diagrams you can switch and adjust</li><li>Water pictures first, then the real electrical term</li><li><b style="color:var(--bad)">Mistake steps</b>: make the common error, see what breaks, fix it</li><li>Checks have fresh numbers each attempt, with a pass mark</li><li>After the basics, go top to bottom. Each module lists what it needs</li></ul>'+
   '<details class="reveal" style="margin-top:12px"><summary>Glossary: words used in this course</summary><ul>'+GL.map(function(g){return "<li><b>"+g[0]+":</b> "+g[1]+"</li>";}).join("")+'</ul></details></div><div class="mods">';
   var xorCard='<a class="mod" href="'+XOR_URL+'" target="_blank" rel="noopener"><span class="n">MODULE '+(FOUND+1)+' · OPENS SEPARATELY</span><h3>XOR from scratch</h3><p>Transistors as switches, pull-ups and pull-downs, and NOT, NAND, OR and AND gates combined into an XOR.</p><span class="mistakes">Mistakes: the leaky OR stage, voltage budget.</span><span class="meta"><span>17 steps</span><span>open ↗</span></span></a>';
   MODS.forEach(function(m,i){
@@ -3558,10 +3791,10 @@ function loop(ts){
 /* ======================= post-build: numbering, prerequisites, extra number-practice checks ======================= */
 (function(){
 var B=MODS.banks||{};
-(function(){var ord=["basics","kirch","divider","caps","parts","meter"],first=ord.map(modById),rest=MODS.filter(function(m){return ord.indexOf(m.id)<0;});MODS.length=0;first.concat(rest).forEach(function(m){MODS.push(m);});})();
+(function(){var ord=["basics","kirch","divider","cdiv","caps","parts","meter"],first=ord.map(modById),rest=MODS.filter(function(m){return ord.indexOf(m.id)<0;});var bl=rest.filter(function(m){return m.id==="blink";})[0];rest=rest.filter(function(m){return m!==bl;});var ri=rest.map(function(m){return m.id;}).indexOf("rc");rest.splice(ri+1,0,bl);MODS.length=0;first.concat(rest).forEach(function(m){MODS.push(m);});})();
 MODS.forEach(function(m,i){m.n=i+1+(i>=FOUND?1:0);});
 var NEEDS0={kirch:"Voltage, current & resistance",caps:"Voltage, current & resistance; Series, parallel, KCL and KVL (the idea of 'in series')",parts:"Voltage, current & resistance; Series, parallel, KCL and KVL; Voltage dividers; Capacitors from scratch",meter:"Voltage, current & resistance; Series, parallel, KCL and KVL; Capacitors from scratch; Other basic parts"};for(var k0 in NEEDS0){var m1=modById(k0);if(m1)m1.needs=NEEDS0[k0];}
-var NEEDS={rc:"Voltage, current & resistance; Capacitors from scratch",astable:"RC circuits & timing; the transistor basics in XOR from scratch",ind:"RC circuits & timing (the same idea of 'slow to change')",mos:"XOR from scratch (transistors as switches)",pnp:"MOSFET vs BJT (or at least NPN transistors from XOR)",opprimer:"NPN vs PNP",opamp:"Op-amp primer; Series, parallel (dividers)",bridge:"Other basic parts (sensors); Voltage dividers; Op-amps (comparator)"};
+var NEEDS={rc:"Voltage, current & resistance; Capacitors from scratch",astable:"RC circuits & timing; A blinker from one capacitor; the transistor basics in XOR from scratch",ind:"RC circuits & timing (the same idea of 'slow to change')",mos:"XOR from scratch (transistors as switches)",pnp:"MOSFET vs BJT (or at least NPN transistors from XOR)",opprimer:"NPN vs PNP",opamp:"Op-amp primer; Series, parallel (dividers)",bridge:"Other basic parts (sensors); Voltage dividers; Op-amps (comparator)"};
 for(var k in NEEDS){var m0=modById(k);if(m0)m0.needs=NEEDS[k];}
 function addQuiz(id,title,bank,count){var m=modById(id);if(!m)return;m.steps.splice(m.steps.length-1,0,{quiz:true,gen:true,count:count||4,title:title,part:"Number practice",bank:bank});}
 function fx2(n){return (+n.toPrecision(4)).toString();}
@@ -3615,7 +3848,7 @@ window.__cfs={MODS:MODS,S:S,go:function(m,i){MOD=modById(m);cur=i;},render:funct
 var v0=load("view",null);if(v0&&modById(v0))openMod(v0);else renderHome();
 requestAnimationFrame(loop);
 /* ======================= GitHub Pages extras: version, menu, full screen, self-update ======================= */
-const VERSION='v7 · 29 Nov 2026';
+const VERSION='v8 · 2 Dec 2026';
 (function(){
   var css=document.createElement("style");
   css.textContent=".pbar{display:flex;gap:8px;align-items:center}.mbtn{font:600 15px var(--mono);border:1.5px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:5px 11px;cursor:pointer}"+
