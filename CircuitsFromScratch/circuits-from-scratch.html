@@ -73,9 +73,9 @@ main.step.enter{animation:enter .35s ease-out}
 .eyebrow.mist{color:var(--bad)}
 h2{font:600 clamp(22px,3.2vw,30px)/1.15 var(--display);margin:4px 0 0;text-wrap:balance}
 .cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:start}
-@media (max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}.cols .text{order:-1}}
+@media (max-width:700px){.cols{grid-template-columns:minmax(0,1fr)}.cols .text{order:-1}}
 .lab{display:grid;gap:12px;position:sticky;top:110px}
-@media (max-width:860px){.lab{position:static}}
+@media (max-width:700px){.lab{position:static}}
 .canvas{background-color:var(--canvas);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:20px 20px;border:1px solid var(--line);border-radius:8px;overflow-x:auto}
 .canvas svg{display:block;width:100%;height:auto}
 .canvas svg.wide{min-width:540px}
@@ -4028,7 +4028,7 @@ window.__cfs={MODS:MODS,S:S,go:function(m,i){MOD=modById(m);cur=i;},render:funct
 var v0=load("view",null);if(v0&&modById(v0))openMod(v0);else renderHome();
 requestAnimationFrame(loop);
 /* ======================= GitHub Pages extras: version, menu, full screen, self-update ======================= */
-const VERSION='v9 · 2 Dec 2026';
+const VERSION='v10 · 2 Dec 2026';
 (function(){
   var css=document.createElement("style");
   css.textContent=".pbar{display:flex;gap:8px;align-items:center}.mbtn{font:600 15px var(--mono);border:1.5px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:5px 11px;cursor:pointer}"+
