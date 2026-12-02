@@ -63,7 +63,7 @@ header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background
 main.step{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:22px;display:grid;gap:18px}
 main.step.enter{animation:enter .35s ease-out}
 @keyframes enter{from{opacity:.001;transform:translateY(8px)}to{opacity:1;transform:none}}
-.eyebrow{font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.eyebrow{font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}.eyebrow.mist{color:#c0392b}.ver{font:500 13px var(--mono);color:var(--muted)}.upd{font-size:14px;border-left:3px solid #1f8a5b;background:var(--canvas);border-radius:8px;padding:8px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 h2{font:600 clamp(22px,3.2vw,30px)/1.15 var(--display);margin:4px 0 0;text-wrap:balance}
 .cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:start}
 @media (max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}}
@@ -274,6 +274,7 @@ function svg(w,h,inner,wide){return '<svg viewBox="0 0 '+w+' '+h+'" '+(wide?'cla
 function b(x){return x?1:0;}
 
 /* ---------- diagrams ---------- */
+const VERSION='v9 · 2 Dec 2026';
 var DIAG={};
 DIAG.goal=function(s){
   var x=(s.a!==s.b),o="";
@@ -306,7 +307,7 @@ DIAG.resistor=function(s){
   var nr=s.nores,burnt=s.sw&&nr;
   return {svg:svg(340,270,loopDiag(s,nr)),
     meters:[["Resistor",nr?"removed":"330 Ω",!nr],["Current",!s.sw?"0 mA":nr?"far too much":"≈ 9 mA",s.sw&&!nr],["LED",burnt?"destroyed":s.sw?"ON":"off",s.sw&&!nr]].map(function(m,i){if(i===2&&burnt)m[2]="warn";if(i===1&&burnt)m[2]="warn";return m;}),
-    now:burnt?"With no resistor there is nothing to limit the current. The LED lets through as much as the battery can push, overheats and dies. In the simulator you might see a huge current or a burnt LED.":s.sw?"The resistor takes the leftover 3 V and keeps the current at a safe 9 mA.":"Close the switch to see the current. Then try removing the resistor."};
+    now:burnt?"With no resistor there is nothing to limit the current. The LED lets through as much as the battery can push, overheats and dies. In real life you would get a very large current and a burnt-out LED.":s.sw?"The resistor takes the leftover 3 V and keeps the current at a safe 9 mA.":"Close the switch to see the current. Then try removing the resistor."};
 };
 DIAG.pulldown=function(s){
   var pd=s.pd,sw=s.sw,fl=!sw&&!pd,A=sw?true:false,o="";
@@ -350,7 +351,7 @@ DIAG.not=function(s){
   o+=FLAG(220,55,true,"b")+R(220,55,220,110,"1 kΩ")+NPN(202,200,false,"",a)+GND(220,230,a,"b")+D(220,140,lit)+T(214,134,"OUT","nlbl","end");
   o+=R(245,160,245,195,"330 Ω")+LED(245,230,lit?"on":"off")+GND(245,250,lit,"b");
   return {svg:finish(o,340,302,50),
-    meters:[["A",b(a),a],["OUT",a?"≈ 0.1 V → 0":"≈ 2.8 V → 1",lit],["LED",lit?"ON":"off",lit]],
+    meters:[["A",b(a),a],["OUT",a?"≈ 0.1 V → 0":"≈ 2.7 V → 1",lit],["LED",lit?"ON":"off",lit]],
     now:a?"The transistor is on and gives the current an easy path: top rail → 1 kΩ → collector → emitter → bottom rail. OUT drops to about 0.1 V, far below the 2 V the LED needs, so the LED goes dark.":"The transistor is off, so the current from the 1 kΩ has only one way back to the battery: top rail → 1 kΩ → OUT → 330 Ω → LED → bottom rail. About 2.3 mA flows and the LED lights."};
 };
 DIAG.nand=function(s){
@@ -370,7 +371,7 @@ DIAG.nand=function(s){
   o+=T(205,124,"Q1","nlbl","end")+T(205,250,"Q2","nlbl","end")+T(250,98,"NAND","nlbl","start");
   o+=R(290,115,290,150,"330 Ω")+LED(290,180,n?"on":"off")+GND(290,200,n,"b");
   return {svg:finish(o,340,306,50),
-    meters:[["A",b(a),a],["B",b(bb),bb],["NAND",n?"≈ 2.8 V → 1":"≈ 0.1 V → 0",n],["LED",n?"ON":"off",n]],
+    meters:[["A",b(a),a],["B",b(bb),bb],["NAND",n?"≈ 2.7 V → 1":"≈ 0.1 V → 0",n],["LED",n?"ON":"off",n]],
     now:(a&&bb)?"Q1 and Q2 are both on, so the current from the 1 kΩ takes the easy path: top rail → 1 kΩ → Q1 → Q2 → bottom rail. The NAND point drops to about 0.1 V and the LED goes dark.":(a||bb)?"Only one transistor is on, so the chain through Q1 and Q2 is still broken. The current from the 1 kΩ has to go through the LED instead: top rail → 1 kΩ → 330 Ω → LED → bottom rail. LED on.":"Both transistors are off. The current from the 1 kΩ goes through the LED, so it lights: NAND = 1."};
 };
 DIAG.or=function(s){
@@ -389,7 +390,7 @@ DIAG.or=function(s){
   o+=R(40,130,82,130,"10 kΩ")+R(300,130,258,130,"10 kΩ");
   o+=D(170,185,orr)+T(180,200,"OR","nlbl","start")+R(170,200,170,245,"330 Ω")+LED(170,278,orr?"on":"off")+GND(170,298,orr,"b");
   return {svg:finish(o,340,334,50),
-    meters:[["A",b(a),a],["B",b(bb),bb],["OR point",orr?"≈ 3.5 V → 1":"0 V → 0",orr],["LED",orr?"ON":"off",orr]],
+    meters:[["A",b(a),a],["B",b(bb),bb],["OR point",orr?"≈ 3.8 V → 1":"0 V → 0",orr],["LED",orr?"ON":"off",orr]],
     now:(a&&bb)?"Both transistors are on and both feed the OR point. Each makes its own loop: top rail → collector → emitter → 330 Ω → LED → bottom rail. The LED lights, just as it would with only one.":orr?"One transistor is on. Its loop: top rail → collector → emitter → OR point → 330 Ω → LED → bottom rail. The LED current comes from the top rail, not from your switch. The other transistor is off and stays out of the way.":"Neither transistor gets base current, so there's no loop through the LED. LED off."};
 };
 DIAG.trap=function(s){
@@ -402,7 +403,7 @@ DIAG.trap=function(s){
   o+=NPN(170,140,false,"",a&&sup)+R(70,140,135,140,"10 kΩ")+R(188,185,188,230,"330 Ω")+LED(188,265,st)+GND(188,285,a,sup?"b":"s");
   if(a&&!sup)o+=T(250,190,"base current","lbl","start")+T(250,204,"leaks B → E","lbl","start")+T(250,218,"into the LED","lbl","start");
   return {svg:finish(o,340,320,50),
-    meters:[["A",b(a),a],["Supply switch",sup?"closed (NAND = 5 V)":"open (NAND = 0 V)",sup],["LED",st==="on"?"bright":st==="dim"?"dim glow: WRONG":"off",st==="dim"?"warn":st==="on"]],
+    meters:[["A",b(a),a],["Supply switch",sup?"closed (supply present)":"open (supply cut, collector floating)",sup],["LED",st==="on"?"bright":st==="dim"?"dim glow: WRONG":"off",st==="dim"?"warn":st==="on"]],
     now:(a&&!sup)?"This is the bug. The collector has no supply, but there is still a loop: top rail → switch A → 10 kΩ → base → emitter → 330 Ω → LED → bottom rail. That leak makes the LED glow dimly when it should be completely off.":(a&&sup)?"With the collector supplied, the big loop runs: top rail → supply → collector → emitter → LED → bottom rail. The LED is bright.":"No input, no base current, LED off. Now turn A on and open the supply switch to see the leak."};
 };
 DIAG.and=function(s){
@@ -476,13 +477,12 @@ var STEPS=[
  text:`<p>An <b>XOR gate</b> (“exclusive OR”) has two inputs and one output. The output is 1 when <b>exactly one</b> input is 1. If both are 0, or both are 1, the output is 0.</p>
 <p>Try the A and B buttons. The LED only lights for 0 1 and 1 0.</p>
 <p>You already know this from real life. A staircase light with a switch at the top and another at the bottom is an XOR: flipping <i>either</i> switch changes the light.</p>
-<h3>The plan</h3>
-<p>We can't buy an “exactly one” part, so we build XOR from three simpler ideas:</p>
-<div class="formula">XOR = (A OR B) AND (A NAND B)</div>
-<ul><li><b>A OR B</b>: at least one input is on.</li><li><b>A NAND B</b>: not both inputs are on.</li><li>Both true at once means exactly one is on. That is XOR.</li></ul>
-<p>We'll start from “what is a circuit?”, learn one part at a time, and finish with a circuit you can build in VoltSim and explain yourself. There's a quiz every few steps.</p>`},
+<div class="why"><span class="k">Two words</span>A <b>gate</b> is a circuit whose output voltage depends only on its input voltages. A <b>truth table</b> lists every combination of inputs (one row each) and the output it gives. The table next to the diagram is XOR's.</div>
+<h3>Where this goes</h3>
+<ul><li>We can't buy an “exactly one” part. So we build simpler gates one at a time (NOT, NAND, OR, AND), then combine them into an XOR.</li><li>Each step has something to press, then a short explanation. There's a quiz every few steps.</li><li><b>Needs:</b> Modules 1–8 (especially Voltage dividers, Other basic parts: diodes and LEDs, and What is a transistor?).</li></ul>
+<p class="ver">Version v9 · 2 Dec 2026</p><div id="updBox"></div>`},
 
-{id:"loop",part:"Part 1 · Electricity basics",title:"A circuit is a loop",diag:"loop",init:{sw:false},ctl:[["sw","Switch"]],
+{id:"loop",part:"Part 1 · Recap (Modules 1–2)",title:"A circuit is a loop",diag:"loop",init:{sw:false},ctl:[["sw","Switch"]],
  text:`<p>A battery has two ends: <b>+</b> and <b>−</b>. Our battery keeps the + end <b>5 volts</b> higher than the − end.</p>
 <p><b>Voltage</b> is like water pressure: a push. <b>Current</b> is the flow that the push causes, measured in amps (A) or milliamps (mA, thousandths of an amp).</p>
 <p>Current only flows if there is a complete loop from + back to −. Close the switch: the loop is finished and the LED lights. Open it: one gap anywhere stops the whole loop.</p>
@@ -492,10 +492,10 @@ var STEPS=[
 <ul><li><b>5 V means 1</b> (on, true)</li><li><b>0 V means 0</b> (off, false)</li></ul>
 <p>The − end of the battery is our 0 V reference. It's usually called <b>ground</b>.</p>`},
 
-{id:"resistor",part:"Part 1 · Electricity basics",title:"Why the LED needs a resistor",diag:"resistor",init:{sw:true,nores:false},ctl:[["sw","Switch"],["nores","Remove resistor"]],
+{id:"resistor",part:"Part 1 · Recap (Modules 1–2)",title:"Why the LED needs a resistor",diag:"resistor",init:{sw:true,nores:false},ctl:[["sw","Switch"],["nores","Remove resistor"]],
  text:`<p>An LED is a one-way valve that glows. It lets current through in the direction of its triangle (from the flat top to the bar). Once it's conducting, it takes a roughly fixed slice of the voltage: about <b>2 V</b> for a red LED, or about 3 V for a white or blue one.</p>
 <p>The LED does <b>not</b> limit the current by itself. So with 5 V pushing and nothing to stop it, far too much current flows and the LED burns out. Try “Remove resistor”.</p>
-<h3>Ohm's law</h3>
+<h3>Recap: Ohm's law (Module 1)</h3>
 <p>A resistor limits current. The rule linking voltage, current and resistance is:</p>
 <div class="formula">V = I × R &nbsp;→&nbsp; I = V ÷ R</div>
 <p>The battery gives 5 V and the LED takes 2 V, so <b>3 V is left over</b> for the resistor:</p>
@@ -522,21 +522,23 @@ var STEPS=[
  {q:"Switch A is closed. Why does A read 5 V even though the pull-down still connects it to ground?",o:["The pull-down switches itself off","The switch connects A to 5 V with almost no resistance, so it easily wins over the 10 kΩ","Current can't flow through a resistor when a switch is closed","Ground turns into 5 V"],c:1,w:"The switch is a near-zero-resistance path to 5 V. The 10 kΩ path to ground is weak by comparison, so A sits at 5 V and only a tiny current (0.5 mA) flows to ground."}
 ]},
 
-{id:"npn",part:"Part 2 · The transistor",title:"A transistor is a switch you control with electricity",diag:"npn",init:{a:false},ctl:[["a","Switch A"]],
- text:`<p>An <b>NPN transistor</b> has three legs:</p>
+{id:"npn",part:"Part 2 · Recap: the transistor",title:"Recap: a transistor is a switch you control with electricity",diag:"npn",init:{a:false},ctl:[["a","Switch A"]],
+ text:`<p><b>Question: can one loop switch another loop on, with no finger on a switch?</b> A transistor can. This recaps the What is a transistor? module in a few lines.</p>
+<p>An <b>NPN transistor</b> (one common type) has three legs:</p>
 <ul><li><b>B, base:</b> the control input.</li><li><b>C, collector:</b> where the big current comes in.</li><li><b>E, emitter:</b> where all the current leaves. It's the leg with the arrow.</li></ul>
 <p>Here's the rule. A <b>small current into the base</b> (flowing out through the emitter) lets a <b>much bigger current flow from collector to emitter</b>. No base current means no collector current: it acts like an open switch.</p>
 <p>Close switch A and watch. The thin dashes are the small base current. The thick dashes are the big LED current it controls.</p>
 <h3>The numbers</h3>
-<ul><li>The base must sit about <b>0.7 V</b> higher than the emitter before anything happens.</li><li>The <b>10 kΩ base resistor</b> limits the base current: (5 − 0.7) ÷ 10 000 ≈ <b>0.43 mA</b>.</li><li>A typical transistor multiplies base current by about 100. So 0.43 mA at the base could allow over 40 mA. The LED only needs 9 mA, so the transistor is fully on (“saturated”). That's exactly what we want from a switch.</li></ul>
+<ul><li>The base must sit about <b>0.7 V</b> higher than the emitter before anything happens. Base to emitter is a silicon diode, with the same 0.7 V drop as the diode you met in Other basic parts.</li><li>The <b>10 kΩ base resistor</b> limits the base current: (5 − 0.7) ÷ 10 000 ≈ <b>0.43 mA</b>.</li><li>A typical transistor multiplies base current by about 100. So 0.43 mA at the base could allow over 40 mA. The LED only needs 9 mA, so the transistor is fully on (“saturated”). That's exactly what we want from a switch.</li></ul>
 <div class="why"><span class="k">Why use a transistor?</span>A tiny signal can switch a bigger current, and the output of one transistor can control the next one. That chaining is how every logic gate, and every computer chip, is built.</div>
 <p class="hint">Memory trick: on an NPN the emitter arrow is “Not Pointing iN”.</p>`},
 
 {id:"not",part:"Part 2 · The transistor",title:"Your first logic gate: NOT",diag:"not",init:{a:false},ctl:[["a","Switch A"]],
  table:function(s){return tt(["A","OUT"],[[0,1],[1,0]],s.a?1:0);},
  text:`<p>This time the transistor doesn't switch the LED directly. A <b>1 kΩ resistor</b> runs from the top rail to the collector. The point between them is the output, <b>OUT</b>. The output LED (with its 330 Ω) hangs from OUT down to the bottom rail.</p>
-<ul><li><b>A = 0:</b> the transistor is off. The current from the 1 kΩ has only one way back to the battery: through the LED. The LED lights and OUT is about 2.8 V: <b>1</b>.</li><li><b>A = 1:</b> the transistor turns on and gives the current a much easier path straight to the bottom rail. OUT drops to about 0.1 V, below the 2 V the LED needs, so the LED goes out: <b>0</b>.</li></ul>
+<ul><li><b>A = 0:</b> the transistor is off. The current from the 1 kΩ has only one way back to the battery: through the LED. The LED lights and OUT is about 2.7 V: <b>1</b>.</li><li><b>A = 1:</b> the transistor turns on and gives the current a much easier path straight to the bottom rail. OUT drops to about 0.1 V, below the 2 V the LED needs, so the LED goes out: <b>0</b>.</li></ul>
 <p>The output is always the opposite of the input. That's a <b>NOT gate</b>, also called an inverter.</p>
+<div class="why"><span class="k">What counts as 1 and 0?</span>Real outputs are never exactly 5 V or 0 V. In this module anything above about 2 V counts as a 1, and anything below about 0.5 V counts as a 0. 2.7 V is a solid 1: the next transistor's base only needs about 0.7 V.</div>
 <div class="why"><span class="k">The key idea: steering current</span>Current flows through the 1 kΩ in <b>both</b> states. The transistor only decides where it goes next: through the LED (transistor off) or straight to the bottom rail (transistor on). When the transistor takes the easy path, the LED is starved and goes dark.</div>
 <div class="why"><span class="k">Why the 1 kΩ is needed</span>Without it, turning the transistor on would join the top rail straight to the bottom rail: a short circuit. The 1 kΩ limits that current to about 5 mA. It's called a <b>pull-up</b>, because it pulls OUT up towards 5 V whenever the transistor is off.</div>
 <p>This “resistor from the top, transistors to the bottom” pattern is the heart of the NAND gate on the next step.</p>`},
@@ -555,26 +557,26 @@ var STEPS=[
 <p>For current to get from the output to ground, it has to pass through Q1 <b>and</b> Q2. Like two doors in a corridor, both must be open.</p>
 <ul><li>Only one transistor on: the chain is still broken, so the current from the 1 kΩ goes through the output LED instead. LED on: <b>1</b>.</li><li>Both on: the current takes the chain straight to the bottom rail. The output drops to about 0.1 V and the LED goes out: <b>0</b>.</li></ul>
 <p>The output is 0 only when A AND B are both 1. It's the opposite of AND, which is why it's called <b>NAND</b> (Not AND).</p>
-<p>A detail you can see in the animation: Q1's base current only flows when Q2 is on too. Q1's emitter has no other route back to the bottom rail, and no loop means no current.</p>
+<p>A detail: with Q2 off, Q1 can't pass collector-to-emitter current. A little of its base current leaks out through its collector into the LED instead, which is harmless.</p>
 <div class="why"><span class="k">Why NAND is useful here</span>For XOR we need “not both”. NAND gives exactly that: it's 1 in every case except 1 1.</div>
-<p class="hint">Series (chain) acts like AND. Parallel (side by side) acts like OR, which is the next step.</p>`},
+<p class="hint">Switches to ground in series give NAND. Switches to ground in parallel give NOR (the pull-up flips the answer). To get a plain OR we need a different layout: that is the next step.</p>`},
 
 {id:"or",part:"Part 3 · The building blocks",title:"OR: two transistors side by side",diag:"or",init:{a:false,b:false},ctl:[["a","A"],["b","B"]],
  table:function(s){return tt(["A","B","OR"],[[0,0,0],[0,1,1],[1,0,1],[1,1,1]],ab(s));},
- text:`<p>This stage is wired differently. Each transistor's <b>collector goes straight to +5 V</b>, and the output is taken from the <b>emitters</b>, which are joined together. The LED hangs below them.</p>
-<p>This is called an <b>emitter follower</b>. When the base is pushed high, the emitter “follows” it, sitting about 0.7 V lower. The important part: the current for the LED comes <b>from the +5 V rail through the collector</b>, not from your switch. The input only supplies the small base current.</p>
+ text:`<p><b>Question: why not reuse the NOT pattern?</b> Put two transistors side by side under a pull-up and you get NOR: the output comes out flipped. To get rid of the flip, this stage is wired differently. Each transistor's <b>collector goes straight to +5 V</b>, and the output is taken from the <b>emitters</b>, which are joined together. The LED hangs below them.</p>
+<p>This is called an <b>emitter follower</b>. When the base is pushed high, the emitter “follows” it, sitting about 0.7 V lower (here the base is about 4.5 V because of its 10 kΩ, so the OR node sits near 3.8 V). The important part: the current for the LED comes <b>from the +5 V rail through the collector</b>, not from your switch. The input only supplies the small base current.</p>
 <p>The two transistors are <b>side by side</b> (in <b>parallel</b>). Either one can feed the OR node:</p>
 <ul><li>A on: Q3 feeds it. B on: Q4 feeds it. Both on: both feed it. Any of these lights the LED.</li><li>A transistor that's off acts like an open switch, so it doesn't drain what the other one supplies.</li></ul>
 <p>The output is 1 if A OR B (or both) is 1. That's an <b>OR gate</b>.</p>
 <div class="why"><span class="k">Why Q4 is drawn mirrored</span>Q4 is exactly the same transistor, flipped left to right so its base faces input B. Flipping a part doesn't change how it works. Just follow which leg connects where.</div>`},
 
-{id:"trap",part:"Part 3 · The building blocks",title:"Why your first circuit glowed when it shouldn't",diag:"trap",init:{a:true,sup:false},ctl:[["a","A"],["sup","Supply switch"]],
- text:`<p>Your first design tried to make the AND by <b>powering the OR stage's collectors from the NAND output</b>. The idea: when NAND = 0, the OR stage loses its power, so the LED goes off.</p>
-<p>The <b>supply switch</b> here stands in for the NAND output: closed means NAND = 5 V, open means NAND = 0 V. Leave A on and open the supply switch (that's the 1 1 case). The LED still glows.</p>
+{id:"trap",part:"Mistake · A tempting idea",title:"Mistake: a tempting idea that leaks",mist:true,diag:"trap",init:{a:true,sup:false},ctl:[["a","A"],["sup","Supply switch"]],
+ text:`<p><b>A tempting idea:</b> make the AND by <b>powering the OR stage's collectors from the NAND output</b>. When NAND = 0, the OR stage loses its power, so the LED should go off.</p>
+<p>The <b>supply switch</b> here stands in for the NAND output. Closed means the supply is present (NAND = 1). Open means it is cut (NAND = 0), so the collector is left <b>floating</b>. Leave A on and open the supply switch (that is the 1 1 case). The LED still glows.</p>
 <h3>What goes wrong</h3>
-<p>The base-to-emitter part of a transistor is itself a one-way path, like a small diode. So current from input A flows <b>in at the base, out of the emitter, through the LED to ground</b>, with no collector supply involved. The transistor isn't “off” just because its collector has no power. That leaked current makes the LED glow in the 1 1 case, when it should be completely off.</p>
-<h3>And why the “on” cases were dim</h3>
-<p>In your version, the current for the output LED had to squeeze through a long line of parts: a 1 kΩ resistor, the top indicator LED, another 1 kΩ, the transistor, then the output LED. Two LEDs take about 2 V each, or 3 V each if they're white or blue, and the transistor takes more. Very little of your 5 V is left to push current, so the 1 cases were dim too.</p>
+<p>The base-to-emitter part of a transistor is itself a one-way path, like a small diode. So current from input A flows <b>in at the base, out of the emitter, through the LED to ground</b>, with no collector supply involved. The transistor isn't “off” just because its collector has no power. That leaked current makes the LED glow in the 1 1 case, when it should be completely dark.</p>
+<h3>And it would be dim when it should be on</h3>
+<p>This design also makes the LED's current squeeze through a long line of parts: resistors, an indicator LED, the transistor, then the output LED. Two LEDs take about 2 V each (3 V each if white or blue), and the transistor takes more. Very little of 5 V is left, so the “on” cases would be dim too.</p>
 <div class="why"><span class="k">The lesson</span>You can't reliably switch a stage off by removing its power, because signals leak in through its inputs. Put a proper switch <b>in the path of the current you want to control</b>. That's the fix on the next step.</div>`},
 
 {id:"and",part:"Part 3 · The building blocks",title:"The fix: AND with a switch on the ground side",diag:"and",init:{or:true,nand:true},ctl:[["or","OR signal"],["nand","NAND signal"]],
@@ -583,36 +585,43 @@ var STEPS=[
 <p>Now the LED current has to pass through two things in a row (in <b>series</b>):</p>
 <ol><li>the OR stage has to <b>supply</b> it (OR = 1), and</li><li>Q5 has to <b>let it through to ground</b> (NAND = 1).</li></ol>
 <p>Series means AND, just like in the NAND chain. The LED lights only when <b>OR AND NAND</b> are both 1.</p>
-<div class="why"><span class="k">Why this fixes the leak</span>When NAND = 0, Q5 is off, and Q5 is the <b>only</b> way from the LED to ground. Even the leaky base current from step 11 has nowhere to go, so the LED is completely dark.</div>
+<div class="why"><span class="k">Why this fixes the leak</span>When NAND = 0, Q5 is off, and Q5 is the <b>only</b> way from the LED to ground. Even the leaky base current from the mistake step has nowhere to go, so the LED is completely dark.</div>
+<p>In the real circuit the OR node is about 3.8 V, not 5 V. It still works.</p>
 <p>In this step two switches stand in for the OR stage and the NAND output, so you can try each combination on its own. Try all four and compare with the table.</p>`},
 
 {quiz:true,part:"Check 3",title:"Quick check: the gates",qs:[
  {q:"When is the NAND output at 0 V?",o:["When either input is 1","Only when A = 1 and B = 1","When both inputs are 0","Never: it's always 5 V"],c:1,w:"Current can only reach ground through Q1 and Q2 in series, so both must be on. Every other case leaves the chain broken, so the current from the 1 kΩ goes through the output LED instead and the output stays high."},
  {q:"How are the two transistors in the OR stage connected?",o:["In a chain (series), so both must be on","Side by side (parallel), so either one can feed the output","Base to base","Collector to base"],c:1,w:"Parallel acts like OR: either path can supply current. Series acts like AND: both paths must conduct."},
- {q:"Why did your original circuit's LED still glow with both switches on?",o:["The battery voltage was too high","Base current from the inputs flowed base → emitter → LED, even with no collector supply","The LEDs were in backwards","The 10 kΩ resistors were too small"],c:1,w:"Base to emitter conducts like a diode, so the inputs could light the LED directly. Removing the collector supply didn't block that path."},
+ {q:"In the tempting design (OR stage powered from NAND), why did the LED still glow with both switches on?",o:["The battery voltage was too high","Base current from the inputs flowed base → emitter → LED, even with no collector supply","The LEDs were in backwards","The 10 kΩ resistors were too small"],c:1,w:"Base to emitter conducts like a diode, so the inputs could light the LED directly. Removing the collector supply didn't block that path."},
  {q:"What job does Q5 do?",o:["It inverts the OR output","It limits the LED current","It's the AND: it connects the LED to ground only while NAND = 1","It's the pull-up for the NAND stage"],c:2,w:"Q5 sits in series with the LED. The LED only has a path to ground when Q5 is on, and Q5 is only on when NAND = 1."}
 ]},
 
 {id:"full",part:"Part 4 · Putting it together",title:"The complete XOR",diag:"full",init:{a:false,b:false},ctl:[["a","A"],["b","B"]],play:true,
  table:function(s){return tt(["A","B","OR","NAND","LED"],[[0,0,0,1,0],[0,1,1,1,1],[1,0,1,1,1],[1,1,1,0,0]],ab(s));},
  text:`<p>Here is every piece joined up. Press <b>Play all 4 cases</b>, or use A and B yourself, and read the “What's happening” box as it changes.</p>
+<h3>Discover the formula</h3>
+<p>Look at the table beside the diagram. Run your eye down three columns:</p>
+<ul><li>Which rows have <b>OR = 1</b>? (at least one input on)</li><li>Which rows have <b>NAND = 1</b>? (not both on)</li><li>Which rows have <b>both</b>? Compare with the LED column, and with the XOR table in step 1.</li></ul>
+<p>They match. So XOR = (A OR B) AND (A NAND B).</p>
 <h3>Find the four blocks</h3>
 <ul><li><b>Inputs (left):</b> switches A and B, each with a pull-down (R1, R2).</li><li><b>NAND (middle):</b> R3 pull-up with Q1 and Q2 in series. Its output is the node labelled NAND.</li><li><b>OR (right):</b> Q3 and Q4 side by side, collectors to +5 V, emitters joined at the OR node.</li><li><b>AND + output (bottom right):</b> OR node → R8 → LED → Q5 → ground, with NAND driving Q5's base through R9.</li></ul>
 <h3>Reading the drawing</h3>
 <ul><li>The battery is on the left. Everything touching the <b>top rail</b> connects to its +, and everything touching the <b>bottom rail</b> connects to its −.</li><li>A <b>dot</b> where wires meet means they're connected.</li><li>A <b>little hump</b> means one wire jumps over the other with <b>no</b> connection.</li><li>A and B each feed <b>two</b> bases: A goes to Q1 and Q3, and B goes to Q2 and Q4.</li><li>The diagram may scroll sideways on a phone.</li></ul>
 <div class="why"><span class="k">The whole idea in one line</span>The OR stage asks “is at least one on?”, the NAND stage asks “are they not both on?”, and Q5 only lets the LED light when both answers are yes.</div>`},
 
-{id:"build",part:"Part 4 · Putting it together",title:"Build it in VoltSim",diag:"full",init:{a:false,b:false},ctl:[["a","A"],["b","B"]],build:true,
+{id:"build",part:"Part 4 · Putting it together",title:"Build it (breadboard, or any simulator later)",diag:"full",init:{a:false,b:false},ctl:[["a","A"],["b","B"]],build:true,
  text:`<h3>Parts</h3>
 <table class="parts"><tr><th>Qty</th><th>Part</th><th>Names</th></tr>
-<tr><td>1</td><td>5 V battery / DC source</td><td></td></tr>
-<tr><td>2</td><td>Switch (SPST)</td><td>A, B</td></tr>
-<tr><td>5</td><td>NPN transistor</td><td>Q1–Q5</td></tr>
+<tr><td>1</td><td>5 V supply (USB 5 V, or 3 × AA is close enough)</td><td></td></tr>
+<tr><td>2</td><td>Switch (SPST: single pole, single throw, a plain on/off switch)</td><td>A, B</td></tr>
+<tr><td>5</td><td>NPN transistor, e.g. 2N3904 (leg order differs between types: check its datasheet, the maker's information sheet)</td><td>Q1–Q5</td></tr>
 <tr><td>7</td><td>10 kΩ resistor</td><td>R1, R2, R4, R5, R6, R7, R9</td></tr>
 <tr><td>1</td><td>1 kΩ resistor</td><td>R3</td></tr>
 <tr><td>1</td><td>330 Ω resistor</td><td>R8</td></tr>
-<tr><td>1</td><td>LED</td><td></td></tr></table>
-<p class="hint">Build it the way the diagram shows: a top rail wire from the battery's + and a bottom rail wire from its −. In the checklist, “+5 V” means the top rail and “ground” means the bottom rail. To find a transistor's legs: the arrow is the emitter, the single lead on the flat bar is the base, and the remaining leg is the collector.</p>
+<tr><td>1</td><td>Red LED</td><td></td></tr></table>
+<p class="hint">Build it the way the diagram shows: a top rail wire from the battery's + and a bottom rail wire from its −. In the checklist, “+5 V” means the top rail and “ground” means the bottom rail. On the drawn symbol the arrow is the emitter, the lead on the flat bar is the base and the other is the collector. On a real part the legs may be in any order, so check the pinout (a 2N3904 with its flat face towards you reads E, B, C from left to right; a BC547 reads C, B, E).</p>
+<h3>Where the 5 V goes (the voltage budget)</h3>
+<ul><li>Base resistor: about 0.5 V</li><li>Q3 base to emitter: 0.7 V</li><li>Red LED: about 2 V</li><li>Q5 fully on: about 0.1 V</li><li>Left for R8: about 1.7 V, so about 5 mA. A white LED (about 3 V) would leave only about 2 mA: dim.</li></ul>
 <h3>Build in this order and test as you go</h3>
 <ul class="check" id="checklist"></ul>
 <h3>If it doesn't work</h3>
@@ -624,10 +633,10 @@ var STEPS=[
 <li><b>Nothing makes sense:</b> test one block at a time. Temporarily hang an LED with a 330 Ω from A, B, NAND or OR down to the bottom rail and compare it with the table.</li></ul>`},
 
 {quiz:true,part:"Final check",title:"Final check: the whole circuit",qs:[
- {q:"A closed, B open. Which is true?",o:["NAND = 0 V, so the LED is off","NAND = 5 V, OR = 1, Q5 on, LED on","OR = 0, so the LED is off","Q1 and Q2 are both on"],c:1,w:"Only Q1 is on, so the NAND chain is broken and NAND stays at 5 V. Q3 feeds the OR node, Q5 is on, and the LED lights."},
+ {q:"A closed, B open. Which is true?",o:["NAND = 0 V, so the LED is off","NAND = 5 V, OR = 1, Q5 on, LED on","OR = 0, so the LED is off","Q1 and Q2 are both on"],c:1,w:"Q1 gets base drive but Q2 does not, so the NAND chain can't conduct and NAND stays high. Q3 feeds the OR node, Q5 is on, and the LED lights."},
  {q:"Both switches closed. Which transistor turns OFF and stops the LED?",o:["Q1","Q3","Q5","Q2"],c:2,w:"Q1 and Q2 both conduct, pulling NAND to about 0 V. Q5 loses its base current and switches off, cutting the LED's path to ground."},
  {q:"Which formula does the circuit build?",o:["(A AND B) OR (A NAND B)","(A OR B) AND (A NAND B)","A OR B","NOT (A OR B)"],c:1,w:"The OR stage gives A OR B, the NAND stage gives A NAND B, and Q5 ANDs them."},
- {q:"What does R3, the 1 kΩ above Q1, do?",o:["It powers the LED","It holds NAND at 5 V unless Q1 and Q2 are both on, and limits the current when they are","It protects the switches","It sets the OR voltage"],c:1,w:"It's the NAND stage's pull-up. With no current it drops 0 V, so NAND = 5 V. When Q1 and Q2 both conduct, it stops +5 V being shorted to ground."},
+ {q:"What does R3, the 1 kΩ above Q1, do?",o:["It powers the LED","It holds NAND at 5 V unless Q1 and Q2 are both on, and limits the current when they are","It protects the switches","It sets the OR voltage"],c:1,w:"It's the NAND stage's pull-up. Only Q5's small base current flows through it, so NAND is about 4.6 V: a solid 1. When Q1 and Q2 both conduct, it stops +5 V being shorted to ground."},
  {q:"You build it and the LED never lights in any case. What should you check first?",o:["Change every resistor to 1 kΩ","The LED direction and the battery polarity","Add another transistor","Remove the pull-downs"],c:1,w:"An LED only conducts one way, and a reversed battery stops everything. These are the two most common mistakes."}
 ]},
 
@@ -636,12 +645,12 @@ var STEPS=[
 <details class="reveal"><summary>1. What does an XOR gate do?</summary><p>Its output is 1 when exactly one input is 1, and 0 when both inputs are the same. It's like a staircase light with two switches.</p></details>
 <details class="reveal"><summary>2. How does an NPN transistor work as a switch?</summary><p>A small current into the base (through a resistor, with the base about 0.7 V above the emitter) lets a much larger current flow from collector to emitter. No base current means it's off, like an open switch.</p></details>
 <details class="reveal"><summary>3. In the NAND gate, why does the output LED stay lit when only one transistor is on?</summary><p>Current from the 1 kΩ can only reach the bottom rail through Q1 and Q2 in a chain. With one of them off the chain is broken, so the current goes through the LED instead and lights it. Only when both are on does the current take the chain, pulling the output to about 0.1 V and starving the LED.</p></details>
-<details class="reveal"><summary>4. Why is NAND built with transistors in series, and OR with transistors in parallel?</summary><p>In series, current needs every transistor on, which gives AND behaviour (NAND once the pull-up inverts it). In parallel, any one transistor can pass current, which gives OR behaviour.</p></details>
-<details class="reveal"><summary>5. What exactly happens when only switch A is closed?</summary><p>A becomes 5 V. Q1 turns on but Q2 is off, so NAND stays at 5 V and Q5 is on. Q3 turns on and supplies current from +5 V into the OR node. That current flows through R8, the LED and Q5 to ground, so the LED lights.</p></details>
-<details class="reveal"><summary>6. Why didn't the first design work, and how does the new one fix it?</summary><p>It tried to switch the OR stage off by removing its collector supply. Base current from the inputs still flowed base → emitter → LED, so the LED glowed at 1 1. The long line of parts also made the “on” cases dim. The fix leaves the OR stage properly powered and puts Q5 in series with the LED, so NAND = 0 cuts the LED's only path to ground.</p></details>
+<details class="reveal"><summary>4. Why is NAND built with transistors in series, and OR with transistors in parallel?</summary><p>In series, current needs every transistor on, which gives AND behaviour (NAND once the pull-up inverts it). In parallel, any one transistor can pass current. With a pull-up that gives NOR; for a plain OR this circuit uses emitter followers instead.</p></details>
+<details class="reveal"><summary>5. What exactly happens when only switch A is closed?</summary><p>A becomes 5 V. Q1 gets base current but can't conduct because Q2 blocks the chain, so NAND stays high and Q5 is on. Q3 turns on and supplies current from +5 V into the OR node. That current flows through R8, the LED and Q5 to ground, so the LED lights.</p></details>
+<details class="reveal"><summary>6. Why doesn't powering the OR stage from NAND work, and how does the real circuit fix it?</summary><p>Removing the collector supply doesn't switch a transistor off: base current from the inputs still flows base → emitter → LED, so the LED glows at 1 1. The real circuit leaves the OR stage powered and puts Q5 in series with the LED, so NAND = 0 cuts the LED's only path to ground.</p></details>
 <details class="reveal"><summary>7. What are the pull-down resistors for?</summary><p>They hold A and B at a clean 0 V when the switches are open. Without them the inputs float and give random results.</p></details>
 <h3>Challenge yourself</h3>
-<ul><li>Draw the full circuit from memory, then check it against step 14.</li><li>Predict all four rows of the table, including OR and NAND, before testing in VoltSim.</li><li>Stretch goal: an XNOR lights when both inputs are the same. Which single part could you move to turn this XOR into an XNOR? (Hint: what if Q5 were driven by the inverse of NAND, which is AND?)</li></ul>`}
+<ul><li>Draw the full circuit from memory, then check it against step 14.</li><li>Predict all four rows of the table, including OR and NAND, before testing on a breadboard or in a simulator.</li><li>Stretch goal: an XNOR lights when both inputs are the same. Write XNOR's truth table. Which gate from the NOT step could you add after the XOR output to get it? (Answer: a NOT.)</li></ul>`}
 ];
 
 var CHECK=[
@@ -680,7 +689,7 @@ function score(){var r=0,t=0;STEPS.forEach(function(s,i){if(!s.quiz)return;s.qs.
 function render(anim){
   stopPlay();
   var s=STEPS[cur],el=document.getElementById("step"),h="";
-  h+='<div><div class="eyebrow">'+s.part+'</div><h2>'+s.title+'</h2></div>';
+  h+='<div><div class="eyebrow'+(s.mist?' mist':'')+'">'+s.part+'</div><h2>'+s.title+'</h2></div>';
   if(s.quiz){
     h+='<div class="quiz">';
     s.qs.forEach(function(q,j){
@@ -747,6 +756,13 @@ document.addEventListener("keydown",function(e){
   if(e.key==="ArrowRight"){var s=STEPS[cur];if(cur<STEPS.length-1&&(!s.quiz||quizDone(cur)))go(cur+1);}
   if(e.key==="ArrowLeft")go(cur-1);
 });
+
+{var newV=null;
+function banner(){var b=document.getElementById("updBox");if(b&&newV)b.innerHTML='<div class="upd">A newer version is available ('+newV+') <button class="btn primary" id="updGo">Update now</button></div>';}
+function check(){try{return fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():"";}).then(function(t){var m=t.match(/const VERSION='([^']+)'/);if(m&&m[1]!==VERSION){newV=m[1];banner();}}).catch(function(){});}catch(e){}}
+document.addEventListener("click",function(e){if(e.target&&e.target.id==="updGo")location.href=location.pathname+"?v="+encodeURIComponent(newV||VERSION);});
+var _r=render;render=function(a){_r(a);banner();};
+check();setInterval(check,4*60*1000);}
 render(false);
 })();
 </script>
