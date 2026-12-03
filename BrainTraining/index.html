@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Brain Training</title>
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="brain-training.webmanifest">
+<meta name="theme-color" content="#161433">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Brain Training">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{background:linear-gradient(160deg,#0f0c29,#1a1640 60%,#0d0b26);color:#fff;font-family:system-ui,'Segoe UI',Roboto,sans-serif;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.hide{display:none!important}
+button{font-family:inherit;color:#fff;border:none}
+.view{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 16px 28px;display:flex;flex-direction:column;gap:14px;max-width:560px;width:100%;margin:0 auto}
+/* header */
+.head{display:flex;align-items:center;gap:10px}
+.head .t{flex:1}
+h1{font-size:1.9rem;font-weight:900;line-height:1.05;background:linear-gradient(135deg,#ff6b9d,#ffd93d,#6bcbff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.ver{font-size:.72rem;color:rgba(255,255,255,.5);letter-spacing:1px;margin-top:3px}
+.ib{width:46px;height:46px;border-radius:14px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.12);font-size:1.3rem}
+.ib:active{background:rgba(255,255,255,.2)}
+/* banner */
+.banner{background:rgba(255,217,61,.14);border:1px solid rgba(255,217,61,.4);border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:10px;font-size:.88rem}
+.banner span{flex:1}
+.pill{border-radius:99px;padding:11px 18px;font-weight:800;font-size:.92rem;background:linear-gradient(135deg,#ff6b9d,#c850c0)}
+.pill:active{transform:scale(.97)}
+.pill.ghost{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16)}
+.pill.green{background:linear-gradient(135deg,#43e97b,#2bb673)}
+/* daily card */
+.daily{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.drow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dtitle{font-size:.75rem;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,.55);font-weight:700}
+.dbig{font-size:1.5rem;font-weight:900}
+.dbig.ok{color:#43e97b}
+.dots{display:flex;gap:7px}
+.dot{width:16px;height:16px;border-radius:50%;background:rgba(255,255,255,.14)}
+.dot.on{background:#43e97b;box-shadow:0 0 10px rgba(67,233,123,.6)}
+.small{font-size:.8rem;color:rgba(255,255,255,.6);line-height:1.5}
+.streak{font-weight:800;color:#ffd93d;font-size:.9rem}
+/* tiles */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{position:relative;text-align:left;border-radius:20px;padding:16px 14px;min-height:128px;display:flex;flex-direction:column;gap:4px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+.tile:active{transform:scale(.97)}
+.tile .em{font-size:2.2rem;line-height:1}
+.tile .nm{font-weight:900;font-size:1.05rem;margin-top:6px}
+.tile .ds{font-size:.76rem;color:rgba(255,255,255,.55);line-height:1.35}
+.tile .chk{position:absolute;top:10px;right:10px;min-width:26px;height:26px;border-radius:13px;background:#43e97b;color:#073;font-weight:900;font-size:.85rem;display:none;align-items:center;justify-content:center;padding:0 7px}
+.tile.done .chk{display:flex}
+.tile.done{border-color:rgba(67,233,123,.5)}
+.tile.wide{grid-column:1/3;min-height:0}
+/* details */
+details{background:rgba(255,255,255,.04);border-radius:14px;padding:10px 14px}
+summary{font-weight:800;font-size:.9rem;color:rgba(255,255,255,.7);padding:4px 0}
+details ul{margin:8px 0 2px 18px;color:rgba(255,255,255,.65);font-size:.85rem;line-height:1.65}
+/* play */
+.bar{display:flex;align-items:center;gap:10px;padding:8px 10px;background:rgba(0,0,0,.35)}
+.bar .nm{flex:1;font-weight:800}
+.bar button{height:42px}
+iframe{flex:1;border:0;width:100%;background:#0f0c29}
+.toast{position:absolute;left:12px;right:12px;top:62px;background:#1f1a4d;border:1px solid #43e97b;border-radius:14px;padding:11px 14px;font-weight:700;font-size:.92rem;box-shadow:0 8px 28px rgba(0,0,0,.5);z-index:5;animation:tin .3s}
+@keyframes tin{from{transform:translateY(-14px);opacity:0}}
+/* settings */
+.sec{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.sec h3{font-size:.78rem;letter-spacing:1.5px;text-transform:uppercase;color:rgba(255,255,255,.55)}
+.fld{display:flex;flex-direction:column;gap:5px}
+.fld label{font-size:.82rem;color:rgba(255,255,255,.7)}
+.fld input[type=text],.fld input[type=number]{padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.3);color:#fff;font-size:1rem;font-family:inherit;user-select:text;-webkit-user-select:text}
+.tog{display:flex;align-items:center;gap:10px;font-size:.95rem}
+.tog input{width:24px;height:24px;accent-color:#43e97b}
+.status{font-size:.85rem;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.28);line-height:1.5}
+.status.ok{color:#43e97b}.status.bad{color:#ff9f9f}
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(10,8,30,.88);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:22px;z-index:20}
+.mbox{background:#1a1640;border:1px solid rgba(255,255,255,.12);border-radius:26px;padding:26px 22px;max-width:360px;width:100%;text-align:center;display:flex;flex-direction:column;gap:14px}
+.mbox h2{font-size:1.7rem;background:linear-gradient(135deg,#43e97b,#ffd93d);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+</style>
+</head>
+<body>
+
+<!-- ============ HOME ============ -->
+<div class="view" id="home">
+ <div class="scroll">
+  <div class="head">
+   <div class="t"><h1>Brain Training</h1><div class="ver">Version <span class="vtxt"></span></div></div>
+   <button class="ib" id="fsBtn" title="Full screen">⛶</button>
+   <button class="ib" id="setBtn" title="Settings">⚙</button>
+  </div>
+  <div class="small hide" id="iosHint">Share → Add to Home Screen for full screen.</div>
+  <div class="banner hide" id="updBanner"><span id="updTxt">New version available.</span><button class="pill" id="updBtn">Update now</button></div>
+
+  <div class="daily">
+   <div class="drow"><div class="dtitle">Today</div><div class="streak" id="streak"></div></div>
+   <div class="drow"><div class="dbig" id="dTxt"></div><div class="dots" id="dots"></div></div>
+   <div class="small" id="obsLine"></div>
+   <div class="drow hide" id="obsBtns" style="gap:8px">
+    <button class="pill green" id="tickBtn" style="flex:1">Tick habit &amp; open Obsidian</button>
+   </div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <details><summary>How it works</summary><ul>
+   <li>Pick any module. Finish it to count it for today.</li>
+   <li>Hit your daily goal (default 2 modules).</li>
+   <li>The app ticks “brain training” in today’s daily note.</li>
+   <li>Then it opens that note in Obsidian.</li>
+   <li>Obsidian part needs the Android app + a linked vault (⚙).</li>
+   <li>Each module counts once per day, however many times you play it.</li>
+  </ul></details>
+ </div>
+</div>
+
+<!-- ============ PLAY ============ -->
+<div class="view hide" id="play">
+ <div class="bar"><button class="pill ghost" id="backBtn">← Menu</button><div class="nm" id="pName"></div></div>
+ <div class="toast hide" id="toast"></div>
+ <iframe id="frame" title="module"></iframe>
+</div>
+
+<!-- ============ SETTINGS ============ -->
+<div class="view hide" id="settings" style="background:#0f0c29">
+ <div class="bar"><button class="pill ghost" id="setBack">← Back</button><div class="nm">Settings</div></div>
+ <div class="scroll">
+  <div class="sec"><h3>Daily goal</h3>
+   <div class="fld"><label>Modules to finish each day</label><input type="number" inputmode="numeric" id="goalIn" min="1" max="5"></div>
+  </div>
+  <div class="sec"><h3>Obsidian</h3>
+   <div class="status" id="vStatus"></div>
+   <button class="pill" id="pickBtn">Choose vault folder</button>
+   <div class="fld"><label>Vault name (as shown in Obsidian)</label><input type="text" id="vName" autocomplete="off" autocapitalize="off"></div>
+   <div class="fld"><label>Daily notes folder (inside the vault)</label><input type="text" id="vFolder" autocomplete="off" autocapitalize="off"></div>
+   <div class="fld"><label>Habit task text to tick</label><input type="text" id="vHabit" autocomplete="off" autocapitalize="off"></div>
+   <label class="tog"><input type="checkbox" id="vAuto"> Open Obsidian automatically when goal is met</label>
+   <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="pill ghost" id="testTick">Tick today now</button>
+    <button class="pill ghost" id="testOpen">Open today’s note</button>
+   </div>
+   <div class="status hide" id="tStatus"></div>
+   <details><summary>Setup help</summary><ul>
+    <li>Tap “Choose vault folder” and pick the vault’s top folder.</li>
+    <li>Tap “Use this folder” and allow access.</li>
+    <li>Vault in Android/data can’t be picked: move it to Documents.</li>
+    <li>Today’s note must already exist. Open it once in Obsidian.</li>
+    <li>The first unticked line containing the habit text is ticked.</li>
+    <li>No such line? A “- [x] Brain training” line is added at the end.</li>
+   </ul></details>
+  </div>
+  <div class="sec"><h3>App</h3>
+   <div class="small">Version <span class="vtxt"></span></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="pill ghost" id="chkUpd">Check for updates</button>
+    <button class="pill ghost" id="fsBtn2">Full screen</button>
+    <button class="pill ghost" id="resetToday">Reset today</button>
+   </div>
+   <div class="status hide" id="uStatus"></div>
+  </div>
+ </div>
+</div>
+
+<!-- ============ GOAL MODAL ============ -->
+<div class="modal hide" id="goalModal">
+ <div class="mbox">
+  <div style="font-size:3rem">🎉</div>
+  <h2>Daily goal done!</h2>
+  <div class="status" id="gStatus"></div>
+  <button class="pill green hide" id="gOpen">Open Obsidian note</button>
+  <button class="pill ghost" id="gClose">Stay here</button>
+ </div>
+</div>
+
+<script>
+const VERSION='v1', VERSION_DATE='3 Dec 2026';
+const LIVE_URL='https://zoople.github.io/WebApps/BrainTraining/index.html';
+const APK_URL='https://zoople.github.io/WebApps/BrainTraining/brain-training.apk';
+const MODS=[
+ {id:'triple',file:'triple-memory.html',name:'Triple Memory',em:'🧠',ds:'Find the matching trios'},
+ {id:'lights',file:'lights-out.html',name:'Lights Out',em:'💡',ds:'Switch every light off'},
+ {id:'twisted',file:'twisted-time.html',name:'Twisted Time',em:'🕰️',ds:'Read the broken clock'},
+ {id:'maths',file:'maths.html',name:'Random Maths',em:'➗',ds:'Your ranges, any operation'},
+ {id:'countdown',file:'countdown.html',name:'Countdown',em:'⏳',ds:'Keep subtracting, fast'}
+];
+const $=id=>document.getElementById(id);
+const native=typeof window.AndroidBT!=='undefined';
+const KEY='bt.v1';
+let st={settings:{goal:2,vaultName:'',dailyFolder:'Calendar/Daily',habit:'brain training',autoOpen:true},mods:{},days:{}};
+try{const r=JSON.parse(localStorage.getItem(KEY)||'null');if(r){st=Object.assign(st,r);st.settings=Object.assign({goal:2,vaultName:'',dailyFolder:'Calendar/Daily',habit:'brain training',autoOpen:true},r.settings||{})}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+const pad=n=>String(n).padStart(2,'0');
+function ymd(d){d=d||new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function day(k){k=k||ymd();return st.days[k]||(st.days[k]={done:{},met:false,ticked:false,note:''})}
+function goal(){return Math.max(1,Math.min(5,st.settings.goal|0||2))}
+function doneCount(){return Object.keys(day().done).length}
+document.querySelectorAll('.vtxt').forEach(e=>e.textContent=VERSION+' · '+VERSION_DATE);
+
+/* ---------- full screen ---------- */
+const de=document.documentElement;
+const canFS=!!(de.requestFullscreen||de.webkitRequestFullscreen);
+function isFS(){return !!(document.fullscreenElement||document.webkitFullscreenElement)}
+function toggleFS(){
+  try{
+    if(isFS()){(document.exitFullscreen||document.webkitExitFullscreen).call(document)}
+    else if(de.requestFullscreen)de.requestFullscreen({navigationUI:'hide'}).catch(()=>{});
+    else if(de.webkitRequestFullscreen)de.webkitRequestFullscreen();
+  }catch(e){}
+}
+if(native||!canFS){$('fsBtn').classList.add('hide');$('fsBtn2').classList.add('hide')}
+$('fsBtn').onclick=$('fsBtn2').onclick=toggleFS;
+const isiOS=/iPad|iPhone|iPod/.test(navigator.userAgent)&&!window.MSStream;
+if(!native&&isiOS&&!navigator.standalone)$('iosHint').classList.remove('hide');
+function tryFS(){if(!native&&canFS&&!isFS())toggleFS()}
+
+/* ---------- home ---------- */
+function streak(){
+  let n=0,d=new Date();
+  if(!day(ymd(d)).met)d.setDate(d.getDate()-1);
+  for(;;){const r=st.days[ymd(d)];if(r&&r.met){n++;d.setDate(d.getDate()-1)}else break}
+  return n;
+}
+function renderHome(){
+  const g=goal(),n=doneCount(),dd=day();
+  $('dTxt').textContent=n+' / '+g+' modules';
+  $('dTxt').className='dbig'+(n>=g?' ok':'');
+  $('dots').innerHTML='';
+  for(let i=0;i<g;i++){const s=document.createElement('div');s.className='dot'+(i<n?' on':'');$('dots').appendChild(s)}
+  const s=streak();$('streak').textContent=s?'🔥 '+s+' day'+(s>1?'s':''):'';
+  let line;
+  if(!native)line='Obsidian linking needs the Android app.';
+  else if(!vault.linked)line='Obsidian: no vault linked yet. Tap ⚙ to set it up.';
+  else if(dd.ticked)line='Obsidian: habit ticked ✓';
+  else if(n>=g)line='Obsidian: goal met, habit not ticked yet.';
+  else line='Finish '+(g-n)+' more to tick your habit in Obsidian.';
+  $('obsLine').textContent=line;
+  $('obsBtns').classList.toggle('hide',!(native&&vault.linked&&n>=g));
+  $('tickBtn').textContent=dd.ticked?'Open today’s note in Obsidian':'Tick habit & open Obsidian';
+  const grid=$('grid');grid.innerHTML='';
+  MODS.forEach((m,i)=>{
+    const c=dd.done[m.id]||0,b=document.createElement('button');
+    b.className='tile'+(c?' done':'')+(i===MODS.length-1&&MODS.length%2?' wide':'');
+    b.innerHTML='<div class="chk">✓'+(c>1?' ×'+c:'')+'</div><div class="em">'+m.em+'</div><div class="nm">'+m.name+'</div><div class="ds">'+m.ds+'</div>';
+    b.onclick=()=>openMod(m);grid.appendChild(b);
+  });
+}
+
+/* ---------- native vault bridge ---------- */
+let vault={linked:false,name:''};
+function refreshVault(){
+  if(!native)return;
+  try{vault=JSON.parse(AndroidBT.vaultInfo())}catch(e){vault={linked:false,name:''}}
+  if(vault.linked&&!st.settings.vaultName){st.settings.vaultName=vault.name;save()}
+}
+window.onVaultPicked=function(json){
+  try{vault=JSON.parse(json)}catch(e){}
+  if(vault.linked){st.settings.vaultName=vault.name;save()}
+  fillSettings();renderHome();
+};
+function tickToday(){
+  if(!native)return {status:'no_native'};
+  refreshVault();
+  if(!vault.linked)return {status:'no_vault'};
+  let r;
+  try{r=JSON.parse(AndroidBT.tickHabit(st.settings.dailyFolder,st.settings.habit,ymd()))}catch(e){r={status:'error',detail:String(e)}}
+  const dd=day();
+  if(['ticked','already','added'].includes(r.status)){dd.ticked=true}
+  if(r.file)dd.note=r.file;
+  save();return r;
+}
+const MSG={
+ ticked:'Habit ticked ✓',already:'Habit was already ticked ✓',added:'No habit line found, so “Brain training” was added and ticked ✓',
+ no_vault:'No vault linked. Choose it in Settings.',no_native:'Needs the Android app.',
+ no_folder:'Daily notes folder not found in that vault. Check the folder in Settings.',
+ no_note:'Today’s note doesn’t exist yet. Open it once in Obsidian, then try again.',
+ error:'Couldn’t write to the note. Re-choose the vault folder in Settings.'
+};
+function describe(r){return (MSG[r.status]||r.status)+(r.file&&['ticked','already','added'].includes(r.status)?'\n'+r.file:'')}
+function openObsidian(){
+  if(!native)return false;
+  const dd=day();
+  let file='';
+  if(dd.note){const f=st.settings.dailyFolder.replace(/^\/+|\/+$/g,'');file=(f?f+'/':'')+dd.note.replace(/\.md$/i,'')}
+  try{return AndroidBT.openObsidian(st.settings.vaultName||vault.name,file)}catch(e){return false}
+}
+$('tickBtn').onclick=()=>{const r=tickToday();renderHome();if(['ticked','already','added'].includes(r.status))openObsidian();else alert(describe(r))};
+
+/* ---------- play ---------- */
+const frame=$('frame');
+let cur=null;
+function openMod(m){
+  cur=m;tryFS();
+  $('pName').textContent=m.name;$('toast').classList.add('hide');
+  $('home').classList.add('hide');$('play').classList.remove('hide');
+  frame.src='modules/'+m.file;
+}
+function closeMod(){
+  frame.src='about:blank';cur=null;
+  $('play').classList.add('hide');$('home').classList.remove('hide');renderHome();
+}
+$('backBtn').onclick=closeMod;
+window.addEventListener('message',e=>{
+  const d=e.data;if(!d||!d.bt||!cur||e.source!==frame.contentWindow)return;
+  if(d.type==='ready'){frame.contentWindow.postMessage({bt:1,type:'init',settings:st.mods[cur.id]||null},'*')}
+  else if(d.type==='settings'){st.mods[cur.id]=d.settings;save()}
+  else if(d.type==='complete')onComplete(cur)
+});
+let toastT;
+function toast(t){const el=$('toast');el.textContent=t;el.classList.remove('hide');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.add('hide'),3500)}
+function onComplete(m){
+  const dd=day();dd.done[m.id]=(dd.done[m.id]||0)+1;
+  const n=doneCount(),g=goal();save();
+  if(n>=g&&!dd.met){dd.met=true;save();goalReached();return}
+  toast('✓ '+m.name+' counted · '+Math.min(n,g)+'/'+g+' today');
+  if(dd.met&&!dd.ticked&&native&&vault.linked){tickToday()}
+}
+
+/* ---------- goal reached ---------- */
+let autoT;
+function goalReached(){
+  const m=$('goalModal');m.classList.remove('hide');
+  const gs=$('gStatus'),go=$('gOpen');go.classList.add('hide');
+  if(!native){gs.textContent='Goal met! Obsidian linking needs the Android app.';gs.className='status';return}
+  refreshVault();
+  if(!vault.linked){gs.textContent='Goal met! Link your Obsidian vault in Settings (⚙) to tick your habit.';gs.className='status bad';return}
+  const r=tickToday(),ok=['ticked','already','added'].includes(r.status);
+  gs.textContent=describe(r);gs.className='status '+(ok?'ok':'bad');
+  if(ok){
+    go.classList.remove('hide');
+    if(st.settings.autoOpen){let s=3;go.textContent='Opening Obsidian in '+s+'…';
+      autoT=setInterval(()=>{s--;if(s<=0){clearInterval(autoT);go.textContent='Open Obsidian note';closeGoal();openObsidian()}else go.textContent='Opening Obsidian in '+s+'…'},1000)}
+    else go.textContent='Open Obsidian note';
+  }
+}
+function closeGoal(){clearInterval(autoT);$('goalModal').classList.add('hide');if(cur)closeMod();else renderHome()}
+$('gClose').onclick=closeGoal;
+$('gOpen').onclick=()=>{clearInterval(autoT);closeGoal();openObsidian()};
+
+/* ---------- settings ---------- */
+function fillSettings(){
+  const s=st.settings;
+  $('goalIn').value=s.goal;$('vName').value=s.vaultName;$('vFolder').value=s.dailyFolder;$('vHabit').value=s.habit;$('vAuto').checked=!!s.autoOpen;
+  const vs=$('vStatus');
+  if(!native){vs.textContent='Not running in the Android app. Obsidian linking is unavailable here.';vs.className='status bad'}
+  else if(vault.linked){vs.textContent='Vault linked ✓  ('+vault.name+')';vs.className='status ok'}
+  else{vs.textContent='No vault linked yet.';vs.className='status bad'}
+  $('pickBtn').textContent=vault.linked?'Choose a different vault folder':'Choose vault folder';
+  $('pickBtn').classList.toggle('hide',!native);
+  ['testTick','testOpen'].forEach(i=>$(i).classList.toggle('hide',!native));
+}
+function readSettings(){
+  const s=st.settings;
+  s.goal=Math.max(1,Math.min(5,parseInt($('goalIn').value,10)||2));
+  s.vaultName=$('vName').value.trim();s.dailyFolder=$('vFolder').value.trim().replace(/^\/+|\/+$/g,'');
+  s.habit=$('vHabit').value.trim()||'brain training';s.autoOpen=$('vAuto').checked;save();
+}
+['goalIn','vName','vFolder','vHabit','vAuto'].forEach(i=>$(i).addEventListener('change',()=>{readSettings();renderHome()}));
+$('setBtn').onclick=()=>{refreshVault();fillSettings();$('home').classList.add('hide');$('settings').classList.remove('hide')};
+$('setBack').onclick=()=>{readSettings();$('settings').classList.add('hide');$('home').classList.remove('hide');renderHome()};
+$('pickBtn').onclick=()=>{try{AndroidBT.pickVault()}catch(e){}};
+function tstat(t,ok){const e=$('tStatus');e.textContent=t;e.className='status '+(ok?'ok':'bad');}
+$('testTick').onclick=()=>{readSettings();const r=tickToday();tstat(describe(r),['ticked','already','added'].includes(r.status))};
+$('testOpen').onclick=()=>{readSettings();const ok=openObsidian();if(!ok)tstat('Couldn’t open Obsidian. Is it installed, and is the vault name exact?',false);else $('tStatus').classList.add('hide')};
+$('resetToday').onclick=()=>{if(confirm('Reset today’s progress?')){delete st.days[ymd()];save();renderHome()}};
+
+/* ---------- self-update ---------- */
+let newVer=null;
+async function checkUpdate(manual){
+  const us=$('uStatus');
+  try{
+    const url=native?LIVE_URL+'?_='+Date.now():location.pathname+'?_='+Date.now();
+    const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),8000);
+    const r=await fetch(url,{cache:'no-store',signal:ctl.signal});clearTimeout(to);
+    const t=await r.text();const m=t.match(/const VERSION='([^']+)'/);
+    if(m&&m[1]!==VERSION){
+      newVer=m[1];$('updTxt').textContent='New version '+newVer+' available.';
+      $('updBtn').textContent=native?'Get new APK':'Update now';$('updBanner').classList.remove('hide');
+      if(manual){us.textContent='New version '+newVer+' available.';us.className='status ok';us.classList.remove('hide')}
+    }else if(manual){us.textContent='You’re up to date ('+VERSION+').';us.className='status ok';us.classList.remove('hide')}
+  }catch(e){if(manual){us.textContent='Couldn’t reach the update server.';us.className='status bad';us.classList.remove('hide')}}
+}
+$('updBtn').onclick=()=>{
+  if(native){try{AndroidBT.openUrl(APK_URL)}catch(e){}}
+  else location.href=location.pathname+'?v='+encodeURIComponent(newVer||Date.now());
+};
+$('chkUpd').onclick=()=>checkUpdate(true);
+setTimeout(checkUpdate,1500);setInterval(checkUpdate,5*60*1000);
+
+/* ---------- offline ---------- */
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshVault();if(!$('home').classList.contains('hide'))renderHome()}});
+/* Android back button */
+window.btBack=function(){
+  if(!$('goalModal').classList.contains('hide')){closeGoal();return true}
+  if(!$('settings').classList.contains('hide')){$('setBack').click();return true}
+  if(!$('play').classList.contains('hide')){closeMod();return true}
+  return false;
+};
+refreshVault();fillSettings();renderHome();
+</script>
+</body>
+</html>

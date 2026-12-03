@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Random Maths</title>
+<script>
+/* Brain Training glue: tells the menu when this game is finished. Harmless when opened on its own. */
+window.BT=(function(){var cfg={},cbs=[];
+function send(m){try{m.bt=1;parent.postMessage(m,'*')}catch(e){}}
+window.addEventListener('message',function(e){var d=e.data;if(d&&d.bt&&d.type==='init'){cfg=d.settings||{};cbs.forEach(function(f){f(cfg)});cbs=[]}});
+return{settings:function(){return cfg},onInit:function(f){cbs.push(f)},complete:function(i){send({type:'complete',info:i||{}})},saveSettings:function(s){cfg=s;send({type:'settings',settings:s})},ready:function(){send({type:'ready'})}}})();
+</script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;touch-action:manipulation}
+body{background:linear-gradient(160deg,#0f0c29,#1a1640 60%,#0d0b26);color:#fff;font-family:system-ui,'Segoe UI',Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;overflow-y:auto;user-select:none;-webkit-user-select:none}
+.wrap{width:100%;max-width:460px;padding:14px 14px 28px;display:flex;flex-direction:column;gap:12px;flex:1}
+h1{font-size:1.9rem;font-weight:900;text-align:center;background:linear-gradient(135deg,#6bcbff,#43e97b);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.sub{text-align:center;color:rgba(255,255,255,.5);font-size:.75rem;letter-spacing:2px;text-transform:uppercase;margin-top:-6px}
+.btn{border:none;border-radius:99px;padding:15px 20px;font-weight:800;font-size:1.05rem;font-family:inherit;color:#fff;background:linear-gradient(135deg,#6bcbff,#4a8cff);box-shadow:0 4px 20px rgba(74,140,255,.4);width:100%}
+.btn:active{transform:scale(.97)}
+.ghost{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid rgba(255,255,255,.14);color:rgba(255,255,255,.8)}
+.hide{display:none!important}
+.card{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:12px 14px}
+.card h3{font-size:.8rem;letter-spacing:1.5px;text-transform:uppercase;color:rgba(255,255,255,.55);margin-bottom:8px}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}
+.row label{flex:1;font-size:.95rem;min-width:90px}
+.row input[type=number]{width:74px;padding:9px 6px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.3);color:#fff;font-weight:700;font-size:1rem;font-family:inherit;text-align:center}
+.row .dash{color:rgba(255,255,255,.4)}
+.tog{display:flex;align-items:center;gap:10px;padding:8px 0;font-size:1rem}
+.tog input{width:24px;height:24px;accent-color:#43e97b}
+details{background:rgba(255,255,255,.04);border-radius:14px;padding:10px 14px;margin-top:6px}
+summary{font-weight:800;font-size:.9rem;color:rgba(255,255,255,.7);padding:4px 0}
+details ul{margin:8px 0 2px 18px;color:rgba(255,255,255,.65);font-size:.85rem;line-height:1.6}
+/* play */
+.top{display:flex;justify-content:space-between;font-weight:800;color:rgba(255,255,255,.6);font-size:.95rem}
+.top b{color:#ffd93d}
+.bar{height:6px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#6bcbff,#43e97b);transition:width .3s}
+.q{font-size:clamp(2.6rem,13vw,3.8rem);font-weight:900;text-align:center;padding:18px 0 6px;letter-spacing:2px}
+.ans{min-height:68px;font-size:2.6rem;font-weight:900;text-align:center;border-radius:16px;background:rgba(0,0,0,.35);border:2px solid rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;color:#ffd93d}
+.ans.shake{animation:sh .35s;border-color:#ff6b6b}
+.ans.ok{border-color:#43e97b}
+@keyframes sh{20%{transform:translateX(-9px)}40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.k{height:clamp(52px,9.5vh,66px);border:none;border-radius:14px;background:rgba(255,255,255,.1);color:#fff;font-weight:800;font-size:1.7rem;font-family:inherit}
+.k:active{background:rgba(255,255,255,.25);transform:scale(.95)}
+.k.go{background:linear-gradient(135deg,#43e97b,#2bb673);grid-column:1/4;height:clamp(54px,10vh,70px)}
+.k.fn{background:rgba(255,107,157,.25)}
+.big{font-size:3rem;font-weight:900;text-align:center;color:#43e97b}
+.stats{display:flex;gap:10px}.stats div{flex:1;background:rgba(255,255,255,.06);border-radius:14px;padding:10px;text-align:center}
+.stats small{display:block;color:rgba(255,255,255,.45);font-size:.62rem;letter-spacing:1px;text-transform:uppercase}.stats b{font-size:1.4rem;color:#ffd93d}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- START -->
+<div id="s-start" style="display:flex;flex-direction:column;gap:12px">
+  <h1>Random Maths</h1>
+  <div class="sub">+ − × ÷ · your ranges</div>
+  <button class="btn" id="go">Start</button>
+  <button class="btn ghost" id="setBtn">⚙ Settings</button>
+
+  <div id="settings" class="hide" style="display:flex;flex-direction:column;gap:10px">
+    <div class="card"><h3>Questions in a set</h3>
+      <div class="row"><label>How many</label><input type="number" inputmode="numeric" id="count" min="1" max="100"></div></div>
+    <div class="card"><h3>Addition</h3>
+      <label class="tog"><input type="checkbox" id="addOn"> On</label>
+      <div class="row"><label>Numbers from</label><input type="number" inputmode="numeric" id="addMin"><span class="dash">to</span><input type="number" inputmode="numeric" id="addMax"></div></div>
+    <div class="card"><h3>Subtraction</h3>
+      <label class="tog"><input type="checkbox" id="subOn"> On</label>
+      <div class="row"><label>Numbers from</label><input type="number" inputmode="numeric" id="subMin"><span class="dash">to</span><input type="number" inputmode="numeric" id="subMax"></div>
+      <label class="tog"><input type="checkbox" id="subNeg"> Allow negative answers</label></div>
+    <div class="card"><h3>Multiplication</h3>
+      <label class="tog"><input type="checkbox" id="mulOn"> On</label>
+      <div class="row"><label>First number</label><input type="number" inputmode="numeric" id="mulAMin"><span class="dash">to</span><input type="number" inputmode="numeric" id="mulAMax"></div>
+      <div class="row"><label>Second number</label><input type="number" inputmode="numeric" id="mulBMin"><span class="dash">to</span><input type="number" inputmode="numeric" id="mulBMax"></div></div>
+    <div class="card"><h3>Division (whole answers)</h3>
+      <label class="tog"><input type="checkbox" id="divOn"> On</label>
+      <div class="row"><label>Divide by</label><input type="number" inputmode="numeric" id="divDMin"><span class="dash">to</span><input type="number" inputmode="numeric" id="divDMax"></div>
+      <div class="row"><label>Answer</label><input type="number" inputmode="numeric" id="divQMin"><span class="dash">to</span><input type="number" inputmode="numeric" id="divQMax"></div></div>
+    <button class="btn ghost" id="reset">Reset to defaults</button>
+  </div>
+
+  <details><summary>How it works</summary><ul>
+    <li>Tap digits, then ✓ to answer.</li>
+    <li>Wrong answer: try the same question again.</li>
+    <li>Skip counts as a mistake.</li>
+    <li>Finish the whole set to count for today.</li>
+    <li>Division always has a whole-number answer.</li></ul></details>
+</div>
+
+<!-- PLAY -->
+<div id="s-play" class="hide" style="display:flex;flex-direction:column;gap:10px">
+  <div class="top"><span>Question <b id="qn">1</b>/<span id="qt">10</span></span><span>Mistakes <b id="mk">0</b></span></div>
+  <div class="bar"><i id="pb"></i></div>
+  <div class="q" id="q"></div>
+  <div class="ans" id="ans"></div>
+  <div class="pad" id="pad"></div>
+</div>
+
+<!-- DONE -->
+<div id="s-done" class="hide" style="display:flex;flex-direction:column;gap:14px;padding-top:20px">
+  <div class="big">Set complete!</div>
+  <div class="stats"><div><small>Time</small><b id="rt"></b></div><div><small>Mistakes</small><b id="rm"></b></div><div><small>Accuracy</small><b id="ra"></b></div></div>
+  <button class="btn" id="again">Another set</button>
+</div>
+
+</div>
+<script>
+var DEF={ops:{add:true,sub:true,mul:true,div:true},
+  add:{min:1,max:100},sub:{min:1,max:100,neg:false},
+  mul:{aMin:2,aMax:12,bMin:2,bMax:12},div:{dMin:2,dMax:12,qMin:2,qMax:12},count:10};
+var S=clone(DEF);
+function clone(o){return JSON.parse(JSON.stringify(o))}
+function $(i){return document.getElementById(i)}
+function show(id){['s-start','s-play','s-done'].forEach(function(x){$(x).classList.toggle('hide',x!==id)})}
+function ri(a,b){return a+Math.floor(Math.random()*(b-a+1))}
+
+/* ---- settings ---- */
+var F=[['addMin','add','min'],['addMax','add','max'],['subMin','sub','min'],['subMax','sub','max'],
+ ['mulAMin','mul','aMin'],['mulAMax','mul','aMax'],['mulBMin','mul','bMin'],['mulBMax','mul','bMax'],
+ ['divDMin','div','dMin'],['divDMax','div','dMax'],['divQMin','div','qMin'],['divQMax','div','qMax']];
+function fill(){
+  F.forEach(function(f){$(f[0]).value=S[f[1]][f[2]]});
+  ['add','sub','mul','div'].forEach(function(o){$(o+'On').checked=!!S.ops[o]});
+  $('subNeg').checked=!!S.sub.neg; $('count').value=S.count;
+}
+function num(v,d){v=parseInt(v,10);return isNaN(v)?d:v}
+function read(){
+  var n=clone(S);
+  F.forEach(function(f){n[f[1]][f[2]]=Math.max(0,num($(f[0]).value,DEF[f[1]][f[2]]))});
+  ['add','sub','mul','div'].forEach(function(o){n.ops[o]=$(o+'On').checked});
+  n.sub.neg=$('subNeg').checked; n.count=Math.min(100,Math.max(1,num($('count').value,10)));
+  [['add','min','max'],['sub','min','max'],['mul','aMin','aMax'],['mul','bMin','bMax'],['div','dMin','dMax'],['div','qMin','qMax']].forEach(function(p){
+    var o=n[p[0]];if(o[p[1]]>o[p[2]]){var t=o[p[1]];o[p[1]]=o[p[2]];o[p[2]]=t}});
+  if(n.div.dMin<1)n.div.dMin=1;
+  if(!n.ops.add&&!n.ops.sub&&!n.ops.mul&&!n.ops.div)n.ops.add=true;
+  return n;
+}
+function save(){S=read();fill();BT.saveSettings(S)}
+document.querySelectorAll('#settings input').forEach(function(i){i.addEventListener('change',save)});
+$('reset').onclick=function(){S=clone(DEF);fill();BT.saveSettings(S)};
+$('setBtn').onclick=function(){var s=$('settings');s.classList.toggle('hide')};
+BT.onInit(function(c){if(c&&c.ops){S=Object.assign(clone(DEF),c);fill()}});
+fill();BT.ready();
+
+/* ---- questions ---- */
+var cur,idx,mist,t0,last='';
+function make(){
+  var ops=[];['add','sub','mul','div'].forEach(function(o){if(S.ops[o])ops.push(o)});
+  var q,tries=0;
+  do{
+    var o=ops[ri(0,ops.length-1)],a,b,sym,ans;
+    if(o==='add'){a=ri(S.add.min,S.add.max);b=ri(S.add.min,S.add.max);sym='+';ans=a+b}
+    else if(o==='sub'){a=ri(S.sub.min,S.sub.max);b=ri(S.sub.min,S.sub.max);if(!S.sub.neg&&a<b){var t=a;a=b;b=t}sym='−';ans=a-b}
+    else if(o==='mul'){a=ri(S.mul.aMin,S.mul.aMax);b=ri(S.mul.bMin,S.mul.bMax);sym='×';ans=a*b}
+    else{b=ri(S.div.dMin,S.div.dMax);var qq=ri(S.div.qMin,S.div.qMax);a=b*qq;sym='÷';ans=qq}
+    q={text:a+' '+sym+' '+b,ans:ans};
+  }while(q.text===last&&++tries<8);
+  last=q.text;return q;
+}
+/* ---- play ---- */
+var buf='';
+function build(){
+  var p=$('pad');p.innerHTML='';
+  [1,2,3,4,5,6,7,8,9].forEach(function(d){add(d,String(d))});
+  add(S.sub.neg&&S.ops.sub?'±':'Skip','fn');add(0,'0');add('⌫','fn');
+  var g=document.createElement('button');g.className='k go';g.textContent='✓';g.onclick=submit;p.appendChild(g);
+  function add(l,v){var b=document.createElement('button');b.className='k'+(v==='fn'?' fn':'');b.textContent=l;
+    b.onclick=function(){key(l)};p.appendChild(b)}
+}
+function key(l){
+  if(l==='⌫')buf=buf.slice(0,-1);
+  else if(l==='±'){buf=buf[0]==='-'?buf.slice(1):'-'+buf}
+  else if(l==='Skip'){mist++;next();return}
+  else if(buf.replace('-','').length<7)buf+=l;
+  $('ans').textContent=buf;
+}
+function submit(){
+  if(buf===''||buf==='-')return;
+  var el=$('ans');
+  if(parseInt(buf,10)===cur.ans){el.classList.add('ok');setTimeout(function(){el.classList.remove('ok')},250);idx++;next()}
+  else{mist++;$('mk').textContent=mist;el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');buf='';el.textContent=''}
+}
+function next(){
+  buf='';$('ans').textContent='';$('mk').textContent=mist;
+  if(idx>=S.count){return finish()}
+  cur=make();$('q').textContent=cur.text;$('qn').textContent=idx+1;$('qt').textContent=S.count;
+  $('pb').style.width=(idx/S.count*100)+'%';
+}
+function start(){S=read();BT.saveSettings(S);idx=0;mist=0;last='';t0=Date.now();build();show('s-play');next()}
+function finish(){
+  var secs=Math.round((Date.now()-t0)/1000),acc=Math.round(S.count/(S.count+mist)*100);
+  $('rt').textContent=Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0');$('rm').textContent=mist;$('ra').textContent=acc+'%';
+  show('s-done');BT.complete({questions:S.count,mistakes:mist,seconds:secs});
+}
+$('go').onclick=start;$('again').onclick=start;
+document.addEventListener('keydown',function(e){
+  if(document.activeElement&&document.activeElement.tagName==='INPUT')return;
+  if($('s-play').classList.contains('hide'))return;
+  if(e.key>='0'&&e.key<='9')key(e.key);else if(e.key==='Backspace')key('⌫');else if(e.key==='Enter')submit();else if(e.key==='-'&&S.sub.neg)key('±');
+});
+</script>
+</body>
+</html>

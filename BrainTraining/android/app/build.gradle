@@ -1,0 +1,40 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.zoople.braintraining'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.zoople.braintraining'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1'
+    }
+    signingConfigs {
+        // Fixed key so every release installs over the previous one. Personal sideload key, not a store key.
+        release {
+            storeFile file('../brain-training.keystore')
+            storePassword 'braintraining'
+            keyAlias 'braintraining'
+            keyPassword 'braintraining'
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+    sourceSets { main { assets.srcDirs = ['build/web-assets'] } }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// The web app lives one folder up (BrainTraining/); copy it into the APK's assets on every build.
+tasks.register('syncWeb', Copy) {
+    from('../..') { include 'index.html', 'brain-training.webmanifest', 'modules/**', 'icons/**' }
+    into layout.buildDirectory.dir('web-assets')
+}
+tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn 'syncWeb' }
