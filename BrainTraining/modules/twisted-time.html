@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Twisted Time</title>
+<script>
+/* Brain Training glue: tells the menu when this game is finished. Harmless when opened on its own. */
+window.BT=(function(){var cfg={},cbs=[];
+function send(m){try{m.bt=1;parent.postMessage(m,'*')}catch(e){}}
+window.addEventListener('message',function(e){var d=e.data;if(d&&d.bt&&d.type==='init'){cfg=d.settings||{};cbs.forEach(function(f){f(cfg)});cbs=[]}});
+return{settings:function(){return cfg},onInit:function(f){cbs.push(f)},complete:function(i){send({type:'complete',info:i||{}})},saveSettings:function(s){cfg=s;send({type:'settings',settings:s})},ready:function(){send({type:'ready'})}}})();
+</script>
+
+<style>
+
+  :root {
+    --ink: #0d0d0d;
+    --paper: #f0ebe0;
+    --accent: #c0392b;
+    --accent2: #e67e22;
+    --mid: #7f8c8d;
+    --sel: #e67e22;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+  body {
+    background: var(--ink);
+    color: var(--paper);
+    font-family: ui-monospace,Menlo,Consolas,monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow-x: hidden;
+    touch-action: manipulation;
+  }
+
+  body::before {
+    content:'';
+    position:fixed; inset:0;
+    background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.08'/%3E%3C/svg%3E");
+    pointer-events:none; z-index:100; opacity:0.4;
+  }
+
+  /* ===== SCREENS ===== */
+  .screen { display:none; flex-direction:column; align-items:center; gap:18px; text-align:center; padding:20px; }
+  .screen.active { display:flex; }
+
+  .screen-title {
+    font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif;
+    font-size:clamp(56px,10vw,100px);
+    line-height:1;
+    text-shadow:5px 5px 0 var(--accent);
+  }
+  .screen-sub { font-size:12px; letter-spacing:.35em; color:var(--mid); max-width:300px; line-height:1.8; }
+
+  .big-btn {
+    font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif;
+    font-size:26px; letter-spacing:.3em;
+    background:var(--accent); color:var(--paper);
+    border:none; padding:14px 56px; cursor:pointer;
+    clip-path:polygon(10px 0%,100% 0%,calc(100% - 10px) 100%,0% 100%);
+    transition:background .15s, transform .15s;
+  }
+  .big-btn:active { background:var(--accent2); transform:scale(.97); }
+
+  .title {
+    font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif;
+    font-size:clamp(48px,8vw,80px);
+    line-height:1; color:var(--paper);
+    text-shadow:4px 4px 0 var(--accent);
+  }
+  .subtitle { font-size:11px; color:var(--mid); letter-spacing:.4em; text-transform:uppercase; margin-top:4px; }
+
+  /* ===== GAME LAYOUT ===== */
+  #game-container {
+    display:flex; flex-direction:column; align-items:center;
+    gap:8px; width:100%; padding:0 10px;
+    z-index:1; position:relative;
+  }
+
+  /* ===== HUD ===== */
+  .hud { display:flex; align-items:center; gap:24px; font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif; }
+  .lives { display:flex; gap:8px; }
+  .life { width:16px; height:16px; border-radius:50%; background:var(--accent); box-shadow:0 0 8px var(--accent); transition:all .3s; }
+  .life.dead { background:#333; box-shadow:none; }
+  .score-label { color:var(--mid); font-size:13px; letter-spacing:.3em; }
+  .score-val { color:var(--accent2); font-size:20px; letter-spacing:.1em; }
+
+  /* ===== TIMER ===== */
+  .timer-wrap { width:min(320px,88vw); height:5px; background:#222; border-radius:3px; overflow:hidden; }
+  .timer-bar {
+    height:100%; width:100%;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    transform-origin:left;
+    transition:transform .1s linear, background .5s;
+  }
+  .timer-bar.urgent { background:linear-gradient(90deg,#8b0000,var(--accent)); animation:pb .4s infinite alternate; }
+  @keyframes pb { from{filter:brightness(1)} to{filter:brightness(1.5)} }
+  .timer-text {
+    text-align:center; font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif;
+    font-size:26px; color:var(--paper); line-height:1; margin-top:2px; transition:color .3s;
+  }
+  .timer-text.urgent { color:var(--accent); }
+
+  /* ===== CLOCK ===== */
+  .clock-area { width:min(160px,40vw); height:min(160px,40vw); }
+  #clock-wrapper {
+    width:100%; height:100%;
+    transition:transform .6s cubic-bezier(.34,1.56,.64,1);
+  }
+  #clock-svg { width:100%; height:100%; filter:drop-shadow(0 6px 24px rgba(0,0,0,.7)); }
+
+  /* ===== PICKER GRIDS ===== */
+  .picker-section {
+    display:flex; flex-direction:column; align-items:center; gap:6px; width:100%;
+  }
+  .picker-label { font-size:10px; letter-spacing:.4em; color:var(--mid); text-transform:uppercase; }
+
+  .picker-row { display:flex; gap:8px; align-items:flex-start; justify-content:center; width:100%; }
+
+  .picker-col { display:flex; flex-direction:column; align-items:center; gap:4px; flex:1; min-width:0; }
+  .picker-col-label { font-size:9px; letter-spacing:.2em; color:var(--mid); text-transform:uppercase; }
+
+  .btn-grid {
+    display:grid;
+    gap:5px;
+  }
+  .btn-grid.hours-grid { grid-template-columns: repeat(3, 1fr); }
+  .btn-grid.mins-grid  { grid-template-columns: repeat(3, 1fr); }
+
+  .pick-btn {
+    font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif;
+    font-size:18px;
+    width:100%; height:36px;
+    background:#1c1c1c;
+    color:#666;
+    border:2px solid #2a2a2a;
+    border-radius:4px;
+    cursor:pointer;
+    transition:background .1s, color .1s, border-color .1s, transform .08s;
+    display:flex; align-items:center; justify-content:center;
+    letter-spacing:.05em;
+  }
+  .pick-btn:active { transform:scale(.93); }
+  .pick-btn.selected {
+    background:var(--sel);
+    color:#fff;
+    border-color:var(--sel);
+    box-shadow:0 0 10px rgba(230,126,34,.5);
+  }
+
+  /* Submit */
+  .submit-btn {
+    font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif;
+    font-size:20px; letter-spacing:.3em;
+    background:var(--accent); color:var(--paper);
+    border:none; padding:9px 36px; cursor:pointer;
+    clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%);
+    transition:background .15s, transform .1s;
+  }
+  .submit-btn:active { background:var(--accent2); transform:scale(.97); }
+
+  /* preview */
+  .time-preview {
+    font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif;
+    font-size:24px; letter-spacing:.15em;
+    color:var(--paper); opacity:.85;
+  }
+  .time-preview span { color:var(--accent2); }
+
+  /* ===== FEEDBACK ===== */
+  .feedback {
+    height:24px; font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif;
+    font-size:20px; letter-spacing:.25em; text-align:center;
+    opacity:0; transition:opacity .3s;
+  }
+  .feedback.show { opacity:1; }
+  .feedback.correct { color:#2ecc71; }
+  .feedback.wrong   { color:var(--accent); }
+
+  /* ===== FLASH + SHAKE ===== */
+  .flash-overlay { position:fixed; inset:0; pointer-events:none; z-index:50; opacity:0; }
+  .flash-overlay.correct-flash { animation:fg .5s ease-out; }
+  .flash-overlay.wrong-flash   { animation:fr .5s ease-out; }
+  @keyframes fg { 0%{background:rgba(46,204,113,.35);opacity:1} 100%{background:transparent;opacity:0} }
+  @keyframes fr { 0%{background:rgba(192,57,43,.45);opacity:1}  100%{background:transparent;opacity:0} }
+
+  @keyframes shake {
+    0%,100%{transform:translateX(0) rotate(var(--cr))}
+    20%{transform:translateX(-10px) rotate(var(--cr))}
+    40%{transform:translateX(10px)  rotate(var(--cr))}
+    60%{transform:translateX(-8px)  rotate(var(--cr))}
+    80%{transform:translateX(6px)   rotate(var(--cr))}
+  }
+  .shake { animation:shake .4s ease-out !important; }
+
+  .result-time { font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif; font-size:20px; color:var(--mid); letter-spacing:.2em; }
+</style>
+</head>
+<body>
+
+<div class="flash-overlay" id="flashOverlay"></div>
+
+<!-- START -->
+<div class="screen active" id="startScreen">
+  <div><div class="title">TWISTED<br>TIME</div><div class="subtitle">Can you read a broken clock?</div></div>
+  <div class="screen-sub">The clock is rotated—maybe even flipped.<br>Tap the correct time. 30 seconds. 3 lives.<br>Get 3 right to win.</div>
+  <div class="big-btn" onclick="startGame()">START</div>
+</div>
+
+<!-- GAME -->
+<div class="screen" id="gameScreen">
+  <div id="game-container">
+
+    <div class="hud">
+      <div><div class="score-label">SCORE</div><div class="score-val" id="scoreVal">0/3</div></div>
+      <div class="lives"><div class="life" id="life0"></div><div class="life" id="life1"></div><div class="life" id="life2"></div></div>
+      <div><div class="score-label">LIVES</div><div class="score-val" id="roundVal">3</div></div>
+    </div>
+
+    <div>
+      <div class="timer-wrap"><div class="timer-bar" id="timerBar"></div></div>
+      <div class="timer-text" id="timerText">30</div>
+    </div>
+
+    <div class="clock-area">
+      <div id="clock-wrapper">
+        <svg id="clock-svg" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="100" cy="100" r="96" fill="#1a1a1a" stroke="#0d0d0d" stroke-width="2"/>
+          <circle cx="100" cy="100" r="90" fill="#f5f0e8" stroke="#c8bfb0" stroke-width="1"/>
+          <line x1="100" y1="14" x2="100" y2="26" stroke="#1a1a1a" stroke-width="3" stroke-linecap="round"/>
+          <text id="twelveLabel" x="100" y="44" text-anchor="middle" dominant-baseline="central"
+            font-family="'Bebas Neue',Impact,'Arial Narrow',sans-serif" font-size="18" fill="#1a1a1a" letter-spacing="1">12</text>
+          <line id="hourHand"   x1="100" y1="100" x2="100" y2="44" stroke="#1a1a1a" stroke-width="6"   stroke-linecap="round"/>
+          <line id="minuteHand" x1="100" y1="100" x2="100" y2="22" stroke="#1a1a1a" stroke-width="3.5" stroke-linecap="round"/>
+          <circle cx="100" cy="100" r="5"   fill="#1a1a1a"/>
+          <circle cx="100" cy="100" r="2.5" fill="#c0392b"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- PICKER -->
+    <div class="picker-section">
+      <div class="time-preview" id="timePreview"><span id="previewH">??</span> : <span id="previewM">??</span></div>
+      <div class="picker-row">
+        <div class="picker-col">
+          <div class="picker-col-label">Hour</div>
+          <div class="btn-grid hours-grid" id="hourGrid"></div>
+        </div>
+        <div class="picker-col">
+          <div class="picker-col-label">Minute</div>
+          <div class="btn-grid mins-grid" id="minGrid"></div>
+        </div>
+      </div>
+      <div class="submit-btn" onclick="submitAnswer()">SUBMIT</div>
+    </div>
+
+    <div class="feedback" id="feedback"></div>
+  </div>
+</div>
+
+<!-- WIN -->
+<div class="screen" id="winScreen">
+  <div class="screen-title" style="color:#2ecc71;text-shadow:5px 5px 0 #1a7a40;">YOU<br>WIN!</div>
+  <div class="result-time" id="winDetail"></div>
+  <div class="screen-sub">You mastered the twisted clock.</div>
+  <div class="big-btn" onclick="startGame()">PLAY AGAIN</div>
+</div>
+
+<!-- LOSE -->
+<div class="screen" id="loseScreen">
+  <div class="screen-title" style="color:var(--accent);">TIME'S<br>UP!</div>
+  <div class="result-time" id="loseDetail"></div>
+  <div class="screen-sub">The clock beat you. Want another go?</div>
+  <div class="big-btn" onclick="startGame()">TRY AGAIN</div>
+</div>
+
+<script>
+const TOTAL_LIVES = 3, WINS_NEEDED = 3, ROUND_TIME = 30;
+const HOURS = [1,2,3,4,5,6,7,8,9,10,11,12];
+const MINS  = [0,5,10,15,20,25,30,35,40,45,50,55];
+
+let lives, wins, correctHour, correctMin, timerInterval, timeLeft, gameActive = false;
+let selHour = null, selMin = null;
+
+// Build grids once
+function buildGrids() {
+  const hg = document.getElementById('hourGrid');
+  const mg = document.getElementById('minGrid');
+  hg.innerHTML = '';
+  mg.innerHTML = '';
+  HOURS.forEach(h => {
+    const b = document.createElement('div');
+    b.className = 'pick-btn';
+    b.textContent = String(h).padStart(2,'0');
+    b.dataset.val = h;
+    b.onclick = () => selectHour(h);
+    b.id = `h_${h}`;
+    hg.appendChild(b);
+  });
+  MINS.forEach(m => {
+    const b = document.createElement('div');
+    b.className = 'pick-btn';
+    b.textContent = String(m).padStart(2,'0');
+    b.dataset.val = m;
+    b.onclick = () => selectMin(m);
+    b.id = `m_${m}`;
+    mg.appendChild(b);
+  });
+}
+
+function selectHour(h) {
+  selHour = h;
+  HOURS.forEach(v => document.getElementById(`h_${v}`).classList.toggle('selected', v === h));
+  updatePreview();
+}
+function selectMin(m) {
+  selMin = m;
+  MINS.forEach(v => document.getElementById(`m_${v}`).classList.toggle('selected', v === m));
+  updatePreview();
+}
+function clearSelections() {
+  selHour = null; selMin = null;
+  HOURS.forEach(v => document.getElementById(`h_${v}`).classList.remove('selected'));
+  MINS.forEach(v => document.getElementById(`m_${v}`).classList.remove('selected'));
+  updatePreview();
+}
+function updatePreview() {
+  document.getElementById('previewH').textContent = selHour !== null ? String(selHour).padStart(2,'0') : '??';
+  document.getElementById('previewM').textContent = selMin  !== null ? String(selMin).padStart(2,'0')  : '??';
+}
+
+// Clock
+function setHandAngles(ha, ma) {
+  const hr = ha*Math.PI/180, mr = ma*Math.PI/180;
+  document.getElementById('hourHand').setAttribute('x2', (100+56*Math.sin(hr)).toFixed(2));
+  document.getElementById('hourHand').setAttribute('y2', (100-56*Math.cos(hr)).toFixed(2));
+  document.getElementById('minuteHand').setAttribute('x2', (100+78*Math.sin(mr)).toFixed(2));
+  document.getElementById('minuteHand').setAttribute('y2', (100-78*Math.cos(mr)).toFixed(2));
+}
+function updateTwelveLabel(flipped) {
+  const l = document.getElementById('twelveLabel');
+  if (flipped) { l.setAttribute('transform','scale(-1,1) translate(-200,0)'); l.textContent='21'; }
+  else { l.removeAttribute('transform'); l.textContent='12'; }
+}
+function applyClockTransform(rot, flipped) {
+  const w = document.getElementById('clock-wrapper');
+  w.style.setProperty('--cr', rot+'deg');
+  w.style.transform = flipped ? `rotate(${rot}deg) scaleX(-1)` : `rotate(${rot}deg)`;
+}
+
+// Round
+function generateRound() {
+  correctHour = Math.floor(Math.random()*12)+1;
+  correctMin  = Math.floor(Math.random()*12)*5;
+  setHandAngles((correctHour%12)*30 + correctMin*0.5, correctMin*6);
+  const rot     = Math.floor(Math.random()*24)*15;
+  const flipped = Math.random() < 0.5;
+  applyClockTransform(rot, flipped);
+  updateTwelveLabel(flipped);
+}
+
+// Timer
+function startTimer() {
+  clearInterval(timerInterval); timeLeft = ROUND_TIME; updateTimerUI();
+  timerInterval = setInterval(() => {
+    timeLeft -= 0.1;
+    if (timeLeft <= 0) { timeLeft=0; updateTimerUI(); clearInterval(timerInterval); handleWrong(true); }
+    else updateTimerUI();
+  }, 100);
+}
+function stopTimer() { clearInterval(timerInterval); }
+function updateTimerUI() {
+  const bar = document.getElementById('timerBar'), text = document.getElementById('timerText');
+  bar.style.transform = `scaleX(${timeLeft/ROUND_TIME})`;
+  text.textContent = Math.ceil(timeLeft);
+  const u = timeLeft<=8;
+  bar.classList.toggle('urgent',u); text.classList.toggle('urgent',u);
+}
+
+// Answer
+function submitAnswer() {
+  if (!gameActive) return;
+  if (selHour === null || selMin === null) { showFeedback('PICK A TIME!', false); return; }
+  if (selHour === correctHour && selMin === correctMin) handleCorrect();
+  else handleWrong(false);
+}
+
+function handleCorrect() {
+  stopTimer(); wins++; updateHUD(); flash(true); showFeedback('CORRECT!', true);
+  setTimeout(() => {
+    if (wins >= WINS_NEEDED) {
+      showScreen('winScreen');
+      BT.complete({lives: lives});
+      document.getElementById('winDetail').textContent = `COMPLETED WITH ${lives} LIFE${lives!==1?'S':''} REMAINING`;
+      gameActive = false;
+    } else nextRound();
+  }, 900);
+}
+function handleWrong(timeout) {
+  stopTimer(); lives--; updateHUD(); flash(false);
+  const le = document.getElementById(`life${lives}`); if(le) le.classList.add('dead');
+  showFeedback(timeout ? 'TIME OUT!' : `WRONG! ${p2(correctHour)}:${p2(correctMin)}`, false);
+  shakeWrapper();
+  setTimeout(() => {
+    if (lives<=0) {
+      showScreen('loseScreen');
+      document.getElementById('loseDetail').textContent = `GOT ${wins} OUT OF ${WINS_NEEDED} CORRECT`;
+      gameActive = false;
+    } else nextRound();
+  }, 1200);
+}
+function p2(n) { return String(n).padStart(2,'0'); }
+
+function nextRound() { clearSelections(); hideFeedback(); generateRound(); startTimer(); }
+
+// UI helpers
+function showFeedback(msg,ok) {
+  const el=document.getElementById('feedback');
+  el.textContent=msg; el.className='feedback show '+(ok?'correct':'wrong');
+}
+function hideFeedback() { document.getElementById('feedback').className='feedback'; }
+function flash(ok) {
+  const el=document.getElementById('flashOverlay');
+  el.className='flash-overlay '+(ok?'correct-flash':'wrong-flash');
+  el.addEventListener('animationend',()=>{el.className='flash-overlay';},{once:true});
+}
+function shakeWrapper() {
+  const w=document.getElementById('clock-wrapper');
+  w.classList.remove('shake'); void w.offsetWidth;
+  w.classList.add('shake');
+  w.addEventListener('animationend',()=>w.classList.remove('shake'),{once:true});
+}
+function updateHUD() {
+  document.getElementById('scoreVal').textContent = `${wins}/${WINS_NEEDED}`;
+  document.getElementById('roundVal').textContent = lives;
+  for(let i=0;i<TOTAL_LIVES;i++){const e=document.getElementById(`life${i}`);if(e)e.classList.toggle('dead',i>=lives);}
+}
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// Prevent any focus/keyboard on touch
+document.addEventListener("touchstart", e => {
+  if (e.target.tagName !== "INPUT" && e.target.tagName !== "TEXTAREA") {
+    e.target.blur();
+    if (document.activeElement) document.activeElement.blur();
+  }
+}, {passive: true});
+
+buildGrids();
+
+function startGame() {
+  lives=TOTAL_LIVES; wins=0; gameActive=true;
+  for(let i=0;i<TOTAL_LIVES;i++){const e=document.getElementById(`life${i}`);if(e)e.classList.remove('dead');}
+  updateHUD(); clearSelections(); hideFeedback();
+  showScreen('gameScreen'); generateRound(); startTimer();
+}
+</script>
+</body>
+</html>

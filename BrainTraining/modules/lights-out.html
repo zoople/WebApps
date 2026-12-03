@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Lights Out</title>
+<script>
+/* Brain Training glue: tells the menu when this game is finished. Harmless when opened on its own. */
+window.BT=(function(){var cfg={},cbs=[];
+function send(m){try{m.bt=1;parent.postMessage(m,'*')}catch(e){}}
+window.addEventListener('message',function(e){var d=e.data;if(d&&d.bt&&d.type==='init'){cfg=d.settings||{};cbs.forEach(function(f){f(cfg)});cbs=[]}});
+return{settings:function(){return cfg},onInit:function(f){cbs.push(f)},complete:function(i){send({type:'complete',info:i||{}})},saveSettings:function(s){cfg=s;send({type:'settings',settings:s})},ready:function(){send({type:'ready'})}}})();
+</script>
+
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #121214;
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .container {
+            text-align: center;
+            background-color: #1e1e24;
+            padding: 18px;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+        }
+
+        h1 {
+            margin-top: 0;
+            margin-bottom: 10px;
+            font-size: 28px;
+            color: #f1f1f1;
+        }
+
+        .controls {
+            margin-bottom: 20px;
+        }
+
+        button {
+            background-color: #2a2a35;
+            color: #fff;
+            border: 2px solid #3a3a4a;
+            padding: 10px 16px;
+            margin: 0 5px;
+            font-size: 14px;
+            font-weight: 600;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        button:hover {
+            background-color: #3a3a4a;
+            border-color: #4a4a5a;
+        }
+
+        button.active {
+            background-color: #4f46e5;
+            border-color: #6366f1;
+        }
+
+        .stats {
+            font-size: 18px;
+            margin-bottom: 20px;
+            font-weight: 500;
+        }
+
+        #move-count {
+            color: #6366f1;
+            font-weight: bold;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(5, min(60px, 14vw));
+            grid-gap: 8px;
+            margin: 0 auto;
+            background-color: #121214;
+            padding: 8px;
+            border-radius: 8px;
+            width: max-content;
+        }
+
+        .cell {
+            width: min(60px, 14vw);
+            height: min(60px, 14vw);
+            touch-action: manipulation;
+            border-radius: 4px;
+            cursor: pointer;
+            border: none;
+            transition: background-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        /* Light is ON */
+        .cell.on {
+            background-color: #facc15;
+            box-shadow: 0 0 12px rgba(250, 204, 21, 0.5);
+        }
+
+        /* Light is OFF */
+        .cell.off {
+            background-color: #374151;
+        }
+
+        .cell.off:hover {
+            background-color: #4b5563;
+        }
+
+        .victory-message {
+            display: none;
+            margin-top: 20px;
+            padding: 10px;
+            background-color: #065f46;
+            color: #34d399;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 18px;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Lights Out</h1>
+    
+    <div class="controls">
+        <button id="mode-full" class="active" onclick="changeMode('full')">Full Mode</button>
+        <button id="mode-random" onclick="changeMode('random')">Random Mode</button>
+        <button id="btn-reset" onclick="resetGame()" style="background-color: #dc2626; border-color: #b91c1c; margin-left: 15px;">Reset</button>
+    </div>
+
+    <div class="stats">
+        Moves: <span id="move-count">0</span>
+    </div>
+
+    <div class="grid" id="board"></div>
+
+    <div class="victory-message" id="victory">
+        🎉 Victory! You cleared the board!
+    </div>
+</div>
+
+<script>
+    const BOARD_SIZE = 5;
+    let grid = [];
+    let moves = 0;
+    let currentMode = 'full'; // 'full' or 'random'
+    let isGameOver = false;
+
+    const boardElement = document.getElementById('board');
+    const moveCountElement = document.getElementById('move-count');
+    const victoryElement = document.getElementById('victory');
+
+    // Initialize game on load
+    function initGame() {
+        grid = Array(BOARD_SIZE).fill(null).map(() => Array(BOARD_SIZE).fill(false));
+        moves = 0;
+        isGameOver = false;
+        moveCountElement.textContent = moves;
+        victoryElement.style.display = 'none';
+
+        if (currentMode === 'full') {
+            // Full mode: all lights start ON
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    grid[r][c] = true;
+                }
+            }
+        } else if (currentMode === 'random') {
+            // Random mode: start clear, then execute 20 random clicks invisibly
+            // All lights are already false (off)
+            let clicksLeft = 20;
+            while (clicksLeft > 0) {
+                const randomRow = Math.floor(Math.random() * BOARD_SIZE);
+                const randomCol = Math.floor(Math.random() * BOARD_SIZE);
+                
+                // Toggle neighbors silently without counting moves
+                toggleCellAndNeighbors(randomRow, randomCol);
+                clicksLeft--;
+            }
+            
+            // Edge case: If the random scrambling accidentally generates an already solved board, rerun init
+            if (checkVictory()) {
+                initGame();
+                return;
+            }
+        }
+
+        renderBoard();
+    }
+
+    // Render the UI based on the grid state
+    function renderBoard() {
+        boardElement.innerHTML = '';
+        for (let r = 0; r < BOARD_SIZE; r++) {
+            for (let c = 0; c < BOARD_SIZE; c++) {
+                const cell = document.createElement('button');
+                cell.className = `cell ${grid[r][c] ? 'on' : 'off'}`;
+                
+                // Event listener for player clicks
+                cell.addEventListener('click', () => handleCellClick(r, c));
+                boardElement.appendChild(cell);
+            }
+        }
+    }
+
+    // Handles logic when a player interacts with a cell
+    function handleCellClick(row, col) {
+        if (isGameOver) return;
+
+        toggleCellAndNeighbors(row, col);
+        moves++;
+        moveCountElement.textContent = moves;
+        renderBoard();
+
+        if (checkVictory()) {
+            isGameOver = true;
+            victoryElement.style.display = 'block';
+            BT.complete({moves: moves, mode: currentMode});
+        }
+    }
+
+    // Core mechanic: flips target cell and 4 adjacent cross neighbors
+    function toggleCellAndNeighbors(row, col) {
+        const directions = [
+            [0, 0],   // The cell itself
+            [-1, 0],  // Up
+            [1, 0],   // Down
+            [0, -1],  // Left
+            [0, 1]    // Right
+        ];
+
+        directions.forEach(([dr, dc]) => {
+            const newRow = row + dr;
+            const newCol = col + dc;
+            
+            // Check boundary limits
+            if (newRow >= 0 && newRow < BOARD_SIZE && newCol >= 0 && newCol < BOARD_SIZE) {
+                grid[newRow][newCol] = !grid[newRow][newCol];
+            }
+        });
+    }
+
+    // Checks if all cells are OFF (false)
+    function checkVictory() {
+        for (let r = 0; r < BOARD_SIZE; r++) {
+            for (let c = 0; c < BOARD_SIZE; c++) {
+                if (grid[r][c] === true) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    // Handles swapping game styles
+    function changeMode(mode) {
+        if (currentMode === mode) return;
+        
+        currentMode = mode;
+        document.getElementById('mode-full').classList.toggle('active', mode === 'full');
+        document.getElementById('mode-random').classList.toggle('active', mode === 'random');
+        
+        initGame();
+    }
+
+    function resetGame() {
+        initGame();
+    }
+
+    // Start the game right away
+    initGame();
+</script>
+
+</body>
+</html>
