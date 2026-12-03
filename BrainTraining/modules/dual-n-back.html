@@ -41,8 +41,8 @@ details ul{margin:8px 0 2px 18px;color:rgba(255,255,255,.65);font-size:.85rem;li
 .top b{color:#ffd93d}
 .bar{height:6px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#b980ff,#6bcbff);transition:width .3s}
-.board{width:min(100%,56vh);margin:6px auto;aspect-ratio:1;display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
-.cell{border-radius:16px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);transition:background .08s;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:clamp(1.6rem,10vw,2.8rem);color:#101010;letter-spacing:1px}
+.board{width:min(100%,56vh);margin:6px auto;aspect-ratio:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:9px}
+.cell{border-radius:16px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);transition:background .08s;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;overflow:hidden;line-height:1;font-weight:900;font-size:clamp(1.6rem,10vw,2.8rem);color:#101010;letter-spacing:1px}
 .cell.on{}
 .hint{text-align:center;color:rgba(255,255,255,.5);font-size:.82rem;min-height:20px}
 .resp{display:grid;grid-template-columns:1fr 1fr;gap:10px}

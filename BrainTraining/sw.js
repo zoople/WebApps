@@ -1,7 +1,7 @@
 /* Offline support. The app, its modules, manifest and icons are kept on the phone, so it opens instantly with
    no internet (or a hanging one). Each launch shows the stored copy straight away and quietly fetches the
    latest in the background; the app's own "new version" check then offers the update. */
-const PREFIX = 'braintraining-', CACHE = PREFIX + 'v5';
+const PREFIX = 'braintraining-', CACHE = PREFIX + 'v6';
 const SHELL = ['index.html', 'brain-training.webmanifest', 'modules/triple-memory.html', 'modules/lights-out.html',
   'modules/twisted-time.html', 'modules/maths.html', 'modules/countdown.html', 'modules/dual-n-back.html',
   'icons/icon-32.png', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];

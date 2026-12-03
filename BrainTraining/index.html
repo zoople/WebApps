@@ -180,7 +180,7 @@ iframe{flex:1;border:0;width:100%;background:#0f0c29}
 </div>
 
 <script>
-const VERSION='v5', VERSION_DATE='3 Dec 2026';
+const VERSION='v6', VERSION_DATE='3 Dec 2026';
 const LIVE_URL='https://zoople.github.io/WebApps/BrainTraining/index.html';
 const APK_URL='https://zoople.github.io/WebApps/BrainTraining/brain-training.apk';
 const MODS=[
@@ -385,7 +385,8 @@ async function checkUpdate(manual){
     const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),8000);
     const r=await fetch(url,{cache:'no-store',signal:ctl.signal});clearTimeout(to);
     const t=await r.text();const m=t.match(/const VERSION='([^']+)'/);
-    if(m&&m[1]!==VERSION){
+    const vnum=v=>parseInt(String(v).replace(/\D/g,''),10)||0;
+    if(m&&vnum(m[1])>vnum(VERSION)){
       newVer=m[1];$('updTxt').textContent='New version '+newVer+' available.';
       $('updBtn').textContent=native?'Get new APK':'Update now';$('updBanner').classList.remove('hide');
       if(manual){us.textContent='New version '+newVer+' available.';us.className='status ok';us.classList.remove('hide')}
