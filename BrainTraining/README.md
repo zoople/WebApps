@@ -5,6 +5,7 @@ Six short brain games in one app, with a daily goal that ticks your Obsidian hab
 - **Triple Memory**, **Lights Out**, **Twisted Time**: the three original games.
 - **Random Maths**: random + − × ÷, with your own number ranges (⚙ on its start screen).
 - **Countdown**: random start (101–999) and step (1–20). Type the new number after each subtraction.
+- **Twisted Time** has an hour-marks setting on its start screen: a "12" number, or 12 strokes with no numbers (long stroke = 12, double stroke = 3).
 - **Dual N-Back**: a square lights up in a position and colour; tap when either matches N steps back (N = 2–5).
 - Finish **2 modules a day** (changeable in ⚙) and the app ticks `brain training` in today's daily note, then opens it in Obsidian.
 

@@ -198,6 +198,16 @@ return{settings:function(){return cfg},onInit:function(f){cbs.push(f)},complete:
   }
   .shake { animation:shake .4s ease-out !important; }
 
+  .opt {
+    font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif;
+    font-size:16px; letter-spacing:.2em; color:var(--paper);
+    border:2px solid #2a2a2a; background:#1c1c1c; padding:10px 18px; border-radius:4px; cursor:pointer;
+  }
+  .opt:active { transform:scale(.96); }
+  .opt b { color:var(--accent2); font-weight:normal; }
+  details.how { max-width:320px; text-align:left; font-size:11px; color:var(--mid); letter-spacing:.1em; }
+  details.how summary { cursor:pointer; text-align:center; letter-spacing:.3em; padding:4px; }
+  details.how li { margin:6px 0 0 18px; line-height:1.5; }
   .result-time { font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif; font-size:20px; color:var(--mid); letter-spacing:.2em; }
 </style>
 </head>
@@ -210,6 +220,13 @@ return{settings:function(){return cfg},onInit:function(f){cbs.push(f)},complete:
   <div><div class="title">TWISTED<br>TIME</div><div class="subtitle">Can you read a broken clock?</div></div>
   <div class="screen-sub">The clock is rotated—maybe even flipped.<br>Tap the correct time. 30 seconds. 3 lives.<br>Get 3 right to win.</div>
   <div class="big-btn" onclick="startGame()">START</div>
+  <div class="opt" id="marksOpt" onclick="toggleMarks()">HOUR MARKS: <b id="marksVal">NUMBER</b></div>
+  <details class="how"><summary>HOW IT WORKS</summary><ul>
+    <li>Number mode: a “12” sits at the top of the dial.</li>
+    <li>Strokes mode: 12 strokes, no numbers.</li>
+    <li>Long stroke = 12. Double stroke = 3.</li>
+    <li>Hours run from 12 towards 3.</li>
+    <li>The clock may be turned or mirrored.</li></ul></details>
 </div>
 
 <!-- GAME -->
@@ -232,9 +249,10 @@ return{settings:function(){return cfg},onInit:function(f){cbs.push(f)},complete:
         <svg id="clock-svg" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
           <circle cx="100" cy="100" r="96" fill="#1a1a1a" stroke="#0d0d0d" stroke-width="2"/>
           <circle cx="100" cy="100" r="90" fill="#f5f0e8" stroke="#c8bfb0" stroke-width="1"/>
-          <line x1="100" y1="14" x2="100" y2="26" stroke="#1a1a1a" stroke-width="3" stroke-linecap="round"/>
+          <line id="hourStroke" x1="100" y1="14" x2="100" y2="26" stroke="#1a1a1a" stroke-width="3" stroke-linecap="round"/>
           <text id="twelveLabel" x="100" y="44" text-anchor="middle" dominant-baseline="central"
             font-family="'Bebas Neue',Impact,'Arial Narrow',sans-serif" font-size="18" fill="#1a1a1a" letter-spacing="1">12</text>
+          <g id="marks"></g>
           <line id="hourHand"   x1="100" y1="100" x2="100" y2="44" stroke="#1a1a1a" stroke-width="6"   stroke-linecap="round"/>
           <line id="minuteHand" x1="100" y1="100" x2="100" y2="22" stroke="#1a1a1a" stroke-width="3.5" stroke-linecap="round"/>
           <circle cx="100" cy="100" r="5"   fill="#1a1a1a"/>
@@ -333,6 +351,31 @@ function updatePreview() {
   document.getElementById('previewH').textContent = selHour !== null ? String(selHour).padStart(2,'0') : '??';
   document.getElementById('previewM').textContent = selMin  !== null ? String(selMin).padStart(2,'0')  : '??';
 }
+
+// Hour marks setting (saved by the Brain Training menu)
+let marksOn = false;
+function drawMarks() {
+  const g = document.getElementById('marks'); let h = '';
+  const ln = (deg, r1, r2, w) => {
+    const a = deg*Math.PI/180;
+    return `<line x1="${(100+r1*Math.sin(a)).toFixed(2)}" y1="${(100-r1*Math.cos(a)).toFixed(2)}" x2="${(100+r2*Math.sin(a)).toFixed(2)}" y2="${(100-r2*Math.cos(a)).toFixed(2)}" stroke="#1a1a1a" stroke-width="${w}" stroke-linecap="round"/>`;
+  };
+  for (let i = 0; i < 12; i++) {
+    if (i === 0) h += ln(0, 86, 64, 5);                       // 12: long, thick
+    else if (i === 3) h += ln(86, 86, 72, 3) + ln(94, 86, 72, 3); // 3: double
+    else h += ln(i*30, 86, 74, 3);
+  }
+  g.innerHTML = h;
+}
+function applyMarks() {
+  document.getElementById('marks').style.display = marksOn ? '' : 'none';
+  document.getElementById('hourStroke').style.display = marksOn ? 'none' : '';
+  document.getElementById('twelveLabel').style.display = marksOn ? 'none' : '';
+  document.getElementById('marksVal').textContent = marksOn ? 'STROKES' : 'NUMBER';
+}
+function toggleMarks() { marksOn = !marksOn; applyMarks(); BT.saveSettings({marks: marksOn}); }
+BT.onInit(c => { if (c && typeof c.marks === 'boolean') { marksOn = c.marks; applyMarks(); } });
+drawMarks(); applyMarks(); BT.ready();
 
 // Clock
 function setHandAngles(ha, ma) {
