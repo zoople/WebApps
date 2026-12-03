@@ -1318,6 +1318,61 @@ function serDiag(s){
   o+=TAG(214,84,s.hide?"drop ?":"drop "+fV(v1),"start")+TAG(214,176,s.hide?"drop ?":"drop "+fV(v2),"start")+TAG(214,132,s.hide?"middle ?":"middle "+fV(mid),"start")+TAG(100,128,"I = "+fI(I),"start");
   return {svg:finish(o,340,262,50),I:I,v1:v1,v2:v2};
 }
+
+/* ---- vocabulary diagram: nodes, junctions, branches, loops ---- */
+var TC=["var(--s1)","var(--s2)","#8a5cf6"];
+function hl(pts,col){return '<polyline points="'+pts.join(" ")+'" style="fill:none;stroke:'+col+';stroke-width:9;stroke-opacity:.38;stroke-linejoin:round;stroke-linecap:round"/>';}
+function ring(x,y){return '<circle cx="'+x+'" cy="'+y+'" r="11" style="fill:none;stroke:var(--ink);stroke-width:2.2"/>';}
+var TV={
+  1:{name:"Series only",br:[2],nodes:3,junc:0,branches:1},
+  2:{name:"Two in parallel",br:[1,1],nodes:2,junc:2,branches:3},
+  3:{name:"One branch has two parts",br:[2,1],nodes:3,junc:2,branches:3},
+  4:{name:"Three in parallel",br:[1,1,1],nodes:2,junc:2,branches:4},
+  5:{name:"Two branches, two parts each",br:[2,2],nodes:4,junc:2,branches:3}
+};
+function topoLoops(br){var n=br.length,bl=[0];for(var i=1;i<=n;i++)bl.push(i);if(n<2)return [[0,1]];var L=[];for(var i2=0;i2<bl.length;i2++)for(var j=i2+1;j<bl.length;j++)L.push([bl[i2],bl[j]]);return L;}
+function topoDiag(s){
+  var br=s.br,n=br.length,xs=n===1?[200]:(n===2?[150,250]:[130,200,270]),V=9,o="",RT0=24,RB0=262,bx=-24,mid=143,xl=xs[n-1];
+  begin(RT0,RB0,V);
+  var k=0.5,names=[],cnt=0,mids=[];
+  o+=FLAG(70,80,k,"b")+W([70,80,xl,80],true)+W([70,190,xl,190],false)+GND(70,190,k,"b");
+  var branchParts=[];
+  xs.forEach(function(x,i){
+    if(br[i]===1){cnt++;o+=R(x,80,x,190,"R"+cnt,1)+D(x,80,true)+D(x,190,false);branchParts.push(["R"+cnt]);}
+    else{cnt++;var a=cnt;cnt++;var b=cnt;o+=R(x,80,x,132,"R"+a,1)+W([x,132,x,138],V/2)+D(x,135,V/2)+R(x,138,x,190,"R"+b,1)+D(x,80,true)+D(x,190,false);mids.push([x,135]);branchParts.push(["R"+a,"R"+b]);}
+  });
+  var m=s.mode,ov="",bl=[["battery"]].concat(branchParts);
+  var topPath=[bx,RT0,70,RT0,70,80,xl,80],botPath=[bx,RB0,70,RB0,70,190,xl,190];
+  if(s.ans&&m!=="junc"&&m!=="br")m="all";
+  if(m==="node"||m==="all"){
+    ov+=hl(topPath,TC[0])+hl(botPath,TC[1])+T(xs[0]-30,68,"node A","lbl","end")+T(xs[0]-30,208,"node B","lbl","end");
+    mids.forEach(function(p,i){ov+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="9" style="fill:'+TC[2]+';fill-opacity:.5;stroke:'+TC[2]+'"/>'+T(p[0]+14,139,"node "+(i?"N":"M"),"lbl","start");});
+  }
+  if(m==="junc"||m==="all"){
+    if(n>=2){ov+=ring(xs[0],80)+ring(xs[0],190)+T(xs[0]-16,66,"junction A","lbl","end")+T(xs[0]-16,212,"junction B","lbl","end");}
+    else ov+=T(200,236,"no junction: only one way round","lbl");
+    mids.forEach(function(p){ov+=T(p[0]+14,139,"not a junction","lbl","start");});
+  }
+  if(m==="br"||m==="all"){
+    if(n>=2){
+      ov+=hl([bx,RT0,bx,RB0],TC[0])+T(bx+8,mid-70,"branch 1","lbl","start")+T(bx+8,mid-56,"(battery)","lbl","start");
+      xs.forEach(function(x,i){ov+=hl([x,80,x,190],TC[(i+1)%3])+T(x,236,"branch "+(i+2),"lbl")+T(x,250,branchParts[i].join(" + "),"lbl");});
+    } else ov+=hl([bx,RT0,70,RT0,70,80,xl,80,xl,190,70,190,70,RB0,bx,RB0,bx,RT0],TC[0])+T(200,236,"one branch: the whole loop","lbl");
+  }
+  var Ls=topoLoops(br),li=Math.min(Math.max((s.loop||1),1),Ls.length)-1,lname="";
+  if(m==="loop"){
+    var pr=Ls[li],pts;
+    function bp(i){return i===0?["battery"]:branchParts[i-1];}
+    if(n<2)pts=[bx,RT0,70,RT0,70,80,xl,80,xl,190,70,190,70,RB0,bx,RB0,bx,RT0];
+    else if(pr[0]===0){var xj=xs[pr[1]-1];pts=[bx,RT0,70,RT0,70,80,xj,80,xj,190,70,190,70,RB0,bx,RB0,bx,RT0];}
+    else{var xi=xs[pr[0]-1],xj2=xs[pr[1]-1];pts=[xi,80,xj2,80,xj2,190,xi,190,xi,80];}
+    ov+=hl(pts,"var(--warn,#e0a100)");
+    lname=(n<2?["battery"].concat(branchParts[0]):bp(pr[0]).concat(bp(pr[1]))).join(", ");
+    ov+=T(200,236,"loop "+(li+1)+": "+lname,"lbl");
+  }
+  var sv=finish(o+ov,340,262,50);
+  return {svg:sv,Ls:Ls,li:li,lname:lname,bp:branchParts};
+}
 function parDiag(s,n){
   var V=s.V,rs=[s.R1,s.R2,s.R3].slice(0,n),xs=n===2?[150,250]:[130,200,270],Is=rs.map(function(r){return V/r;}),It=0;Is.forEach(function(i){It+=i;});
   var kt=kf(It,0.3),o="";begin(24,262,V);
@@ -1376,6 +1431,10 @@ var bank=[
  function(R){var r1=R.pick([1000,2000,500]),r2=R.pick([1000,2000,4000]),t=r1+r2/2;return mcn("A "+fR(r1)+" resistor is in series with two identical "+fR(r2)+" resistors in parallel. What is the total resistance?",t,"Ω",[r1+r2*2,r1+r2,(r1+r2)/2],"The parallel pair is "+r2+" ÷ 2 = "+(r2/2)+" Ω. Then add the series one: "+r1+" + "+(r2/2)+" = "+eng(t,"Ω")+".",{k:"mixR",r1:r1,r2:r2,ans:t});},
  function(R){var c=R.pick([["series","the <b>current</b>","current","voltage"],["parallel","the <b>voltage across each branch</b>","voltage","current"]]);return mct("In a "+c[0]+" circuit, which quantity is the same for every part?",c[2][0].toUpperCase()+c[2].slice(1)+" (it's "+(c[0]==="series"?"the same single path":"the same pair of nodes")+")",[c[3][0].toUpperCase()+c[3].slice(1),"Power","Resistance"],c[0]==="series"?"One path, so the same current goes through every part. The voltage is shared out.":"All branches connect to the same two nodes, so they all have the same voltage. The current is shared out.");},
  function(R){var V=R.pick([6,9,12]),a=R.pick([1000,2000,3000]),b=R.pick([1000,2000,4000,6000]),I=V/b;return mcn("A "+V+" V battery is connected across "+fR(a)+" (R1) and "+fR(b)+" (R2) in parallel. What current flows through R2?",I,"A",[V/(a+b),V/a,V/b/2],"R2 has the full "+V+" V across it: I = "+V+" ÷ "+b+" = "+eng(I,"A")+".",{k:"parBr",V:V,b:b,ans:I});},
+ function(R){return mct("What do you call a path between two junctions, holding one or more parts in series?","A branch",["A node","A loop","A junction"],"A branch runs from one junction to the next. Every part along it carries the same current.");},
+ function(R){return mct("In a circuit with one battery and two resistors in series (a single loop), how many junctions are there?","None",["One","Two","Three"],"A junction needs three or more paths to meet. In a single series loop only two parts ever meet at a point.");},
+ function(R){return mct("R1 and R2 are in the same branch. What do they share?","The same current",["The same voltage","The same resistance","The same power"],"They are in series with nothing splitting off between them, so one current flows through both.");},
+ function(R){return mct("A node where three or more paths meet is called a…","Junction",["Branch","Loop","Series connection"],"A junction is where the current can split or join.");},
  function(R){return mct("You add another resistor in <b>parallel</b> with one already in the circuit. The total resistance…","Gets smaller",["Gets bigger","Stays the same","Is the sum of the two"],"More parallel paths make it easier for current to flow, so the total resistance drops. It's always lower than the smallest branch.");}
 ];
 
@@ -1403,12 +1462,44 @@ steps:[
 <div class="why"><span class="k">Water version</span>Two narrow pipes in a row. The same flow goes through both. The pump's push is used up along the way, and the narrower pipe uses up more of it.</div>
 <p class="hint">The two drops always add up to the battery. Is that a coincidence? The voltage-law step explains.</p>`+CHK("In series, R2 is three times R1. What share of the voltage does R2 get?","Three quarters (3 of the 4 parts).")},
 
+{title:"Names for the parts of a circuit",part:"Part 1 · Nodes, junctions, branches, loops",init:{br:[2,1],mode:"node",loop:1},
+ diag:function(s){var d=topoDiag(s),m=s.mode;
+   var cur=[["Battery current","9.0 mA"],["Current in R1 and R2","3.0 mA and 3.0 mA"],["Current in R3","6.0 mA"]];
+   var mt=[["Nodes","3: A, B and M",m==="node"],["Junctions","2: A and B",m==="junc"],["Branches","3",m==="br"]];
+   if(m==="br")mt=mt.concat([["Battery branch","9.0 mA",true],["R1 + R2 branch","3.0 mA through both",true],["R3 branch","6.0 mA",true]]);
+   else if(m==="loop")mt=mt.concat([["Loop shown",(d.li+1)+" of "+d.Ls.length,true],["It passes through",d.lname,false]]);
+   else mt.push(["Loops","3",false]);
+   var now={none:"Press the buttons above to light up each kind of thing in turn.",node:"<b>Nodes</b>: the blue wire is one node (A) and the orange wire is another (B). The purple dot between R1 and R2 is a third (M). A plain wire is one node: every point on it has the same voltage.",junc:"<b>Junctions</b>: A and B are junctions, because three paths meet there (the battery, the R1 + R2 path and the R3 path). M is a node but <b>not</b> a junction: only two parts meet there, so the current goes straight through.",br:"<b>Branches</b>: three paths between the two junctions. The middle branch has two parts in series, so R1 and R2 carry the same current: 3.0 mA. R3 carries 6.0 mA. The battery branch carries 9.0 mA, the total (3.0 + 6.0).",loop:"<b>Loops</b>: each highlight is a closed path that ends where it started and passes through each junction only once. Press the loop numbers to see the others."}[m];
+   return {svg:d.svg,meters:mt,now:now};},
+ ctl:[{k:"mode",type:"seg",label:"Show me",opts:[["node","Nodes"],["junc","Junctions"],["br","Branches"],["loop","Loops"]]},{k:"loop",type:"seg",label:"Which loop (when Loops is on)",opts:[[1,"1"],[2,"2"],[3,"3"]]}],
+ text:GOAL("learn the four words every circuit rule is written in: node, junction, branch and loop. Next lessons (and Kirchhoff's laws) use them constantly.")+`<p><b>Question: how do you talk about <i>where</i> in a circuit something happens?</b> "Between R1 and R2" is clumsy. Engineers use four names. Press each button above and watch what lights up.</p>
+<h3>Node</h3>
+<ul><li>A <b>node</b> is a point where parts connect.</li><li>A plain wire has no resistance worth counting, so everything joined by plain wire is <b>one node</b>. It has one voltage all along it.</li><li>Here: the top wire is node <b>A</b>, the bottom wire is node <b>B</b>, and the point between R1 and R2 is node <b>M</b>.</li></ul>
+<h3>Junction</h3>
+<ul><li>A <b>junction</b> is a node where <b>three or more</b> paths meet. The current can split or join here.</li><li>A and B are junctions. M is a node but <b>not</b> a junction: only two parts touch it, so the current can only go straight on.</li></ul>
+<h3>Branch</h3>
+<ul><li>A <b>branch</b> is a path from one junction to the next, with <b>one or more parts in series</b> along it.</li><li>Every part in a branch carries the <b>same current</b>, because there is nowhere for it to go but on.</li><li>This circuit has 3 branches: the battery, the R1 + R2 path, and R3.</li></ul>
+<h3>Loop</h3>
+<ul><li>A <b>loop</b> is a closed path that comes back to its start without passing the same junction twice.</li></ul>
+<div class="why"><span class="k">Water version</span>Nodes are places where pipes join. A junction is a T-piece, where the flow can divide. A branch is a stretch of pipe between two T-pieces (it may hold several narrow sections one after another). A loop is any round trip through the pipes that returns to where you started.</div>
+<p class="hint">Try Branches: the battery branch carries 9 mA, and the other two carry 3 and 6. Does that remind you of anything?</p>`+CHK("In this circuit, why is M a node but not a junction?","Only two parts (R1 and R2) meet at M, so the current has just one way to go. A junction needs three or more paths.")},
+
+{title:"Practice: find the nodes, junctions and branches",part:"Part 1 · Nodes, junctions, branches, loops",init:{v:2,gn:0,gj:-1,gb:0,ans:false,mode:"none",loop:1},
+ diag:function(s){var c=TV[s.v],d=topoDiag({br:c.br,mode:"none",loop:1,ans:s.ans});
+   function ok(g,t){return s.ans?(g===t?"✓":"✗ "+t):(g===t?"✓ matches":"?");}
+   return {svg:d.svg,meters:[["Circuit",c.name,false],["Nodes: you said "+(s.gn>0?s.gn:"?"),s.ans?("answer "+c.nodes):"press Show the answer",s.ans&&s.gn===c.nodes],["Junctions: you said "+(s.gj>=0?s.gj:"?"),s.ans?("answer "+c.junc):"press Show the answer",s.ans&&s.gj===c.junc],["Branches: you said "+(s.gb>0?s.gb:"?"),s.ans?("answer "+c.branches):"press Show the answer",s.ans&&s.gb===c.branches]],
+   now:s.ans?"The answer is shown. Nodes: wire sections plus the dots between two parts in a branch. Junctions: only where three or more paths meet. Branches: paths between junctions (a circuit with no junctions is one branch, the whole loop).":"Look at the circuit, count, and set your three guesses. Then tick <b>Show the answer</b>. Try every circuit."};},
+ ctl:[{k:"v",type:"seg",label:"Circuit",opts:[[1,"Series only"],[2,"Two in parallel"],[3,"One branch has two parts"],[4,"Three in parallel"],[5,"Two branches, two parts each"]]},{k:"gn",type:"seg",label:"How many nodes?",opts:[[2,"2"],[3,"3"],[4,"4"],[5,"5"]]},{k:"gj",type:"seg",label:"How many junctions?",opts:[[0,"0"],[1,"1"],[2,"2"],[3,"3"]]},{k:"gb",type:"seg",label:"How many branches?",opts:[[1,"1"],[2,"2"],[3,"3"],[4,"4"],[5,"5"]]},{k:"ans",type:"tog",label:"Show the answer"}],
+ text:GOAL("use the four words yourself, on circuits you haven't seen.")+`<p><b>Challenge:</b> for each circuit, count the nodes, junctions and branches <b>before</b> you tick Show the answer.</p>
+<ul><li><b>Nodes:</b> each stretch of plain wire is one. Add one for each dot between two parts in a series path.</li><li><b>Junctions:</b> places where <b>three or more</b> paths meet. Two parts meeting is not a junction.</li><li><b>Branches:</b> paths <b>between junctions</b>. The battery is a branch too.</li></ul>
+<ul><li>"Series only" has <b>no junction</b>, so the whole loop is a single branch. That is why every part in series carries the same current.</li><li>Make sure you can get all five right.</li></ul>`+CHK("A circuit has a battery and three resistors side by side (in parallel). How many junctions and branches?","Two junctions (the top and bottom wires) and four branches (the battery plus one for each resistor).")},
+
 {title:"Parallel: shared voltage, split current",part:"Part 1 · Series and parallel",init:{V:9,R1:1000,R2:2200,R3:1000},
  diag:function(s){var d=parDiag(s,2);return {svg:d.svg,meters:[["Voltage on every branch",fV(s.V),true],["I1",fI(d.Is[0]),false],["I2",fI(d.Is[1]),false],["Total from battery",fI(d.It),true],["Total resistance",fR(Math.round(d.Rt*10)/10),false]],
    now:"Each branch is wired straight across the battery, so <b>each gets the full "+s.V+" V</b>. The currents add: "+fI(d.Is[0])+" + "+fI(d.Is[1])+" = "+fI(d.It)+". The combined resistance ("+fR(Math.round(d.Rt))+") is <b>smaller than either resistor</b>, because there are now two paths."};},
  ctl:[{k:"V",type:"seg",label:"Battery",opts:VSEL},{k:"R1",type:"seg",label:"R1",opts:RSEL},{k:"R2",type:"seg",label:"R2",opts:RSEL}],
  text:GOAL("find what stays the same in parallel and how resistances combine.")+`<p>Now put the resistors <b>side by side</b>, each joined across the same two points. That is <b>in parallel</b>. <b>Question: what stays the same, and what adds up?</b></p>
-<ul><li>Each branch is wired straight across the battery, so each gets the <b>full push</b>: the same voltage.</li><li>Each branch passes its own current, V ÷ its resistance. The battery supplies all of them, so the <b>currents add</b>.</li><li>More paths make it easier for the current to flow, so the total resistance goes <b>down</b>.</li></ul>
+<ul><li>Each <b>branch</b> runs between the same two <b>junctions</b> as the battery, so each gets the <b>full push</b>: the same voltage.</li><li>Each branch passes its own current, V ÷ its resistance. The battery supplies all of them, so the <b>currents add</b>.</li><li>More paths make it easier for the current to flow, so the total resistance goes <b>down</b>.</li></ul>
 <p>Put numbers on it. Call the whole thing one resistor R<sub>total</sub>, so the battery current is V ÷ R<sub>total</sub>. That must equal the branch currents added:</p>
 <div class="formula">V ÷ R<sub>total</sub> = V ÷ R1 + V ÷ R2</div>
 <p>V appears in every term, so divide it away:</p>
@@ -1436,9 +1527,9 @@ steps:[
    return {svg:d.svg,meters:[["Current into the junction",fI(sum),true],["I1",sh(0),h!==1],["I2",sh(1),h!==2],["I3",sh(2),h!==3],["I1 + I2 + I3",s.ans||h===0?fI(sum):"?",s.ans||h===0]],
    now:h===0?"At the junction, current in = current out: "+fI(sum)+" arrives and splits into "+fI(d.Is[0])+", "+fI(d.Is[1])+" and "+fI(d.Is[2])+". No current is created or lost.":(s.ans?"The hidden current is: total − the other two. KCL found it.":"One branch is hidden. Use the total and the other two to work it out: <b>unknown = total − the known branches</b>. Then tick 'Show the answer' to check.")};},
  ctl:[{k:"hide",type:"seg",label:"Hide a branch",opts:[[0,"none"],[1,"I1"],[2,"I2"],[3,"I3"]]},{k:"ans",type:"tog",label:"Show the answer"},{k:"R1",type:"seg",label:"R1",opts:RSEL},{k:"R2",type:"seg",label:"R2",opts:RSEL},{k:"R3",type:"seg",label:"R3",opts:RSEL}],
- text:GOAL("see why branch currents always add up to the total.")+`<p>In the parallel steps, the battery's current always equalled the branch currents added together. <b>Is that a coincidence?</b> No. A junction is a point where wires meet, and charge can't pile up there or appear from nowhere, so whatever flows in must flow out. This is <b>Kirchhoff's current law (KCL)</b>:</p>
+ text:GOAL("see why branch currents always add up to the total.")+`<p>In the parallel steps, the battery's current always equalled the branch currents added together. <b>Is that a coincidence?</b> No. Remember the words from the last lessons: the top wire is a <b>junction</b>, where the battery's branch meets the three resistor <b>branches</b>. Charge can't pile up at a junction or appear from nowhere, so whatever flows in must flow out. This is <b>Kirchhoff's current law (KCL)</b>:</p>
 <div class="formula">current in = current out (at any junction)</div>
-<ul><li>Total current from the battery = I1 + I2 + I3.</li><li>If you know all but one, subtract to find it.</li></ul>
+<ul><li>At the top junction: the battery branch brings the total in, and it leaves as I1 + I2 + I3 down the three branches.</li><li>If you know all but one, subtract to find it.</li><li>It is true at every <b>node</b>, not just junctions. At a two-part node (like M last lesson) it says the current going in equals the current going out: that is exactly why parts in series share one current.</li></ul>
 <div class="why"><span class="k">Water version</span>A pipe splitting into three. Whatever flows into the junction flows out again. Water can't vanish or appear.</div>
 <p class="hint">Hide one branch, work it out, then check.</p>`+CHK("5 mA arrives at a junction and 2 mA leaves one way. How much leaves the other way?","3 mA. Current in equals current out.")},
 
@@ -1447,13 +1538,13 @@ steps:[
    return {svg:d.svg,meters:[["You are",STN[p],true],["Height (voltage) now",fx(d.h[p],2)+" V",true],["Last change",p===0?"–":(ch>=0?"+":"−")+fx(Math.abs(ch),2)+" V",false],["Total so far",p===4?"0.00 V: back at the start ✓":fx(d.h[p],2)+" V",p===4]],
    now:p===4?"The climb of +"+s.V+" V and the three drops add up to zero: "+s.V+" − "+fx(d.d[0],2)+" − "+fx(d.d[1],2)+" − "+fx(d.d[2],2)+" = 0. You're back where you started, so the net change has to be zero.":"Slide along the loop. The battery lifts you up by "+s.V+" V. Each resistor drops you down by its share."};},
  ctl:[{k:"p",type:"range",label:"Walk round the loop",min:0,max:4,step:1,fmt:function(v){return ["start","after battery","after R1","after R2","after R3"][v];}},{k:"set",type:"seg",label:"Resistors",opts:[[1,"1k, 2k, 3k"],[2,"all 2k"],[3,"3k, 1k, 2k"]]},{k:"V",type:"seg",label:"Battery",opts:VSEL.concat([[12,"12 V"]]).slice(0,3)}],
- text:GOAL("see why the voltage drops around a loop always add up.")+`<p>In the series steps, the drops always added up to the battery voltage. <b>Is that a coincidence?</b> Think of the voltage at each point in the loop as a <b>height</b>. Walk round the loop and watch your height:</p>
+ text:GOAL("see why the voltage drops around a loop always add up.")+`<p>In the series steps, the drops always added up to the battery voltage. <b>Is that a coincidence?</b> Take any <b>loop</b> (a closed path, as in the Names lesson). Think of the voltage at each point on it as a <b>height</b>. Walk round the loop and watch your height:</p>
 <ul><li>The battery <b>lifts</b> you by its voltage.</li><li>Each resistor <b>lowers</b> you by its drop, I × R.</li><li>You finish back where you started, so your height is the same as at the beginning. The climbs and the falls must cancel.</li></ul>
 <p>If they didn't, the loop would be giving out energy for nothing, or going round for ever with nothing to hold it back. This is <b>Kirchhoff's voltage law (KVL)</b>:</p>
 <div class="formula">going all the way round any loop, the voltage changes add up to zero</div>
 <p>It is the reason the series drops add to the battery voltage, and it is what the next module, Voltage dividers, is built on.</p>
 <div class="why"><span class="k">Water version</span>Walk a closed track with hills. You can climb and drop as much as you like, but when you get back to the start, your total change in height is zero. The pump is the lift, the resistors are the slopes down.</div>
-<p class="hint">Drag the slider and read off the running total.</p>`+CHK("A 12 V battery drives three resistors in series. R1 drops 5 V, R2 drops 4 V. What does R3 drop?","3 V. 12 − 5 − 4 = 3.")},
+<p class="hint">Drag the slider and read off the running total. The law holds for <b>every</b> loop in a circuit, including ones that go through a parallel branch.</p>`+CHK("A 12 V battery drives three resistors in series. R1 drops 5 V, R2 drops 4 V. What does R3 drop?","3 V. 12 − 5 − 4 = 3.")},
 
 {title:"Series and parallel together",part:"Part 3 · Putting it together",init:{V:12,R1:1000,R2:2200,R3:2200},
  diag:function(s){var d=mixDiag(s);return {svg:d.svg,meters:[["Total resistance",fR(Math.round(d.Rt)),true],["Total current",fI(d.It),true],["R1 drop",fV(d.v1),false],["Parallel pair",fV(d.vp),false],["I2 + I3",fI(d.i2)+" + "+fI(d.i3),false],["KCL: I2 + I3 =",fI(d.i2+d.i3)+" ✓ = total",true],["KVL: R1 + pair =",fx(d.v1+d.vp,2)+" V ✓ = battery",true]],
@@ -1480,6 +1571,7 @@ steps:[
 {final:true,title:"Explain it back",part:"Finish",
  text:`<details class="reveal"><summary>1. What stays the same in series, and what in parallel?</summary><p>Series: the current is the same, the voltage is shared. Parallel: the voltage is the same, the current is shared.</p></details>
 <details class="reveal"><summary>2. How do you find total resistance in series and in parallel?</summary><p>Series: add them. Parallel: 1/R = 1/R1 + 1/R2 + … (product ÷ sum for two). Parallel is always smaller than the smallest.</p></details>
+<details class="reveal"><summary>2b. What are a node, a junction, a branch and a loop?</summary><p>A node is a point where parts connect (plain wire counts as one node). A junction is a node where three or more paths meet. A branch is a path between two junctions with one or more parts in series, all carrying the same current. A loop is a closed path that returns to its start without passing a junction twice.</p></details>
 <details class="reveal"><summary>3. State KCL and KVL in plain words.</summary><p>KCL: current in = current out at any junction. KVL: the voltage changes around any closed loop add up to zero (the battery's rise equals the resistors' drops).</p></details>
 <details class="reveal"><summary>4. How do you tackle a series-parallel circuit?</summary><p>Combine parallel parts, add series parts, find the total current, then work back outwards for each drop and branch current. Check with KCL and KVL.</p></details>
 <details class="reveal"><summary>5. Why can adding more loads in parallel be dangerous?</summary><p>Each load still draws its full current, so the total current climbs. The supply or fuse can overload.</p></details>
@@ -3832,7 +3924,7 @@ function esc(s){return String(s).replace(/"/g,"&quot;");}
 function renderHome(){
   MOD=null;save("view",null);
   document.getElementById("dots").innerHTML="";document.getElementById("count").textContent="";document.getElementById("crumb").textContent="";
-  var GL=[["Voltage (V)","The push that moves current. Like water pressure."],["Current (A)","How much charge flows per second. Like flow rate."],["Resistance (Ω)","How hard it is to push current through. Like a narrow pipe."],["Rail","A long wire held at a fixed voltage: the + rail at the battery's + voltage, the 0 V rail (ground) at its −."],["Ground (0 V)","The reference level other voltages are measured against. Like sea level."],["Load","Whatever the circuit is driving: an LED, a motor, a lamp."],["Short circuit","A path with almost no resistance between + and −. Huge current, heat, damage."],["Node","A point where wires or parts join. Every point on one node has the same voltage."],["Forward voltage","The voltage a diode or LED drops when it conducts (about 0.7 V, or about 2 V for a red LED)."],["Gain","How many times bigger the output is than the input."],["Time constant τ","How long an RC or LR circuit takes to move 63% of the way. τ = R × C or L ÷ R."],["DC (direct current)","Current that flows steadily one way, like from a battery. AC (alternating current) swaps direction many times a second, like mains."],["Prefixes","k (kilo) = × 1000, m (milli) = ÷ 1000, µ (micro) = ÷ 1,000,000, n (nano) = ÷ 1,000,000,000, p (pico) = a millionth of a millionth. So 4.7 kΩ = 4700 Ω and 22 µF = 0.000022 F."],["Series","Parts joined one after another in a single path. The same current goes through each."],["Parallel","Parts side by side across the same two points. Each gets the same voltage."],["Voltage drop","The voltage a part uses up when current flows through it."],["LED","Light-emitting diode: a tiny lamp that only works one way round."],["Diode","A one-way valve for current."],["Relay / solenoid","Coils that work something mechanical when current flows: a relay closes a switch, a solenoid pulls a metal rod."],["Microcontroller","A tiny programmable chip. Its pins output either 0 V or the supply voltage (3.3 V or 5 V), and can read voltages too."],["Datasheet","The maker's specification sheet for a part: limits, pinouts and typical values."],["Breadboard","A plastic board of connected holes for building circuits without soldering."],["Pull-up / pull-down","A resistor that holds a wire at + or at 0 V when nothing else is driving it."]];
+  var GL=[["Voltage (V)","The push that moves current. Like water pressure."],["Current (A)","How much charge flows per second. Like flow rate."],["Resistance (Ω)","How hard it is to push current through. Like a narrow pipe."],["Node","A point where parts connect. Plain wire joins points into one node, with one voltage."],["Junction","A node where three or more paths meet, so current can split or join."],["Branch","A path between two junctions with one or more parts in series, all carrying the same current."],["Loop","A closed path that returns to its start without passing a junction twice."],["Rail","A long wire held at a fixed voltage: the + rail at the battery's + voltage, the 0 V rail (ground) at its −."],["Ground (0 V)","The reference level other voltages are measured against. Like sea level."],["Load","Whatever the circuit is driving: an LED, a motor, a lamp."],["Short circuit","A path with almost no resistance between + and −. Huge current, heat, damage."],["Node","A point where wires or parts join. Every point on one node has the same voltage."],["Forward voltage","The voltage a diode or LED drops when it conducts (about 0.7 V, or about 2 V for a red LED)."],["Gain","How many times bigger the output is than the input."],["Time constant τ","How long an RC or LR circuit takes to move 63% of the way. τ = R × C or L ÷ R."],["DC (direct current)","Current that flows steadily one way, like from a battery. AC (alternating current) swaps direction many times a second, like mains."],["Prefixes","k (kilo) = × 1000, m (milli) = ÷ 1000, µ (micro) = ÷ 1,000,000, n (nano) = ÷ 1,000,000,000, p (pico) = a millionth of a millionth. So 4.7 kΩ = 4700 Ω and 22 µF = 0.000022 F."],["Series","Parts joined one after another in a single path. The same current goes through each."],["Parallel","Parts side by side across the same two points. Each gets the same voltage."],["Voltage drop","The voltage a part uses up when current flows through it."],["LED","Light-emitting diode: a tiny lamp that only works one way round."],["Diode","A one-way valve for current."],["Relay / solenoid","Coils that work something mechanical when current flows: a relay closes a switch, a solenoid pulls a metal rod."],["Microcontroller","A tiny programmable chip. Its pins output either 0 V or the supply voltage (3.3 V or 5 V), and can read voltages too."],["Datasheet","The maker's specification sheet for a part: limits, pinouts and typical values."],["Breadboard","A plastic board of connected holes for building circuits without soldering."],["Pull-up / pull-down","A resistor that holds a wire at + or at 0 V when nothing else is driving it."]];
   var h='<div class="home"><div class="intro"><div class="eyebrow">A course in circuit electronics</div><h2>Learn circuits by building them, breaking them, and fixing them</h2>'+
   '<ul><li><b>No knowledge assumed.</b> Start with Modules 1 to 8: voltage and current, series and parallel, voltage dividers, current dividers, capacitors, parts, measuring, what a transistor is</li><li>One circuit per module, one idea per step</li><li>Live diagrams you can switch and adjust</li><li>Water pictures first, then the real electrical term</li><li><b style="color:var(--bad)">Mistake steps</b>: make the common error, see what breaks, fix it</li><li>Checks have fresh numbers each attempt, with a pass mark</li><li>After the basics, go top to bottom. Each module lists what it needs</li></ul>'+
   '<details class="reveal" style="margin-top:12px"><summary>Glossary: words used in this course</summary><ul>'+GL.map(function(g){return "<li><b>"+g[0]+":</b> "+g[1]+"</li>";}).join("")+'</ul></details></div><div class="mods">';
@@ -4028,7 +4120,7 @@ window.__cfs={MODS:MODS,S:S,go:function(m,i){MOD=modById(m);cur=i;},render:funct
 var v0=load("view",null);if(v0&&modById(v0))openMod(v0);else renderHome();
 requestAnimationFrame(loop);
 /* ======================= GitHub Pages extras: version, menu, full screen, self-update ======================= */
-const VERSION='v10 · 2 Dec 2026';
+const VERSION='v11 · 3 Dec 2026';
 (function(){
   var css=document.createElement("style");
   css.textContent=".pbar{display:flex;gap:8px;align-items:center}.mbtn{font:600 15px var(--mono);border:1.5px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:5px 11px;cursor:pointer}"+
