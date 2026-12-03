@@ -1,10 +1,11 @@
 # Brain Training
 
-Five short brain games in one app, with a daily goal that ticks your Obsidian habit.
+Six short brain games in one app, with a daily goal that ticks your Obsidian habit.
 
 - **Triple Memory**, **Lights Out**, **Twisted Time**: the three original games.
 - **Random Maths**: random + − × ÷, with your own number ranges (⚙ on its start screen).
 - **Countdown**: random start (101–999) and step (1–20). Type the new number after each subtraction.
+- **Dual N-Back**: a square lights up in a position and colour; tap when either matches N steps back (N = 2–5).
 - Finish **2 modules a day** (changeable in ⚙) and the app ticks `brain training` in today's daily note, then opens it in Obsidian.
 
 Live web version: `https://zoople.github.io/WebApps/BrainTraining/` (everything except the Obsidian part).
@@ -19,6 +20,7 @@ APK: `https://zoople.github.io/WebApps/BrainTraining/brain-training.apk`
 | Twisted Time | 3 correct before running out of lives |
 | Random Maths | whole set answered (default 10) |
 | Countdown | run ends with 10+ correct (or you reach the bottom) |
+| Dual N-Back | session score 70%+ (average of position and colour; tapping nothing scores 50%) |
 
 ## Obsidian setup (Android APK)
 
