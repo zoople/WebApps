@@ -42,8 +42,8 @@ details ul{margin:8px 0 2px 18px;color:rgba(255,255,255,.65);font-size:.85rem;li
 .bar{height:6px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#b980ff,#6bcbff);transition:width .3s}
 .board{width:min(100%,56vh);margin:6px auto;aspect-ratio:1;display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
-.cell{border-radius:16px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);transition:background .08s}
-.cell.on{box-shadow:0 0 24px currentColor}
+.cell{border-radius:16px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);transition:background .08s;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:clamp(1.6rem,10vw,2.8rem);color:#101010;letter-spacing:1px}
+.cell.on{}
 .hint{text-align:center;color:rgba(255,255,255,.5);font-size:.82rem;min-height:20px}
 .resp{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .rb{height:clamp(64px,11vh,84px);border:none;border-radius:18px;color:#fff;font-weight:900;font-size:1.15rem;font-family:inherit;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.14);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
@@ -51,12 +51,16 @@ details ul{margin:8px 0 2px 18px;color:rgba(255,255,255,.65);font-size:.85rem;li
 .rb:active{transform:scale(.96)}
 .rb.good{background:rgba(67,233,123,.35);border-color:#43e97b}
 .rb.bad{background:rgba(255,107,107,.35);border-color:#ff6b6b}
+.rb.miss{background:rgba(255,159,67,.35);border-color:#ff9f43}
 /* results */
 .big{font-size:2.4rem;font-weight:900;text-align:center;color:#43e97b}
 .big.no{color:#ff9f43}
 .msg{text-align:center;color:rgba(255,255,255,.6);font-size:.9rem}
 table{width:100%;border-collapse:collapse;font-size:.9rem}
 th,td{padding:8px 4px;text-align:center;border-bottom:1px solid rgba(255,255,255,.08)}
+details.rev{margin-top:2px}
+details.rev table{font-size:.8rem}
+.ok{color:#43e97b}.no{color:#ff6b6b}.am{color:#ff9f43}
 th{color:rgba(255,255,255,.5);font-size:.65rem;letter-spacing:1px;text-transform:uppercase}
 td:first-child,th:first-child{text-align:left;font-weight:800}
 .score{font-size:2rem;font-weight:900;color:#ffd93d;text-align:center}
@@ -86,7 +90,9 @@ td:first-child,th:first-child{text-align:left;font-weight:800}
     <li>Same colour as N steps ago? Tap Colour.</li>
     <li>Both can match at once: tap both.</li>
     <li>No match: tap nothing.</li>
-    <li>First N trials are warm-up (no taps).</li>
+    <li>Numbers on the squares count down: N … 1, then GO.</li>
+    <li>Taps count from GO. Taps before it are ignored.</li>
+    <li>Green = right tap. Red = wrong tap. Amber = missed.</li>
     <li>Score 70%+ to count for today. N goes 2–5.</li>
     <li>Keys: A = Position, L = Colour.</li></ul></details>
 </div>
@@ -108,9 +114,12 @@ td:first-child,th:first-child{text-align:left;font-weight:800}
   <div class="big" id="dTitle"></div>
   <div class="score" id="dScore"></div>
   <div class="msg" id="dMsg"></div>
-  <table><tr><th></th><th>Hits</th><th>Missed</th><th>False</th><th>Score</th></tr>
+  <table><tr><th></th><th>Hits</th><th>Missed</th><th>Wrong tap</th><th>Score</th></tr>
     <tr><td>Position</td><td id="p1"></td><td id="p2"></td><td id="p3"></td><td id="p4"></td></tr>
     <tr><td>Colour</td><td id="c1"></td><td id="c2"></td><td id="c3"></td><td id="c4"></td></tr></table>
+  <div class="msg" id="dSum"></div>
+  <details class="rev"><summary>Trial review</summary>
+    <table id="rev"><tr><th>#</th><th>Should tap</th><th>You tapped</th><th></th></tr></table></details>
   <button class="btn" id="again">Go again</button>
 </div>
 
@@ -147,7 +156,7 @@ fill();BT.ready();
 
 /* ---- sequence ---- */
 var seq,t,total,timers=[],running=false,pausedAt=0;
-var res,pressed;
+var res,pressed,log,missT;
 function makeSeq(){
   var n=S.n,len=n+S.trials,a=[];
   for(var i=0;i<len;i++){
@@ -170,22 +179,28 @@ function later(f,ms){timers.push(setTimeout(f,ms))}
 function start(){
   S=read();BT.saveSettings(S);
   seq=makeSeq();total=seq.length;t=-1;running=true;
-  res={pos:{hit:0,miss:0,fa:0,cr:0},col:{hit:0,miss:0,fa:0,cr:0}};
+  res={pos:{hit:0,miss:0,fa:0,cr:0},col:{hit:0,miss:0,fa:0,cr:0}};log=[];
   $('pn').textContent=S.n;$('tt').textContent=total;build();show('s-play');$('hint').textContent='Get ready…';
   clearTimers();later(next,1200);
 }
 function next(){
   if(!running)return;
-  if(t>=0)score(t);
+  var prev=t;
   t++;
+  if(prev>=0){ // classes are reset first so a 'missed' flash set by score() stays visible
+    $('bPos').className='rb';$('bCol').className='rb';$('bPos').firstChild.nodeValue='Position';$('bCol').firstChild.nodeValue='Colour';
+    score(prev);
+  }
   if(t>=total)return finish();
   pressed={pos:false,col:false};
-  $('bPos').className='rb';$('bCol').className='rb';
   $('tn').textContent=t+1;$('pb').style.width=(t/total*100)+'%';
-  $('hint').textContent=t<S.n?'Warm-up — no taps':'';
-  var s=seq[t],cell=$('cell'+s.p);
-  cell.style.background=COLS[s.c];cell.style.color=COLS[s.c];cell.classList.add('on');
-  later(function(){cell.style.background='';cell.style.color='';cell.classList.remove('on')},Math.min(900,S.secs*1000*0.4));
+  $('hint').textContent='';
+  var s=seq[t],cell=$('cell'+s.p),my=t;
+  // countdown sits on the square itself: N, N-1 … 1 during warm-up, GO on the first trial that counts
+  cell.textContent=t<S.n?String(S.n-t):(t===S.n?'GO':'');
+  cell.style.background=COLS[s.c];cell.style.color='#101010';cell.classList.add('on');cell.style.boxShadow='0 0 24px '+COLS[s.c];
+  later(function(){cell.style.background='';cell.style.boxShadow='';cell.textContent='';cell.classList.remove('on')},Math.min(900,S.secs*1000*0.4));
+  later(function(){if(t===my){$('bPos').classList.remove('miss');$('bCol').classList.remove('miss');$('bPos').firstChild.nodeValue='Position';$('bCol').firstChild.nodeValue='Colour'}},Math.min(900,S.secs*1000*0.45));
   later(next,S.secs*1000);
 }
 function isMatch(k){return t>=S.n&&(k==='pos'?seq[t].p===seq[t-S.n].p:seq[t].c===seq[t-S.n].c)}
@@ -197,10 +212,14 @@ function press(k){
 }
 function score(i){
   if(i<S.n)return;
+  var row={i:i-S.n+1,exp:{},got:{pos:pressed.pos,col:pressed.col}};
   ['pos','col'].forEach(function(k){
     var m=(k==='pos'?seq[i].p===seq[i-S.n].p:seq[i].c===seq[i-S.n].c),r=res[k];
-    if(m){pressed[k]?r.hit++:r.miss++}else{pressed[k]?r.fa++:r.cr++}
+    row.exp[k]=m;
+    if(m){if(pressed[k])r.hit++;else{r.miss++;var b=$(k==='pos'?'bPos':'bCol');b.className='rb miss';b.firstChild.nodeValue='Missed'}}
+    else{pressed[k]?r.fa++:r.cr++}
   });
+  log.push(row);
 }
 /* balanced score: average of hit rate and correct-rejection rate, so tapping nothing scores 50% */
 function bal(r){
@@ -214,6 +233,15 @@ function finish(){
   $('dMsg').textContent=ok?S.n+'-back counts towards today.':'Need '+S.pass+'% to count. Try again'+(S.n>2?' or drop N.':'.');
   $('p1').textContent=res.pos.hit;$('p2').textContent=res.pos.miss;$('p3').textContent=res.pos.fa;$('p4').textContent=p+'%';
   $('c1').textContent=res.col.hit;$('c2').textContent=res.col.miss;$('c3').textContent=res.col.fa;$('c4').textContent=c+'%';
+  var full=log.filter(function(r){return r.exp.pos===r.got.pos&&r.exp.col===r.got.col}).length;
+  $('dSum').textContent='Fully correct trials: '+full+'/'+log.length+'  ·  Missed: '+(res.pos.miss+res.col.miss)+'  ·  Wrong taps: '+(res.pos.fa+res.col.fa);
+  var tb=$('rev');while(tb.rows.length>1)tb.deleteRow(1);
+  function lab(o){var a=[];if(o.pos)a.push('Pos');if(o.col)a.push('Col');return a.length?a.join(' + '):'—'}
+  log.forEach(function(r){
+    var tr=tb.insertRow(),bad=(r.exp.pos&&!r.got.pos)||(r.exp.col&&!r.got.col),wrong=(!r.exp.pos&&r.got.pos)||(!r.exp.col&&r.got.col);
+    var verdict=!bad&&!wrong?'<span class="ok">✓</span>':(bad&&wrong?'<span class="no">✗ missed + wrong</span>':bad?'<span class="am">missed</span>':'<span class="no">wrong tap</span>');
+    tr.innerHTML='<td>'+r.i+'</td><td>'+lab(r.exp)+'</td><td>'+lab(r.got)+'</td><td>'+verdict+'</td>';
+  });
   show('s-done');
   if(ok)BT.complete({n:S.n,score:all,position:p,colour:c});
 }
