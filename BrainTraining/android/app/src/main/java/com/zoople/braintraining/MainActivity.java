@@ -28,8 +28,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /** Full-screen WebView around the Brain Training web app, plus a small bridge to the Obsidian vault. */
 public class MainActivity extends Activity {
@@ -150,29 +148,53 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Pure text step: tick the first open task containing the habit text. Returns {status, text}. */
-    static String[] tickText(String text, String habit, String date) {
-        String key = habit.toLowerCase(Locale.ROOT);
-        Pattern task = Pattern.compile("^(\\s*(?:[-*+]|\\d+[.)])\\s+\\[)([ xX/\\-])(\\]\\s.*)$");
-        String[] lines = text.split("\n", -1);
-        boolean alreadyDone = false;
-        for (int i = 0; i < lines.length; i++) {
-            String raw = lines[i];
-            boolean cr = raw.endsWith("\r");
-            String line = cr ? raw.substring(0, raw.length() - 1) : raw;
-            Matcher m = task.matcher(line);
-            if (!m.matches() || !line.toLowerCase(Locale.ROOT).contains(key)) continue;
-            String st = m.group(2);
-            if (st.equals("x") || st.equals("X")) { alreadyDone = true; continue; }
-            String done = m.group(1) + "x" + m.group(3);
-            if (!done.contains("✅")) done += " ✅ " + date;
-            lines[i] = done + (cr ? "\r" : "");
-            return new String[]{"ticked", String.join("\n", lines)};
+    private static class Found { Child c; String path; }
+
+    private boolean isDir(Child c) { return DocumentsContract.Document.MIME_TYPE_DIR.equals(c.mime); }
+
+    private String descend(Uri t, String id, String folder) {
+        for (String seg : folder.split("/")) {
+            if (seg.trim().isEmpty()) continue;
+            String next = null;
+            for (Child c : children(t, id)) if (isDir(c) && c.name.equalsIgnoreCase(seg.trim())) next = c.id;
+            if (next == null) return null;
+            id = next;
         }
-        if (alreadyDone) return new String[]{"already", text};
-        String label = habit.isEmpty() ? "Brain training" : Character.toUpperCase(habit.charAt(0)) + habit.substring(1);
-        String sep = text.isEmpty() || text.endsWith("\n") ? "" : "\n";
-        return new String[]{"added", text + sep + "- [x] " + label + " ✅ " + date + "\n"};
+        return id;
+    }
+
+    /** Looks for a note for today in this folder, then in its sub-folders (up to depth levels). */
+    private Found search(Uri t, String id, String path, java.util.List<String> variants, int depth, int[] budget) {
+        if (budget[0]-- <= 0) return null;
+        Found best = null;
+        java.util.List<Child> kids = children(t, id);
+        for (Child c : kids) {
+            if (isDir(c) || !c.name.toLowerCase(Locale.ROOT).endsWith(".md")) continue;
+            if (!NoteLogic.nameHasDate(c.name, variants)) continue;
+            if (best == null || c.name.length() < best.c.name.length()) { best = new Found(); best.c = c; best.path = path; }
+        }
+        if (best != null || depth <= 0) return best;
+        for (Child c : kids) {
+            if (!isDir(c) || c.name.startsWith(".")) continue;
+            Found f = search(t, c.id, path.isEmpty() ? c.name : path + "/" + c.name, variants, depth - 1, budget);
+            if (f != null) return f;
+        }
+        return null;
+    }
+
+    /** Reads Obsidian's own daily-notes settings: {folder, format}. */
+    private String[] dailyConfig(Uri t, String rootId) {
+        try {
+            String obs = descend(t, rootId, ".obsidian");
+            if (obs == null) return new String[]{"", ""};
+            for (Child c : children(t, obs)) {
+                if (c.name.equals("daily-notes.json")) {
+                    JSONObject j = new JSONObject(readAll(DocumentsContract.buildDocumentUriUsingTree(t, c.id)));
+                    return new String[]{j.optString("folder", ""), j.optString("format", "")};
+                }
+            }
+        } catch (Exception ignored) { }
+        return new String[]{"", ""};
     }
 
     /* ---------------- JS bridge ---------------- */
@@ -213,40 +235,50 @@ public class MainActivity extends Activity {
             });
         }
 
-        /** Finds today's daily note and ticks the habit. Returns JSON {status, file}. */
+        /**
+         * Finds today's daily note and ticks the habit. Returns JSON:
+         * {status: ticked|already|added|no_note|no_vault|error, noteFound, taskFound, file, path}.
+         */
         @JavascriptInterface
         public String tickHabit(String folder, String habit, String date) {
             JSONObject out = new JSONObject();
             try {
+                out.put("noteFound", false);
+                out.put("taskFound", false);
                 Uri t = tree();
                 if (t == null) return out.put("status", "no_vault").toString();
-                String id = DocumentsContract.getTreeDocumentId(t);
-                for (String seg : folder.split("/")) {
-                    if (seg.trim().isEmpty()) continue;
-                    String next = null;
-                    for (Child c : children(t, id))
-                        if (c.name.equalsIgnoreCase(seg.trim()) && DocumentsContract.Document.MIME_TYPE_DIR.equals(c.mime)) next = c.id;
-                    if (next == null) return out.put("status", "no_folder").toString();
-                    id = next;
+                String root = DocumentsContract.getTreeDocumentId(t);
+                String[] cfg = dailyConfig(t, root);
+                java.util.List<String> variants = NoteLogic.dateVariants(date, cfg[1]);
+                // where to look: the folder typed in settings, Obsidian's own daily-notes folder, then the whole vault
+                java.util.LinkedHashMap<String, String> starts = new java.util.LinkedHashMap<>();
+                for (String f : new String[]{folder == null ? "" : folder, cfg[0]}) {
+                    f = f.trim().replaceAll("^/+|/+$", "");
+                    if (f.isEmpty() || starts.containsKey(f)) continue;
+                    String id = descend(t, root, f);
+                    if (id != null) starts.put(f, id);
                 }
-                Child best = null;
-                for (Child c : children(t, id)) {
-                    if (DocumentsContract.Document.MIME_TYPE_DIR.equals(c.mime)) continue;
-                    if (!c.name.toLowerCase(Locale.ROOT).endsWith(".md") || !c.name.startsWith(date)) continue;
-                    if (best == null || c.name.length() < best.name.length()) best = c;
+                starts.put("", root);
+                Found best = null;
+                for (java.util.Map.Entry<String, String> e : starts.entrySet()) {
+                    best = search(t, e.getValue(), e.getKey(), variants, e.getKey().isEmpty() ? 6 : 3, new int[]{400});
+                    if (best != null) break;
                 }
                 if (best == null) return out.put("status", "no_note").toString();
-                Uri doc = DocumentsContract.buildDocumentUriUsingTree(t, best.id);
+                out.put("noteFound", true);
+                out.put("file", best.c.name);
+                out.put("path", best.path);
+                Uri doc = DocumentsContract.buildDocumentUriUsingTree(t, best.c.id);
                 String text = readAll(doc);
-                // keep a private copy before touching the note
-                try {
+                try { // keep a private copy before touching the note
                     File dir = new File(getFilesDir(), "backup");
                     dir.mkdirs();
                     try (FileOutputStream fo = new FileOutputStream(new File(dir, date + ".md"))) {
                         fo.write(text.getBytes(StandardCharsets.UTF_8));
                     }
                 } catch (Exception ignored) { }
-                String[] r = tickText(text, habit.trim(), date);
+                String[] r = NoteLogic.tickText(text, habit.trim(), date);
+                out.put("taskFound", "1".equals(r[2]));
                 if (!r[0].equals("already")) {
                     byte[] bytes = r[1].getBytes(StandardCharsets.UTF_8);
                     try (OutputStream os = getContentResolver().openOutputStream(doc, "wt")) {
@@ -255,7 +287,6 @@ public class MainActivity extends Activity {
                     }
                 }
                 out.put("status", r[0]);
-                out.put("file", best.name);
             } catch (Exception e) {
                 try { out.put("status", "error"); out.put("detail", String.valueOf(e)); } catch (Exception ignored) { }
             }

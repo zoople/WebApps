@@ -75,7 +75,7 @@ iframe{flex:1;border:0;width:100%;background:#0f0c29}
 .fld input[type=text],.fld input[type=number]{padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.3);color:#fff;font-size:1rem;font-family:inherit;user-select:text;-webkit-user-select:text}
 .tog{display:flex;align-items:center;gap:10px;font-size:.95rem}
 .tog input{width:24px;height:24px;accent-color:#43e97b}
-.status{font-size:.85rem;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.28);line-height:1.5}
+.status{white-space:pre-line;font-size:.85rem;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.28);line-height:1.5}
 .status.ok{color:#43e97b}.status.bad{color:#ff9f9f}
 /* modal */
 .modal{position:fixed;inset:0;background:rgba(10,8,30,.88);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:22px;z-index:20}
@@ -100,6 +100,7 @@ iframe{flex:1;border:0;width:100%;background:#0f0c29}
    <div class="drow"><div class="dtitle">Today</div><div class="streak" id="streak"></div></div>
    <div class="drow"><div class="dbig" id="dTxt"></div><div class="dots" id="dots"></div></div>
    <div class="small" id="obsLine"></div>
+   <div class="small" id="obsLog" style="white-space:pre-line"></div>
    <div class="drow hide" id="obsBtns" style="gap:8px">
     <button class="pill green" id="tickBtn" style="flex:1">Tick habit &amp; open Obsidian</button>
    </div>
@@ -136,7 +137,7 @@ iframe{flex:1;border:0;width:100%;background:#0f0c29}
    <div class="status" id="vStatus"></div>
    <button class="pill" id="pickBtn">Choose vault folder</button>
    <div class="fld"><label>Vault name (as shown in Obsidian)</label><input type="text" id="vName" autocomplete="off" autocapitalize="off"></div>
-   <div class="fld"><label>Daily notes folder (inside the vault)</label><input type="text" id="vFolder" autocomplete="off" autocapitalize="off"></div>
+   <div class="fld"><label>Daily notes folder (leave blank to auto-find)</label><input type="text" id="vFolder" autocomplete="off" autocapitalize="off"></div>
    <div class="fld"><label>Habit task text to tick</label><input type="text" id="vHabit" autocomplete="off" autocapitalize="off"></div>
    <label class="tog"><input type="checkbox" id="vAuto"> Open Obsidian automatically when goal is met</label>
    <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -148,9 +149,11 @@ iframe{flex:1;border:0;width:100%;background:#0f0c29}
     <li>Tap “Choose vault folder” and pick the vault’s top folder.</li>
     <li>Tap “Use this folder” and allow access.</li>
     <li>Vault in Android/data can’t be picked: move it to Documents.</li>
+    <li>Today’s note is found by the date in its file name, in any folder.</li>
     <li>Today’s note must already exist. Open it once in Obsidian.</li>
-    <li>The first unticked line containing the habit text is ticked.</li>
+    <li>Any checkbox line containing the words “brain training” is ticked.</li>
     <li>No such line? A “- [x] Brain training” line is added at the end.</li>
+    <li>✓ note found · ✓✓ task found and ticked · ✗ not found.</li>
    </ul></details>
   </div>
   <div class="sec"><h3>App</h3>
@@ -177,7 +180,7 @@ iframe{flex:1;border:0;width:100%;background:#0f0c29}
 </div>
 
 <script>
-const VERSION='v1', VERSION_DATE='3 Dec 2026';
+const VERSION='v2', VERSION_DATE='3 Dec 2026';
 const LIVE_URL='https://zoople.github.io/WebApps/BrainTraining/index.html';
 const APK_URL='https://zoople.github.io/WebApps/BrainTraining/brain-training.apk';
 const MODS=[
@@ -190,8 +193,8 @@ const MODS=[
 const $=id=>document.getElementById(id);
 const native=typeof window.AndroidBT!=='undefined';
 const KEY='bt.v1';
-let st={settings:{goal:2,vaultName:'',dailyFolder:'Calendar/Daily',habit:'brain training',autoOpen:true},mods:{},days:{}};
-try{const r=JSON.parse(localStorage.getItem(KEY)||'null');if(r){st=Object.assign(st,r);st.settings=Object.assign({goal:2,vaultName:'',dailyFolder:'Calendar/Daily',habit:'brain training',autoOpen:true},r.settings||{})}}catch(e){}
+let st={settings:{goal:2,vaultName:'',dailyFolder:'',habit:'brain training',autoOpen:true},mods:{},days:{}};
+try{const r=JSON.parse(localStorage.getItem(KEY)||'null');if(r){st=Object.assign(st,r);st.settings=Object.assign({goal:2,vaultName:'',dailyFolder:'',habit:'brain training',autoOpen:true},r.settings||{})}}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
 const pad=n=>String(n).padStart(2,'0');
 function ymd(d){d=d||new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
@@ -238,6 +241,7 @@ function renderHome(){
   else if(n>=g)line='Obsidian: goal met, habit not ticked yet.';
   else line='Finish '+(g-n)+' more to tick your habit in Obsidian.';
   $('obsLine').textContent=line;
+  $('obsLog').textContent=dd.log||'';
   $('obsBtns').classList.toggle('hide',!(native&&vault.linked&&n>=g));
   $('tickBtn').textContent=dd.ticked?'Open today’s note in Obsidian':'Tick habit & open Obsidian';
   const grid=$('grid');grid.innerHTML='';
@@ -261,6 +265,7 @@ window.onVaultPicked=function(json){
   if(vault.linked){st.settings.vaultName=vault.name;save()}
   fillSettings();renderHome();
 };
+const OKS=['ticked','already','added'];
 function tickToday(){
   if(!native)return {status:'no_native'};
   refreshVault();
@@ -268,26 +273,29 @@ function tickToday(){
   let r;
   try{r=JSON.parse(AndroidBT.tickHabit(st.settings.dailyFolder,st.settings.habit,ymd()))}catch(e){r={status:'error',detail:String(e)}}
   const dd=day();
-  if(['ticked','already','added'].includes(r.status)){dd.ticked=true}
-  if(r.file)dd.note=r.file;
-  save();return r;
+  if(OKS.includes(r.status))dd.ticked=true;
+  if(r.file){dd.note=r.file;dd.notePath=r.path||''}
+  dd.log=describe(r);save();return r;
 }
-const MSG={
- ticked:'Habit ticked ✓',already:'Habit was already ticked ✓',added:'No habit line found, so “Brain training” was added and ticked ✓',
- no_vault:'No vault linked. Choose it in Settings.',no_native:'Needs the Android app.',
- no_folder:'Daily notes folder not found in that vault. Check the folder in Settings.',
- no_note:'Today’s note doesn’t exist yet. Open it once in Obsidian, then try again.',
- error:'Couldn’t write to the note. Re-choose the vault folder in Settings.'
-};
-function describe(r){return (MSG[r.status]||r.status)+(r.file&&['ticked','already','added'].includes(r.status)?'\n'+r.file:'')}
+function describe(r){
+  if(r.status==='no_native')return '✗ Needs the Android app.';
+  if(r.status==='no_vault')return '✗ No vault linked. Choose it in Settings.';
+  if(r.status==='error')return '✗ Couldn’t read or write the note ('+(r.detail||'unknown')+'). Re-choose the vault folder in Settings.';
+  if(!r.noteFound)return '✗ Couldn’t find today’s note.\nLooked in the vault for a file with today’s date ('+ymd()+') in its name. Open today’s note in Obsidian once, then try again.';
+  const where=(r.path?r.path+'/':'')+r.file;
+  const l1='✓ Found today’s note: '+where;
+  if(r.status==='ticked')return l1+'\n✓✓ Found the brain training task and ticked it.';
+  if(r.status==='already')return l1+'\n✓✓ Found the brain training task. Already ticked.';
+  return l1+'\n✗ No brain training task in the note, so I added one (ticked).';
+}
 function openObsidian(){
   if(!native)return false;
   const dd=day();
   let file='';
-  if(dd.note){const f=st.settings.dailyFolder.replace(/^\/+|\/+$/g,'');file=(f?f+'/':'')+dd.note.replace(/\.md$/i,'')}
+  if(dd.note){file=(dd.notePath?dd.notePath+'/':'')+dd.note.replace(/\.md$/i,'')}
   try{return AndroidBT.openObsidian(st.settings.vaultName||vault.name,file)}catch(e){return false}
 }
-$('tickBtn').onclick=()=>{const r=tickToday();renderHome();if(['ticked','already','added'].includes(r.status))openObsidian();else alert(describe(r))};
+$('tickBtn').onclick=()=>{const r=tickToday();renderHome();if(OKS.includes(r.status))openObsidian();else alert(describe(r))};
 
 /* ---------- play ---------- */
 const frame=$('frame');
@@ -316,7 +324,7 @@ function onComplete(m){
   const n=doneCount(),g=goal();save();
   if(n>=g&&!dd.met){dd.met=true;save();goalReached();return}
   toast('✓ '+m.name+' counted · '+Math.min(n,g)+'/'+g+' today');
-  if(dd.met&&!dd.ticked&&native&&vault.linked){tickToday()}
+  if(dd.met&&!dd.ticked&&native&&vault.linked){tickToday();renderHome()}
 }
 
 /* ---------- goal reached ---------- */
@@ -327,7 +335,7 @@ function goalReached(){
   if(!native){gs.textContent='Goal met! Obsidian linking needs the Android app.';gs.className='status';return}
   refreshVault();
   if(!vault.linked){gs.textContent='Goal met! Link your Obsidian vault in Settings (⚙) to tick your habit.';gs.className='status bad';return}
-  const r=tickToday(),ok=['ticked','already','added'].includes(r.status);
+  const r=tickToday(),ok=OKS.includes(r.status);
   gs.textContent=describe(r);gs.className='status '+(ok?'ok':'bad');
   if(ok){
     go.classList.remove('hide');
@@ -363,7 +371,7 @@ $('setBtn').onclick=()=>{refreshVault();fillSettings();$('home').classList.add('
 $('setBack').onclick=()=>{readSettings();$('settings').classList.add('hide');$('home').classList.remove('hide');renderHome()};
 $('pickBtn').onclick=()=>{try{AndroidBT.pickVault()}catch(e){}};
 function tstat(t,ok){const e=$('tStatus');e.textContent=t;e.className='status '+(ok?'ok':'bad');}
-$('testTick').onclick=()=>{readSettings();const r=tickToday();tstat(describe(r),['ticked','already','added'].includes(r.status))};
+$('testTick').onclick=()=>{readSettings();const r=tickToday();tstat(describe(r),r.status!=='no_note'&&OKS.includes(r.status)&&r.taskFound)};
 $('testOpen').onclick=()=>{readSettings();const ok=openObsidian();if(!ok)tstat('Couldn’t open Obsidian. Is it installed, and is the vault name exact?',false);else $('tStatus').classList.add('hide')};
 $('resetToday').onclick=()=>{if(confirm('Reset today’s progress?')){delete st.days[ymd()];save();renderHome()}};
 

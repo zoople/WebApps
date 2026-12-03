@@ -24,13 +24,13 @@ APK: `https://zoople.github.io/WebApps/BrainTraining/brain-training.apk`
 
 1. Install `brain-training.apk` (allow "install unknown apps" for your browser/files app).
 2. Open ⚙ → **Choose vault folder** → pick the vault's top folder → **Use this folder** → Allow.
-3. Check the **Vault name** (as Obsidian shows it) and **Daily notes folder** (default `Calendar/Daily`).
+3. Check the **Vault name** (as Obsidian shows it) and **Daily notes folder** (blank = auto-find).
 4. Tap **Tick today now** to test, then **Open today's note**.
 
 How the tick works:
 
-- Today's note = the `.md` file in the daily folder whose name starts with today's date (`2026-12-03 (Thu 3rd Dec).md` works).
-- The first open task line containing the habit text (`- [ ] … brain training …`) becomes `- [x] … ✅ 2026-12-03`.
+- Today's note = a `.md` file whose name contains today's date, found in the folder you set, Obsidian's own daily-notes folder, or anywhere in the vault.
+- Any checkbox line containing the words `brain training` (any case or punctuation) is ticked and gets `✅ date`.
 - No such line: `- [x] Brain training ✅ date` is added at the end.
 - No note yet: nothing is created. Open today's note once in Obsidian, then tap **Tick today now**.
 - A private copy of the note is saved in the app before each edit.
