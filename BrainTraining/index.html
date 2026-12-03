@@ -180,7 +180,7 @@ iframe{flex:1;border:0;width:100%;background:#0f0c29}
 </div>
 
 <script>
-const VERSION='v2', VERSION_DATE='3 Dec 2026';
+const VERSION='v3', VERSION_DATE='3 Dec 2026';
 const LIVE_URL='https://zoople.github.io/WebApps/BrainTraining/index.html';
 const APK_URL='https://zoople.github.io/WebApps/BrainTraining/brain-training.apk';
 const MODS=[
@@ -188,7 +188,8 @@ const MODS=[
  {id:'lights',file:'lights-out.html',name:'Lights Out',em:'💡',ds:'Switch every light off'},
  {id:'twisted',file:'twisted-time.html',name:'Twisted Time',em:'🕰️',ds:'Read the broken clock'},
  {id:'maths',file:'maths.html',name:'Random Maths',em:'➗',ds:'Your ranges, any operation'},
- {id:'countdown',file:'countdown.html',name:'Countdown',em:'⏳',ds:'Keep subtracting, fast'}
+ {id:'countdown',file:'countdown.html',name:'Countdown',em:'⏳',ds:'Keep subtracting, fast'},
+ {id:'nback',file:'dual-n-back.html',name:'Dual N-Back',em:'🔲',ds:'Match position + colour, N back'}
 ];
 const $=id=>document.getElementById(id);
 const native=typeof window.AndroidBT!=='undefined';

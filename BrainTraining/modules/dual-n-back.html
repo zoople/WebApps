@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Dual N-Back</title>
+<script>
+/* Brain Training glue: tells the menu when this game is finished. Harmless when opened on its own. */
+window.BT=(function(){var cfg={},cbs=[];
+function send(m){try{m.bt=1;parent.postMessage(m,'*')}catch(e){}}
+window.addEventListener('message',function(e){var d=e.data;if(d&&d.bt&&d.type==='init'){cfg=d.settings||{};cbs.forEach(function(f){f(cfg)});cbs=[]}});
+return{settings:function(){return cfg},onInit:function(f){cbs.push(f)},complete:function(i){send({type:'complete',info:i||{}})},saveSettings:function(s){cfg=s;send({type:'settings',settings:s})},ready:function(){send({type:'ready'})}}})();
+</script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;touch-action:manipulation}
+body{background:linear-gradient(160deg,#0f0c29,#1a1640 60%,#0d0b26);color:#fff;font-family:system-ui,'Segoe UI',Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;overflow-y:auto;user-select:none;-webkit-user-select:none}
+.wrap{width:100%;max-width:460px;padding:14px 14px 24px;display:flex;flex-direction:column;gap:12px;flex:1}
+h1{font-size:1.9rem;font-weight:900;text-align:center;background:linear-gradient(135deg,#b980ff,#6bcbff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.sub{text-align:center;color:rgba(255,255,255,.5);font-size:.75rem;letter-spacing:2px;text-transform:uppercase;margin-top:-6px}
+.btn{border:none;border-radius:99px;padding:15px 20px;font-weight:800;font-size:1.05rem;font-family:inherit;color:#fff;background:linear-gradient(135deg,#b980ff,#6b6bff);box-shadow:0 4px 20px rgba(130,100,255,.4);width:100%}
+.btn:active{transform:scale(.97)}
+.ghost{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid rgba(255,255,255,.14);color:rgba(255,255,255,.8)}
+.hide{display:none!important}
+.card{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:12px 14px}
+.card h3{font-size:.8rem;letter-spacing:1.5px;text-transform:uppercase;color:rgba(255,255,255,.55);margin-bottom:8px}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0}
+.row label{flex:1;font-size:.95rem}
+.row input{width:80px;padding:9px 6px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.3);color:#fff;font-weight:700;font-size:1rem;font-family:inherit;text-align:center}
+details{background:rgba(255,255,255,.04);border-radius:14px;padding:10px 14px}
+summary{font-weight:800;font-size:.9rem;color:rgba(255,255,255,.7);padding:4px 0}
+details ul{margin:8px 0 2px 18px;color:rgba(255,255,255,.65);font-size:.85rem;line-height:1.6}
+/* n stepper */
+.nbox{display:flex;align-items:center;justify-content:center;gap:18px;padding:6px 0}
+.nbox button{width:56px;height:56px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);color:#fff;font-size:1.8rem;font-weight:800}
+.nbox button:active{background:rgba(255,255,255,.25)}
+.nbox .nv{font-size:3rem;font-weight:900;color:#ffd93d;min-width:110px;text-align:center;line-height:1}
+.nbox .nv small{display:block;font-size:.65rem;letter-spacing:2px;color:rgba(255,255,255,.5);font-weight:700}
+/* play */
+.top{display:flex;justify-content:space-between;font-weight:800;color:rgba(255,255,255,.6);font-size:.95rem}
+.top b{color:#ffd93d}
+.bar{height:6px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#b980ff,#6bcbff);transition:width .3s}
+.board{width:min(100%,56vh);margin:6px auto;aspect-ratio:1;display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.cell{border-radius:16px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);transition:background .08s}
+.cell.on{box-shadow:0 0 24px currentColor}
+.hint{text-align:center;color:rgba(255,255,255,.5);font-size:.82rem;min-height:20px}
+.resp{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rb{height:clamp(64px,11vh,84px);border:none;border-radius:18px;color:#fff;font-weight:900;font-size:1.15rem;font-family:inherit;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.14);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.rb small{font-weight:600;font-size:.68rem;color:rgba(255,255,255,.5)}
+.rb:active{transform:scale(.96)}
+.rb.good{background:rgba(67,233,123,.35);border-color:#43e97b}
+.rb.bad{background:rgba(255,107,107,.35);border-color:#ff6b6b}
+/* results */
+.big{font-size:2.4rem;font-weight:900;text-align:center;color:#43e97b}
+.big.no{color:#ff9f43}
+.msg{text-align:center;color:rgba(255,255,255,.6);font-size:.9rem}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{padding:8px 4px;text-align:center;border-bottom:1px solid rgba(255,255,255,.08)}
+th{color:rgba(255,255,255,.5);font-size:.65rem;letter-spacing:1px;text-transform:uppercase}
+td:first-child,th:first-child{text-align:left;font-weight:800}
+.score{font-size:2rem;font-weight:900;color:#ffd93d;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- START -->
+<div id="s-start" style="display:flex;flex-direction:column;gap:12px">
+  <h1>Dual N-Back</h1>
+  <div class="sub">Position + colour</div>
+  <div class="nbox"><button id="nMinus">−</button><div class="nv"><span id="nVal">2</span><small>N-BACK</small></div><button id="nPlus">+</button></div>
+  <button class="btn" id="go">Start</button>
+  <button class="btn ghost" id="setBtn">⚙ Settings</button>
+  <div id="settings" class="hide" style="flex-direction:column;gap:10px">
+    <div class="card"><h3>Session</h3>
+      <div class="row"><label>Trials after warm-up</label><input type="number" inputmode="numeric" id="trials"></div>
+      <div class="row"><label>Seconds per trial</label><input type="number" inputmode="decimal" step="0.5" id="secs"></div>
+      <div class="row"><label>Colours (3–8)</label><input type="number" inputmode="numeric" id="ncol"></div>
+      <div class="row"><label>Pass mark %</label><input type="number" inputmode="numeric" id="pass"></div></div>
+    <button class="btn ghost" id="reset">Reset to defaults</button>
+  </div>
+  <details><summary>How it works</summary><ul>
+    <li>A square lights up in a position and a colour.</li>
+    <li>Same position as N steps ago? Tap Position.</li>
+    <li>Same colour as N steps ago? Tap Colour.</li>
+    <li>Both can match at once: tap both.</li>
+    <li>No match: tap nothing.</li>
+    <li>First N trials are warm-up (no taps).</li>
+    <li>Score 70%+ to count for today. N goes 2–5.</li>
+    <li>Keys: A = Position, L = Colour.</li></ul></details>
+</div>
+
+<!-- PLAY -->
+<div id="s-play" class="hide" style="flex-direction:column;gap:10px">
+  <div class="top"><span><b id="pn">2</b>-back</span><span>Trial <b id="tn">1</b>/<span id="tt">22</span></span></div>
+  <div class="bar"><i id="pb"></i></div>
+  <div class="board" id="board"></div>
+  <div class="hint" id="hint"></div>
+  <div class="resp">
+    <button class="rb" id="bPos">Position<small>A</small></button>
+    <button class="rb" id="bCol">Colour<small>L</small></button>
+  </div>
+</div>
+
+<!-- DONE -->
+<div id="s-done" class="hide" style="flex-direction:column;gap:14px;padding-top:14px">
+  <div class="big" id="dTitle"></div>
+  <div class="score" id="dScore"></div>
+  <div class="msg" id="dMsg"></div>
+  <table><tr><th></th><th>Hits</th><th>Missed</th><th>False</th><th>Score</th></tr>
+    <tr><td>Position</td><td id="p1"></td><td id="p2"></td><td id="p3"></td><td id="p4"></td></tr>
+    <tr><td>Colour</td><td id="c1"></td><td id="c2"></td><td id="c3"></td><td id="c4"></td></tr></table>
+  <button class="btn" id="again">Go again</button>
+</div>
+
+</div>
+<script>
+var DEF={n:2,trials:20,secs:3,ncol:6,pass:70};
+var S=clone(DEF);
+var COLS=['#ff4d6d','#4dabff','#43e97b','#ffd93d','#b980ff','#ff9f43','#2de2e6','#ff7be5'];
+function clone(o){return JSON.parse(JSON.stringify(o))}
+function $(i){return document.getElementById(i)}
+function ri(a,b){return a+Math.floor(Math.random()*(b-a+1))}
+function show(id){['s-start','s-play','s-done'].forEach(function(x){var e=$(x);e.classList.toggle('hide',x!==id);if(x===id)e.style.display='flex'})}
+function num(v,d){v=parseFloat(v);return isNaN(v)?d:v}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+
+/* ---- settings ---- */
+function fill(){$('nVal').textContent=S.n;$('trials').value=S.trials;$('secs').value=S.secs;$('ncol').value=S.ncol;$('pass').value=S.pass}
+function read(){
+  var n=clone(S);
+  n.trials=clamp(Math.round(num($('trials').value,20)),5,100);
+  n.secs=clamp(num($('secs').value,3),1.5,8);
+  n.ncol=clamp(Math.round(num($('ncol').value,6)),3,8);
+  n.pass=clamp(Math.round(num($('pass').value,70)),50,100);
+  return n;
+}
+function save(){S=read();fill();BT.saveSettings(S)}
+['trials','secs','ncol','pass'].forEach(function(i){$(i).addEventListener('change',save)});
+$('nMinus').onclick=function(){S.n=clamp(S.n-1,2,5);fill();BT.saveSettings(S)};
+$('nPlus').onclick=function(){S.n=clamp(S.n+1,2,5);fill();BT.saveSettings(S)};
+$('reset').onclick=function(){S=Object.assign(clone(DEF),{n:S.n});fill();BT.saveSettings(S)};
+$('setBtn').onclick=function(){$('settings').classList.toggle('hide');$('settings').style.display=$('settings').classList.contains('hide')?'':'flex'};
+BT.onInit(function(c){if(c&&c.n){S=Object.assign(clone(DEF),c);S.n=clamp(S.n,2,5);fill()}});
+fill();BT.ready();
+
+/* ---- sequence ---- */
+var seq,t,total,timers=[],running=false,pausedAt=0;
+var res,pressed;
+function makeSeq(){
+  var n=S.n,len=n+S.trials,a=[];
+  for(var i=0;i<len;i++){
+    var p=ri(0,8),c=ri(0,S.ncol-1);
+    if(i>=n){
+      var pb=a[i-n].p,cb=a[i-n].c;
+      if(Math.random()<0.3)p=pb;else while(p===pb)p=ri(0,8);
+      if(Math.random()<0.3)c=cb;else while(c===cb)c=ri(0,S.ncol-1);
+    }
+    a.push({p:p,c:c});
+  }
+  return a;
+}
+function build(){
+  var b=$('board');b.innerHTML='';
+  for(var i=0;i<9;i++){var d=document.createElement('div');d.className='cell';d.id='cell'+i;b.appendChild(d)}
+}
+function clearTimers(){timers.forEach(clearTimeout);timers=[]}
+function later(f,ms){timers.push(setTimeout(f,ms))}
+function start(){
+  S=read();BT.saveSettings(S);
+  seq=makeSeq();total=seq.length;t=-1;running=true;
+  res={pos:{hit:0,miss:0,fa:0,cr:0},col:{hit:0,miss:0,fa:0,cr:0}};
+  $('pn').textContent=S.n;$('tt').textContent=total;build();show('s-play');$('hint').textContent='Get ready…';
+  clearTimers();later(next,1200);
+}
+function next(){
+  if(!running)return;
+  if(t>=0)score(t);
+  t++;
+  if(t>=total)return finish();
+  pressed={pos:false,col:false};
+  $('bPos').className='rb';$('bCol').className='rb';
+  $('tn').textContent=t+1;$('pb').style.width=(t/total*100)+'%';
+  $('hint').textContent=t<S.n?'Warm-up — no taps':'';
+  var s=seq[t],cell=$('cell'+s.p);
+  cell.style.background=COLS[s.c];cell.style.color=COLS[s.c];cell.classList.add('on');
+  later(function(){cell.style.background='';cell.style.color='';cell.classList.remove('on')},Math.min(900,S.secs*1000*0.4));
+  later(next,S.secs*1000);
+}
+function isMatch(k){return t>=S.n&&(k==='pos'?seq[t].p===seq[t-S.n].p:seq[t].c===seq[t-S.n].c)}
+function press(k){
+  if(!running||t<0||t<S.n||pressed[k])return;
+  pressed[k]=true;
+  var b=k==='pos'?$('bPos'):$('bCol');
+  b.className='rb '+(isMatch(k)?'good':'bad');
+}
+function score(i){
+  if(i<S.n)return;
+  ['pos','col'].forEach(function(k){
+    var m=(k==='pos'?seq[i].p===seq[i-S.n].p:seq[i].c===seq[i-S.n].c),r=res[k];
+    if(m){pressed[k]?r.hit++:r.miss++}else{pressed[k]?r.fa++:r.cr++}
+  });
+}
+/* balanced score: average of hit rate and correct-rejection rate, so tapping nothing scores 50% */
+function bal(r){
+  var m=r.hit+r.miss,n=r.fa+r.cr,hr=m?r.hit/m:1,cr=n?r.cr/n:1;return Math.round((hr+cr)/2*100);
+}
+function finish(){
+  running=false;clearTimers();
+  var p=bal(res.pos),c=bal(res.col),all=Math.round((p+c)/2),ok=all>=S.pass;
+  $('dTitle').textContent=ok?'Nice work!':'Keep going!';$('dTitle').className='big'+(ok?'':' no');
+  $('dScore').textContent=all+'%';
+  $('dMsg').textContent=ok?S.n+'-back counts towards today.':'Need '+S.pass+'% to count. Try again'+(S.n>2?' or drop N.':'.');
+  $('p1').textContent=res.pos.hit;$('p2').textContent=res.pos.miss;$('p3').textContent=res.pos.fa;$('p4').textContent=p+'%';
+  $('c1').textContent=res.col.hit;$('c2').textContent=res.col.miss;$('c3').textContent=res.col.fa;$('c4').textContent=c+'%';
+  show('s-done');
+  if(ok)BT.complete({n:S.n,score:all,position:p,colour:c});
+}
+$('go').onclick=start;$('again').onclick=function(){show('s-start')};
+$('bPos').addEventListener('pointerdown',function(e){e.preventDefault();press('pos')});
+$('bCol').addEventListener('pointerdown',function(e){e.preventDefault();press('col')});
+document.addEventListener('keydown',function(e){
+  if(document.activeElement&&document.activeElement.tagName==='INPUT')return;
+  var k=e.key.toLowerCase();if(k==='a')press('pos');else if(k==='l')press('col');
+});
+/* pause-safe: if the page is hidden mid-run, end the run so timings stay honest */
+document.addEventListener('visibilitychange',function(){if(document.hidden&&running){running=false;clearTimers();show('s-start')}});
+</script>
+</body>
+</html>
