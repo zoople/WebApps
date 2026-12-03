@@ -274,7 +274,7 @@ function svg(w,h,inner,wide){return '<svg viewBox="0 0 '+w+' '+h+'" '+(wide?'cla
 function b(x){return x?1:0;}
 
 /* ---------- diagrams ---------- */
-const VERSION='v10 · 2 Dec 2026';
+const VERSION='v11 · 3 Dec 2026';
 var DIAG={};
 DIAG.goal=function(s){
   var x=(s.a!==s.b),o="";
@@ -480,7 +480,7 @@ var STEPS=[
 <div class="why"><span class="k">Two words</span>A <b>gate</b> is a circuit whose output voltage depends only on its input voltages. A <b>truth table</b> lists every combination of inputs (one row each) and the output it gives. The table next to the diagram is XOR's.</div>
 <h3>Where this goes</h3>
 <ul><li>We can't buy an “exactly one” part. So we build simpler gates one at a time (NOT, NAND, OR, AND), then combine them into an XOR.</li><li>Each step has something to press, then a short explanation. There's a quiz every few steps.</li><li><b>Needs:</b> Modules 1–8 (especially Voltage dividers, Other basic parts: diodes and LEDs, and What is a transistor?).</li></ul>
-<p class="ver">Version v10 · 2 Dec 2026</p><div id="updBox"></div>`},
+<p class="ver">Version v11 · 3 Dec 2026</p><div id="updBox"></div>`},
 
 {id:"loop",part:"Part 1 · Recap (Modules 1–2)",title:"A circuit is a loop",diag:"loop",init:{sw:false},ctl:[["sw","Switch"]],
  text:`<p>A battery has two ends: <b>+</b> and <b>−</b>. Our battery keeps the + end <b>5 volts</b> higher than the − end.</p>
