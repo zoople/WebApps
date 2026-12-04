@@ -606,7 +606,7 @@ index f7e1c4b..6047021 100644
    if (gpu_candidate) {
      // The GPU consumes register/tile/OAM state; do not rasterize or rebuild
 diff --git a/platform/3ds/CMakeLists.txt b/platform/3ds/CMakeLists.txt
-index f28ce29..6d9ae38 100644
+index f28ce29..9e54cbd 100644
 --- a/platform/3ds/CMakeLists.txt
 +++ b/platform/3ds/CMakeLists.txt
 @@ -63,7 +63,9 @@ target_include_directories(zelda3-3ds PRIVATE
@@ -616,7 +616,7 @@ index f28ce29..6d9ae38 100644
 -set(ZELDA3_VERSION_LABEL "" CACHE STRING "Version shown by the game (empty: the project version)")
 +# This is the dialogue-3D test build: it carries its own label so it is never
 +# mistaken for the regular app.
-+set(ZELDA3_VERSION_LABEL "4.2-3D3" CACHE STRING "Version shown by the game (empty: the project version)")
++set(ZELDA3_VERSION_LABEL "4.2-3D4" CACHE STRING "Version shown by the game (empty: the project version)")
  set(ZELDA3_SHOWN_VERSION "${ZELDA3_VERSION_LABEL}")
  if(NOT ZELDA3_SHOWN_VERSION)
    set(ZELDA3_SHOWN_VERSION "${PROJECT_VERSION}")
@@ -837,7 +837,7 @@ index 0000000..41bf480
 +    hid: 0x0004013000001d02
 +    ptm: 0x0004013000002202
 diff --git a/platform/3ds/source/platform_3ds.c b/platform/3ds/source/platform_3ds.c
-index 43711f2..9b4702f 100644
+index 43711f2..5d01f98 100644
 --- a/platform/3ds/source/platform_3ds.c
 +++ b/platform/3ds/source/platform_3ds.c
 @@ -38,6 +38,7 @@ u32 __stacksize__ = 512 * 1024;
@@ -948,7 +948,7 @@ index 43711f2..9b4702f 100644
  enum Platform3DSCStickMode Platform3DS_GetCStickMode(void) {
    return g_cstick_mode;
  }
-@@ -1272,6 +1343,300 @@ static uint32_t TitleCreditColor(uint16_t value,int brightness) {
+@@ -1272,6 +1343,313 @@ static uint32_t TitleCreditColor(uint16_t value,int brightness) {
    return (r*brightness/15)<<16|(g*brightness/15)<<8|(b*brightness/15);
  }
  
@@ -1137,6 +1137,8 @@ index 43711f2..9b4702f 100644
 +  if (x1 <= x0 || y1 <= y0 || p->dim <= 0) return;
 +  int shift = eye * Stereo_Shift(p, kClsText, 0, height);
 +  C2D_Flush();
++  C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA,
++                 GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA);
 +  C2D_DrawRectSolid(base->pos.x + (float)x0 * scale_x + (float)shift,
 +                    base->pos.y + (float)y0 * scale_y, 0.0f,
 +                    (float)(x1 - x0) * scale_x, (float)(y1 - y0) * scale_y,
@@ -1182,9 +1184,18 @@ index 43711f2..9b4702f 100644
 +          while (y1 < r->y1 && Stereo_Shift(p, -1, y1, height) == sb &&
 +                 Stereo_Shift(p, cls, y1, height) == sc) y1++;
 +          if (pass == 0) {
-+            int col = r->x0 > 0 ? r->x0 - 1 : (r->x1 < width ? r->x1 : -1);
-+            if (col >= 0)
-+              STEREO_DRAW(r->x0, y, r->x1 - r->x0, y1 - y, col, r->x1 - r->x0, eye * sb);
++            // Only the strip the lifted piece uncovers needs filling: its
++            // trailing edge, as wide as the piece moves relative to the floor.
++            int rel = eye * (sc - sb), rw = r->x1 - r->x0;
++            if (rel != 0) {
++              int n = (rel < 0 ? -rel : rel) + 1;
++              if (n > rw) n = rw;
++              int left = r->x0 > 0 ? r->x0 - 1 : -1, right = r->x1 < width ? r->x1 : -1;
++              int col = rel > 0 ? (left >= 0 ? left : right) : (right >= 0 ? right : left);
++              int dest = rel > 0 ? r->x0 : r->x1 - n;
++              if (col >= 0)
++                STEREO_DRAW(dest, y, n, y1 - y, col, n, eye * sb);
++            }
 +          } else {
 +            STEREO_DRAW(r->x0, y, r->x1 - r->x0, y1 - y, -1, r->x1 - r->x0, eye * sc);
 +          }
@@ -1201,7 +1212,7 @@ index 43711f2..9b4702f 100644
 +
 +// Red vignette that pulses with the low-health beep.
 +static void DrawDangerOverlay(void) {
-+  static const int kMaxAlpha[4] = {0, 70, 120, 170};
++  static const int kMaxAlpha[4] = {0, 40, 75, 115};
 +  static const float kWidth[4] = {0.0f, 40.0f, 56.0f, 72.0f};
 +  if (g_danger_level <= 0) return;
 +  int pulse = SS_DangerPulse();
@@ -1210,6 +1221,8 @@ index 43711f2..9b4702f 100644
 +  float w = kWidth[g_danger_level], h = w * 0.7f;
 +  u32 c = C2D_Color32(215, 0, 0, (u8)a), t = C2D_Color32(215, 0, 0, 0);
 +  C2D_Flush();
++  C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA,
++                 GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA);
 +  C2D_DrawRectangle(0.0f, 0.0f, 0.6f, w, 240.0f, c, t, c, t);
 +  C2D_DrawRectangle(400.0f - w, 0.0f, 0.6f, w, 240.0f, t, c, t, c);
 +  C2D_DrawRectangle(0.0f, 0.0f, 0.6f, 400.0f, h, c, c, t, t);
@@ -1249,7 +1262,7 @@ index 43711f2..9b4702f 100644
  void Platform3DS_PresentTopFrame(const uint8_t *pixels, int pitch,
                                   int width, int height,
                                   int focus_x, int focus_y, unsigned module) {
-@@ -1282,6 +1647,7 @@ void Platform3DS_PresentTopFrame(const uint8_t *pixels, int pitch,
+@@ -1282,6 +1660,7 @@ void Platform3DS_PresentTopFrame(const uint8_t *pixels, int pitch,
      return;
  
    g_last_top_transfer_us = g_last_gpu_end_us = 0;
@@ -1257,7 +1270,7 @@ index 43711f2..9b4702f 100644
    uint64_t begin_start = svcGetSystemTick();
    bool began = C3D_FrameBegin(0);
    g_last_gpu_begin_us = (uint32_t)((svcGetSystemTick() - begin_start) * 1000000ull / SYSCLOCK_ARM11);
-@@ -1378,33 +1744,36 @@ void Platform3DS_PresentTopFrame(const uint8_t *pixels, int pitch,
+@@ -1378,33 +1757,36 @@ void Platform3DS_PresentTopFrame(const uint8_t *pixels, int pitch,
      FileMenu_DrawWide(width, height, module, FileMenu_TitleWidth(g_zenv.vram), DrawFileMenuRect, &menu);
    if (!menu_drawn && file_menu)
      menu_drawn = FileMenu_DrawBackground(width, height, DrawFileMenuRect, &menu);
