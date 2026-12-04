@@ -18,22 +18,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Tools
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p out; exec > >(tee -a out/tools.log) 2>&1
           apt-get update -qq && apt-get install -y -qq git cmake python3 curl jq unzip ca-certificates
           dkp-pacman -Sy --noconfirm
           dkp-pacman -S --needed --noconfirm 3ds-dev 3ds-cmake 3ds-curl 3ds-mbedtls 3ds-jansson 3ds-zlib || dkp-pacman -S --needed --noconfirm 3ds-dev 3ds-curl 3ds-mbedtls 3ds-jansson 3ds-zlib
-          mkdir -p /tmp/t && cd /tmp/t
-          api() { curl -sSL -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$1/releases"; }
-          mr=$(api 3DSGuy/Project_CTR | jq -r '[.[] | .assets[] | select(.name|test("makerom.*ubuntu.*x86_64.*zip";"i"))][0].browser_download_url')
-          bt=$(api Epicpkmn11/bannertool | jq -r '[.[] | .assets[] | select(.name|test("bannertool.*zip";"i"))][0].browser_download_url')
-          echo "makerom: $mr"; echo "bannertool: $bt"
-          curl -sSL "$mr" -o mr.zip && unzip -oq mr.zip -d mr
-          curl -sSL "$bt" -o bt.zip && unzip -oq bt.zip -d bt
-          install -m755 "$(find mr -type f -name makerom | head -1)" /usr/local/bin/makerom
-          install -m755 bt/linux-x86_64/bannertool /usr/local/bin/bannertool
       - name: Fetch upstream and apply patch
         run: |
           exec > >(tee -a out/build.log) 2>&1
@@ -45,30 +34,70 @@ jobs:
           git status --short
       - name: Build
         working-directory: src
-        env:
-          MAKEROM: /usr/local/bin/makerom
-          BANNERTOOL: /usr/local/bin/bannertool
         run: |
           set -o pipefail
           bash platform/3ds/build.sh 2>&1 | tee -a ../out/build.log
       - name: Collect
         if: always()
         run: |
-          cp src/build-3ds/game/zelda3-3d-v*.cia src/build-3ds/game/zelda3-3d.3dsx out/ || true
+          cp src/build-3ds/game/zelda3-3d.3dsx out/ || true
+          mkdir -p out/pkg
+          G=src/build-3ds/game
+          cp $G/zelda3-3ds.elf out/pkg/ && cp -r $G/romfs out/pkg/romfs
+          cp src/platform/3ds/assets/icon.png src/platform/3ds/assets/banner.cgfx src/platform/3ds/assets/banner.wav src/platform/3ds/cia/zelda3-3d.rsf out/pkg/
+          sed -n 's/^CMAKE_PROJECT_VERSION:STATIC=//p' $G/CMakeCache.txt > out/pkg/VERSION
           ls -la out
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: zelda3d
           path: out/
-  publish:
+  cia:
     needs: build
-    if: always()
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: zelda3d
+          path: out/
+      - name: CIA tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          exec > >(tee -a out/tools.log) 2>&1
+          mkdir -p /tmp/t && cd /tmp/t
+          api() { curl -sSL -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$1/releases"; }
+          mr=$(api 3DSGuy/Project_CTR | jq -r '[.[] | .assets[] | select(.name|test("makerom.*ubuntu.*x86_64.*zip";"i"))][0].browser_download_url')
+          bt=$(api Epicpkmn11/bannertool | jq -r '[.[] | .assets[] | select(.name|test("bannertool.*zip";"i"))][0].browser_download_url')
+          echo "makerom: $mr"; echo "bannertool: $bt"
+          curl -sSL "$mr" -o mr.zip && unzip -oq mr.zip -d mr
+          curl -sSL "$bt" -o bt.zip && unzip -oq bt.zip -d bt
+          sudo install -m755 "$(find mr -type f -name makerom | head -1)" /usr/local/bin/makerom
+          sudo install -m755 bt/linux-x86_64/bannertool /usr/local/bin/bannertool
+      - name: Package CIA
+        run: |
+          set -o pipefail
+          cd out/pkg
+          V=$(cat VERSION)
+          bannertool makesmdh -s "Zelda 3D (test)" -l "A Link to the Past: dialogue 3D test" -p "EstebanPdN" -i icon.png -f visible,nosavebackups -o zelda3-3ds.icn
+          bannertool makebanner -ci banner.cgfx -a banner.wav -o zelda3-3ds.bnr
+          makerom -f cia -o "../zelda3-3d-v${V}.cia" "-DAPP_ROMFS=$PWD/romfs" -rsf zelda3-3d.rsf -target t -exefslogo -elf zelda3-3ds.elf -icon zelda3-3ds.icn -banner zelda3-3ds.bnr 2>&1 | tee -a ../build.log
+          ls -la ..
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zelda3d-cia
+          path: |
+            out/*.cia
+            out/*.3dsx
+            out/*.log
+  publish:
+    needs: cia
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: zelda3d-cia
           path: out/
       - uses: softprops/action-gh-release@v2
         with:
