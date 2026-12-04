@@ -1,0 +1,740 @@
+diff --git a/engine/src/config.c b/engine/src/config.c
+index b90b6d3..7a09402 100644
+--- a/engine/src/config.c
++++ b/engine/src/config.c
+@@ -523,6 +523,7 @@ static bool HandleIniConfig(int section, const char *key, char *value) {
+     } else if (StringEqualsNoCase(key, "DisplayMode") ||
+                StringEqualsNoCase(key, "WideMode") ||
+                StringEqualsNoCase(key, "WideZoom") ||
++               StringEqualsNoCase(key, "DialogueDepth") ||
+                StringEqualsNoCase(key, "CStickMode") ||
+                StringEqualsNoCase(key, "CStickTurboMultiplier") ||
+                StringEqualsNoCase(key, "ShowFps")) {
+diff --git a/engine/src/messaging.c b/engine/src/messaging.c
+index e805de3..1304a21 100644
+--- a/engine/src/messaging.c
++++ b/engine/src/messaging.c
+@@ -1667,6 +1667,34 @@ out:
+   link_y_coord_spexit = ybak;
+ }
+ 
++// Second screen: the same objective markers the pause map draws, so the bottom
++// map never disagrees with it. Fills out[n] = {link_x, link_y, kind} in the
++// coordinates WorldMap_PrizeCoordinate uses (the same space as Link's
++// position); kind 0 is the blinking "go here" marker, anything else a known
++// prize. Returns the number of markers for the world currently shown.
++int SS_GetMapMarkers(int (*out)[3], int max) {
++  if (save_ow_event_info[0x5b] & 0x20 ||
++      (((savegame_map_icons_indicator >= 6) ^ is_in_dark_world) & 1))
++    return 0;
++  int k = savegame_map_icons_indicator, n = 0;
++  for (int i = 0; i < 7 && n < max; i++) {
++    uint16 tab = kOwMapCrystal_tab[i][k];
++    uint8 num_char = 0;
++    bool rando_marker = RandoOwMap_PrizeMarker(k, (uint8)i, &tab, &num_char);
++    if (!rando_marker) {
++      if (i < 3 && OverworldMap_CheckForPendant(i)) continue;
++      if (OverworldMap_CheckForCrystal(i)) continue;
++    }
++    uint16 x = WorldMap_PrizeCoordinate(i, false, k);
++    if (sign16(x)) continue;
++    out[n][0] = x;
++    out[n][1] = WorldMap_PrizeCoordinate(i, true, k);
++    out[n][2] = tab >> 8;
++    n++;
++  }
++  return n;
++}
++
+ static bool WorldMap_CalculateOamCoordinates(Point16U *pt) {  // 8ac39f
+   if (overworld_map_flags == 0) {
+     int j = -(link_y_coord_spexit >> 4) + M7Y_copy + (link_y_coord_spexit >> 3 & 1) - 0xc0;
+diff --git a/engine/src/platform/linux/second_screen_sdl.c b/engine/src/platform/linux/second_screen_sdl.c
+index 2887b42..e5806ce 100644
+--- a/engine/src/platform/linux/second_screen_sdl.c
++++ b/engine/src/platform/linux/second_screen_sdl.c
+@@ -88,6 +88,7 @@ bool SS_RenderGlyphSheet(uint32_t *px);
+ bool SS_RenderLetterSheet(uint32_t *px);
+ bool SS_RenderWorldMap(uint32_t *px, bool dark);
+ bool SS_GetMirrorPortal(int *out);
++int  SS_GetMapMarkers(int (*out)[3], int max);
+ void SS_ResetRomCaches(void);
+ bool SS_RenderLinkFace(uint32_t *px, int chunk);
+ int  SS_GetDungeonLayout(int palace, uint8_t *out, int cap);
+@@ -137,20 +138,6 @@ enum { MODE_GAME, MODE_TITLE, MODE_CINEMA };
+ 
+ typedef struct { float x, y, w, h; } RectFS;
+ 
+-static const int kPendantMarks[3][3] = {   // {bit, x, y}
+-  {4, 3928, 1600},   // Courage - Eastern Palace
+-  {2, 296, 3248},    // Power   - Desert Palace
+-  {1, 2160, 320},    // Wisdom  - Tower of Hera
+-};
+-static const int kCrystalMarks[7][3] = {
+-  {2, 3960, 1600},   // Palace of Darkness
+-  {16, 1888, 3776},  // Swamp Palace
+-  {64, 208, 320},    // Skull Woods
+-  {32, 384, 1888},   // Thieves' Town
+-  {4, 3168, 3660},   // Ice Palace
+-  {1, 320, 3376},    // Misery Mire
+-  {8, 3800, 256},    // Turtle Rock
+-};
+ static const int kDungeonBoss[14]    = {15, 15, 200, 51, 32, 6, 90, 144, 41, 222, 7, 172, 164, 13};
+ static const int kDungeonBossPos[14] = {   // x<<8|y of the skull inside its room (kDungMap_Tab37)
+   -1, -1, 0x808, 8, 0, 8, 0x808, 8, 0x808, 0x800, 0x404, 0x808, 8, 8,
+@@ -249,7 +236,7 @@ static RectFS update_release_r, update_prev_r, update_next_r;
+ static RectFS update_back_r, update_channel_r, update_action_r;
+ static RectFS settings_row_r[5], language_chip_r, remap_row_r[6], remap_back_r;
+ static RectFS remap_page_r;
+-static RectFS screen_row_r[4], screen_back_r;
++static RectFS screen_row_r[5], screen_back_r;
+ static RectFS cinema_back_r;
+ static RectFS developer_row_r[6], developer_back_r, developer_tests_r;
+ // Test scenarios: the developer menu's list, opened with Start or its chip.
+@@ -744,16 +731,19 @@ static void draw_overworld(RectFS r, int link_x, int link_y, int area) {
+   SDL_FRect dst = {ox, oy, 512 * scale, 512 * scale};
+   SDL_RenderCopyF(ss_r, map, NULL, &dst);
+ 
+-  // X marks for unclaimed pendants / crystals
+-  const int (*marks)[3] = dark ? kCrystalMarks : kPendantMarks;
+-  int nmarks = dark ? 7 : 3;
+-  int owned = sram8(dark ? 0x7A : 0x74);
++  // Objective markers, taken from the same tables as the pause map so the
++  // bottom map shows the current story target (Link's house, Zelda, the Elder,
++  // pendants, crystals...) instead of only the pendant sites.
++  int marks[8][3];
++  int nmarks = SS_GetMapMarkers(marks, 8);
++  bool blink_on = (SDL_GetTicks() / 400) & 1;
+   for (int i = 0; i < nmarks; i++) {
+-    if (owned & marks[i][0]) continue;
+-    float mx = ox + (128.0f + marks[i][1] / 4096.0f * 256.0f) * scale;
+-    float my = oy + (128.0f + marks[i][2] / 4096.0f * 256.0f) * scale;
++    bool known_prize = marks[i][2] != 0;
++    if (known_prize && marks[i][2] != 100 && !blink_on) continue;  // pause map blinks these
++    float mx = ox + (128.0f + marks[i][0] / 4096.0f * 256.0f) * scale;
++    float my = oy + (128.0f + marks[i][1] / 4096.0f * 256.0f) * scale;
+     draw_x_mark(mx, my, 8 * u, 8 * u, COL_OUTLINE);
+-    draw_x_mark(mx, my, 8 * u, 4.5f * u, COL(224, 40, 32));
++    draw_x_mark(mx, my, 8 * u, 4.5f * u, known_prize ? COL(255, 208, 64) : COL(224, 40, 32));
+   }
+ 
+   // The mirror return point uses the same projection and clipping as Link.
+@@ -1355,17 +1345,25 @@ static void draw_screen_panel(RectFS r) {
+ #else
+   wide = SS_IsWidescreen();
+ #endif
+-  const char *labels[4] = {
++  // Dialogue 3D experiment: tap to step the depth 0 (off) .. 8. Plain English
++  // on purpose; this build is a test.
++  char depth_text[8] = "OFF";
++#if defined(__3DS__) || defined(ZELDA3_TEST_NATIVE_MENUS)
++  if (Platform3DS_GetStereoDepth() > 0)
++    snprintf(depth_text, sizeof(depth_text), "%d", Platform3DS_GetStereoDepth());
++#endif
++  const char *labels[5] = {
+     UI_Text(kUi_DisplayMode), UI_Text(kUi_EdgeMode), UI_Text(kUi_Zoom), UI_Text(kUi_TopHud),
++    "3D DEPTH",
+   };
+-  const char *values[4] = {
++  const char *values[5] = {
+     display_mode_label(), edge_value, wide_zoom_label(),
+-    hud_hidden ? UI_Text(kUi_Off) : UI_Text(kUi_On),
++    hud_hidden ? UI_Text(kUi_Off) : UI_Text(kUi_On), depth_text,
+   };
+-  int rows = wide ? 4 : 3;
++  int rows = wide ? 5 : 4;
+   screen_row_r[2] = (RectFS){0};
+   for (int visible = 0; visible < rows; visible++) {
+-    int item = !wide && visible == 2 ? 3 : visible;
++    int item = !wide && visible >= 2 ? visible + 1 : visible;
+     RectFS *row = &screen_row_r[item];
+     *row=settings_option_row(r,visible,rows);
+     draw_option(row, labels[item], values[item]);
+@@ -2401,6 +2399,7 @@ typedef struct BottomCriticalState {
+   int portal_x, portal_y;
+ } BottomCriticalState;
+ 
++static bool can_patch_bottom_sidebar(void);
+ static void request_bottom_redraw_on_state_change(void) {
+   static bool initialized;
+   static BottomCriticalState previous;
+@@ -2441,12 +2440,17 @@ static void request_bottom_redraw_on_state_change(void) {
+     }
+   }
+ 
++  // An L/R item swap only changes the Y ring in the sidebar (Map tab). Patch
++  // that, instead of re-rendering the whole bottom scene on the worker, which
++  // is what made the second screen trail the HUD by up to a second on Old 3DS.
++  bool equipped_patchable = !ss_is_new_3ds && tab == TAB_MAP && can_patch_bottom_sidebar();
++  bool equipped_changed = initialized && current.equipped != previous.equipped;
+   bool full_changed = initialized &&
+     (current.module != previous.module ||
+      current.area != previous.area ||
+      current.dungeon != previous.dungeon ||
+      current.indoors != previous.indoors ||
+-     current.equipped != previous.equipped ||
++     (current.equipped != previous.equipped && !equipped_patchable) ||
+      current.portal_x != previous.portal_x || current.portal_y != previous.portal_y ||
+      (!ss_is_new_3ds &&
+       current.inventory_hash != previous.inventory_hash));
+@@ -2484,7 +2488,7 @@ static void request_bottom_redraw_on_state_change(void) {
+   initialized = true;
+   if (full_changed || (ss_is_new_3ds && hud_changed))
+     request_bottom_redraw(kBottomRedrawFull);
+-  if (!ss_is_new_3ds && hud_changed) {
++  if (!ss_is_new_3ds && (hud_changed || (equipped_changed && equipped_patchable))) {
+     request_bottom_redraw(kBottomRedrawHud);
+     prioritize_bottom_hud();
+   }
+@@ -2869,6 +2873,14 @@ settings_tap:
+                      zoom_index == 2 ? "1.5x" :
+                      zoom_index == 3 ? "2x" : "2.5x");
+         }
++#endif
++      } else if (in_rect(&screen_row_r[4], x, y)) {
++#ifdef __3DS__
++        int depth = (Platform3DS_GetStereoDepth() + 1) % 9;
++        Platform3DS_SetStereoDepth(depth);
++        char depth_value[4];
++        snprintf(depth_value, sizeof(depth_value), "%d", depth);
++        update_ini("[General]", "DialogueDepth", depth_value);
+ #endif
+       } else if (in_rect(&screen_row_r[3], x, y)) {
+         bool hide = !SS_IsHudHidden();
+diff --git a/engine/src/second_screen.c b/engine/src/second_screen.c
+index bd1e4c3..417be3c 100644
+--- a/engine/src/second_screen.c
++++ b/engine/src/second_screen.c
+@@ -43,6 +43,33 @@ int SS_GetModule(void) {
+ 
+ bool SS_IsIndoors(void) { return player_is_indoors != 0; }
+ 
++// Stereo 3D experiment: where the dialogue box is, in the PPU output image
++// (the same pixels the top-screen presenter samples). The box is a fixed
++// 24x8 tile frame on BG3 whose top-left tilemap word is text_msgbox_topleft;
++// it counts only once all four border corners are in VRAM, so the presenter
++// never lifts a patch of plain scenery while the border is still being drawn.
++// out = {x, y, w, h}.
++bool SS_GetDialogueRect(int out[4]) {
++  Ppu *p = g_zenv.ppu;
++  if (!p || main_module_index != 14 || submodule_index != 2) return false;
++  const BgLayer *bg = &p->bgLayer[2];
++  unsigned rel = (unsigned)text_msgbox_topleft - bg->tilemapAdr;
++  if (rel >= 0x400) return false;
++  unsigned col = rel & 31, row = rel >> 5;
++  if (col + 24 > 32 || row + 8 > 32) return false;
++  unsigned base = (bg->tilemapAdr + rel) & 0x7fff;
++  if (p->vram[base] != 0x28f3 || p->vram[(base + 23) & 0x7fff] != 0x68f3 ||
++      p->vram[(base + 7 * 32) & 0x7fff] != 0xa8f3 ||
++      p->vram[(base + 7 * 32 + 23) & 0x7fff] != 0xe8f3)
++    return false;
++  out[0] = (int)p->extraLeftRight + (int)col * 8 - (bg->hScroll & 0xff);
++  out[1] = (int)row * 8 - (int)bg->vScroll + p->renderObjYOffset;
++  out[2] = 24 * 8;
++  out[3] = 8 * 8;
++  return true;
++}
++
++
+ // Copies g_ram[0xF300..0xF400) (save/equipment block: items, rupees, hearts,
+ // magic, keys, pendants, crystals) into the caller's buffer (up to 0x100).
+ void SS_ReadSram(uint8 *out, int n) {
+diff --git a/platform/3ds/CMakeLists.txt b/platform/3ds/CMakeLists.txt
+index f28ce29..2deb79c 100644
+--- a/platform/3ds/CMakeLists.txt
++++ b/platform/3ds/CMakeLists.txt
+@@ -63,7 +63,9 @@ target_include_directories(zelda3-3ds PRIVATE
+ 
+ # The version the game shows and its updater compares: the project version,
+ # or an experimental label such as 4.0-E1.
+-set(ZELDA3_VERSION_LABEL "" CACHE STRING "Version shown by the game (empty: the project version)")
++# This is the dialogue-3D test build: it carries its own label so it is never
++# mistaken for the regular app.
++set(ZELDA3_VERSION_LABEL "4.2-3D1" CACHE STRING "Version shown by the game (empty: the project version)")
+ set(ZELDA3_SHOWN_VERSION "${ZELDA3_VERSION_LABEL}")
+ if(NOT ZELDA3_SHOWN_VERSION)
+   set(ZELDA3_SHOWN_VERSION "${PROJECT_VERSION}")
+@@ -72,6 +74,7 @@ endif()
+ target_compile_definitions(zelda3-3ds PRIVATE
+   SYSTEM_VOLUME_MIXER_AVAILABLE=0
+   ZELDA3_3DS_VERSION=\"${ZELDA3_SHOWN_VERSION}\"
++  ZELDA3_STEREO_TEST_BUILD=1
+   NDEBUG=1
+ )
+ 
+@@ -178,18 +181,18 @@ endif()
+ # Developer scenarios are authored code and initialized from the user's ROM.
+ # Remove obsolete locally generated snapshots from an earlier build cache.
+ file(REMOVE_RECURSE "${ZELDA3_ROMFS}/scenarios")
+-set(ZELDA3_SMDH "${CMAKE_CURRENT_BINARY_DIR}/zelda3-3ds.smdh")
++set(ZELDA3_SMDH "${CMAKE_CURRENT_BINARY_DIR}/zelda3-3d.smdh")
+ ctr_generate_smdh(
+   OUTPUT "${ZELDA3_SMDH}"
+-  NAME "The Legend of Zelda"
+-  DESCRIPTION "A Link to the Past 3DS port"
++  NAME "Zelda 3D (test)"
++  DESCRIPTION "A Link to the Past: dialogue 3D test"
+   AUTHOR "EstebanPdN"
+   ICON "${CMAKE_CURRENT_LIST_DIR}/assets/icon.png"
+ )
+ 
+ ctr_create_3dsx(zelda3-3ds-3dsx
+   TARGET zelda3-3ds
+-  OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/zelda3-3ds.3dsx"
++  OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/zelda3-3d.3dsx"
+   SMDH "${ZELDA3_SMDH}"
+   ROMFS "${ZELDA3_ROMFS}"
+ )
+diff --git a/platform/3ds/build.sh b/platform/3ds/build.sh
+index 8f10e46..9089aff 100755
+--- a/platform/3ds/build.sh
++++ b/platform/3ds/build.sh
+@@ -58,7 +58,7 @@ cmake \
+ # RomFS: without it, the build makes it with this run's RomFS (its mods).
+ rm -f "${GAME_BUILD}"/*.3dsx
+ cmake --build "${GAME_BUILD}" --parallel
+-python3 "${ROOT}/scripts/check-3dsx.py" "${GAME_BUILD}/zelda3-3ds.3dsx"
++python3 "${ROOT}/scripts/check-3dsx.py" "${GAME_BUILD}/zelda3-3d.3dsx"
+ VERSION="$(sed -n 's/^CMAKE_PROJECT_VERSION:STATIC=//p' "${GAME_BUILD}/CMakeCache.txt")"
+ if [[ -z "${VERSION}" ]]; then
+   printf 'Cannot read the configured game version.\n' >&2
+@@ -73,8 +73,8 @@ if [[ ! -x "${MAKEROM}" || ! -x "${BANNERTOOL}" ]]; then
+ fi
+ 
+ "${BANNERTOOL}" makesmdh \
+-  -s "The Legend of Zelda" \
+-  -l "A Link to the Past 3DS port" \
++  -s "Zelda 3D (test)" \
++  -l "A Link to the Past: dialogue 3D test" \
+   -p "EstebanPdN" \
+   -i "${ROOT}/platform/3ds/assets/icon.png" \
+   -f visible,nosavebackups \
+@@ -89,9 +89,9 @@ fi
+   cd "${ROOT}"
+   "${MAKEROM}" \
+     -f cia \
+-    -o "${GAME_BUILD}/zelda3-3ds-v${VERSION}.cia" \
++    -o "${GAME_BUILD}/zelda3-3d-v${VERSION}.cia" \
+     "-DAPP_ROMFS=${GAME_BUILD}/romfs" \
+-    -rsf platform/3ds/cia/zelda3.rsf \
++    -rsf platform/3ds/cia/zelda3-3d.rsf \
+     -target t \
+     -exefslogo \
+     -elf "${GAME_BUILD}/zelda3-3ds.elf" \
+@@ -100,5 +100,5 @@ fi
+ )
+ 
+ printf 'Ready:\n'
+-printf '  %s\n' "${GAME_BUILD}/zelda3-3ds.3dsx"
+-printf '  %s\n' "${GAME_BUILD}/zelda3-3ds-v${VERSION}.cia"
++printf '  %s\n' "${GAME_BUILD}/zelda3-3d.3dsx"
++printf '  %s\n' "${GAME_BUILD}/zelda3-3d-v${VERSION}.cia"
+diff --git a/platform/3ds/cia/zelda3-3d.rsf b/platform/3ds/cia/zelda3-3d.rsf
+new file mode 100644
+index 0000000..41bf480
+--- /dev/null
++++ b/platform/3ds/cia/zelda3-3d.rsf
+@@ -0,0 +1,135 @@
++BasicInfo:
++  Title: "Zelda 3D Test"
++  ProductCode: "CTR-P-Z3DS"
++  Logo: Homebrew
++
++RomFs:
++  RootPath: $(APP_ROMFS)
++
++TitleInfo:
++  Category: Application
++  UniqueId: 0x5A3D0
++
++Option:
++  UseOnSD: true
++  FreeProductCode: true
++  MediaFootPadding: false
++  EnableCrypt: false
++  EnableCompress: true
++
++AccessControlInfo:
++  CoreVersion: 2
++  DescVersion: 2
++  ReleaseKernelMajor: "02"
++  ReleaseKernelMinor: "33"
++  UseExtSaveData: false
++
++  FileSystemAccess:
++    - CategoryFileSystemTool
++    - DirectSdmc
++    - DirectSdmcWrite
++
++  MemoryType: Application
++  SystemMode: 64MB
++  IdealProcessor: 0
++  AffinityMask: 1
++  Priority: 16
++  MaxCpu: 0x9E
++  HandleTableSize: 0x200
++  DisableDebug: false
++  EnableForceDebug: false
++  CanWriteSharedPage: true
++  CanUsePrivilegedPriority: false
++  CanUseNonAlphabetAndNumber: true
++  PermitMainFunctionArgument: true
++  CanShareDeviceMemory: true
++  RunnableOnSleep: false
++  SpecialMemoryArrange: true
++
++  SystemModeExt: Legacy
++  CpuSpeed: 804MHz
++  EnableL2Cache: true
++  CanAccessCore2: true
++
++  IORegisterMapping:
++    - 1ff00000-1ff7ffff
++  MemoryMapping:
++    - 1f000000-1f5fffff:r
++
++  SystemCallAccess:
++    InvalidateProcessDataCache: 82
++    StoreProcessDataCache: 83
++    FlushProcessDataCache: 84
++    ControlMemory: 1
++    QueryMemory: 2
++    ExitProcess: 3
++    CreateThread: 8
++    ExitThread: 9
++    SleepThread: 10
++    GetThreadPriority: 11
++    SetThreadPriority: 12
++    CreateMutex: 19
++    ReleaseMutex: 20
++    CreateSemaphore: 21
++    ReleaseSemaphore: 22
++    CreateEvent: 23
++    SignalEvent: 24
++    ClearEvent: 25
++    CreateTimer: 26
++    SetTimer: 27
++    CancelTimer: 28
++    ClearTimer: 29
++    CreateMemoryBlock: 30
++    MapMemoryBlock: 31
++    UnmapMemoryBlock: 32
++    CreateAddressArbiter: 33
++    ArbitrateAddress: 34
++    CloseHandle: 35
++    WaitSynchronization1: 36
++    WaitSynchronizationN: 37
++    DuplicateHandle: 39
++    GetSystemTick: 40
++    GetHandleInfo: 41
++    GetSystemInfo: 42
++    GetProcessInfo: 43
++    GetThreadInfo: 44
++    ConnectToPort: 45
++    SendSyncRequest1: 46
++    SendSyncRequest2: 47
++    SendSyncRequest3: 48
++    SendSyncRequest4: 49
++    SendSyncRequest: 50
++    GetResourceLimit: 56
++    GetResourceLimitLimitValues: 57
++    GetResourceLimitCurrentValues: 58
++    Break: 60
++    OutputDebugString: 61
++
++  ServiceAccessControl:
++    - APT:U
++    - ac:u
++    - soc:U
++    - ssl:C
++    - am:net
++    - cfg:u
++    - dsp::DSP
++    - fs:USER
++    - gsp::Gpu
++    - hid:USER
++    - ptm:u
++
++SystemControlInfo:
++  SaveDataSize: 0KB
++  RemasterVersion: 1
++  StackSize: 0x40000
++
++  Dependency:
++    am: 0x0004013000001502
++    ac: 0x0004013000002402
++    socket: 0x0004013000002e02
++    ssl: 0x0004013000002f02
++    cfg: 0x0004013000001702
++    dsp: 0x0004013000001a02
++    gsp: 0x0004013000001c02
++    hid: 0x0004013000001d02
++    ptm: 0x0004013000002202
+diff --git a/platform/3ds/source/platform_3ds.c b/platform/3ds/source/platform_3ds.c
+index 43711f2..777569e 100644
+--- a/platform/3ds/source/platform_3ds.c
++++ b/platform/3ds/source/platform_3ds.c
+@@ -78,6 +78,10 @@ static enum Platform3DSDisplayMode g_display_mode =
+ static enum Platform3DSWideEdgeMode g_wide_edge_mode =
+   kPlatform3DSWideEdgeStandard;
+ static int g_wide_zoom_index;
++// Dialogue 3D experiment (INI [General] DialogueDepth, 0 = off): how far the
++// dialogue box is pushed toward the viewer, in screen pixels per eye with the
++// console's 3D slider at maximum. The slider scales it; slider at 0 is flat.
++static int g_stereo_depth = 3;
+ static bool g_display_mode_auto = true;
+ static bool g_wide_edge_mode_auto = true;
+ static bool g_display_mode_legacy_stretch;
+@@ -523,6 +527,9 @@ static void LoadRuntimeSetting(const char *key, const char *value) {
+     else if (strcasecmp(value, "2.5") == 0 || strcasecmp(value, "2.5x") == 0)
+       zoom_index = 4;
+     g_wide_zoom_index = zoom_index;
++  } else if (strcasecmp(key, "DialogueDepth") == 0) {
++    int depth = atoi(value);
++    g_stereo_depth = depth < 0 ? 0 : depth > 8 ? 8 : depth;
+   } else if (strcasecmp(key, "CStickMode") == 0) {
+     if (strcasecmp(value, "Disabled") == 0 ||
+         strcasecmp(value, "Off") == 0) {
+@@ -659,6 +666,15 @@ void Platform3DS_SetWideZoomIndex(int zoom_index) {
+   Platform3DS_LogRuntime("Wide zoom set: %d", g_wide_zoom_index);
+ }
+ 
++int Platform3DS_GetStereoDepth(void) {
++  return g_stereo_depth;
++}
++
++void Platform3DS_SetStereoDepth(int depth) {
++  g_stereo_depth = depth < 0 ? 0 : depth > 8 ? 8 : depth;
++  Platform3DS_LogRuntime("Dialogue 3D depth set: %d", g_stereo_depth);
++}
++
+ enum Platform3DSCStickMode Platform3DS_GetCStickMode(void) {
+   return g_cstick_mode;
+ }
+@@ -1272,6 +1288,121 @@ static uint32_t TitleCreditColor(uint16_t value,int brightness) {
+   return (r*brightness/15)<<16|(g*brightness/15)<<8|(b*brightness/15);
+ }
+ 
++// ---- Dialogue 3D experiment ---------------------------------------------
++// While a dialogue box is open the top screen is drawn twice: the whole frame
++// as usual, then the box's rectangle once more on top, nudged sideways in
++// opposite directions for the two eyes, so the box floats in front of the
++// scene. Nothing is re-rendered: the patch is a second quad that samples the
++// same image the frame already uses.
++extern bool SS_GetDialogueRect(int out[4]);
++
++static C3D_RenderTarget *g_top_right_target;
++static bool g_stereo_linked, g_stereo_unavailable;
++static int g_stereo_frames;
++
++#define TOP_OUTPUT_FLAGS \
++  (GX_TRANSFER_FLIP_VERT(0) | GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_RAW_COPY(0) | \
++   GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGB565) | \
++   GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGB565) | \
++   GX_TRANSFER_SCALING(GX_TRANSFER_SCALE_NO))
++
++// Pick this frame's per-eye shift (screen pixels; 0 = flat) and switch the
++// console's 3D output on or off to match. Runs before C3D_FrameBegin.
++static int Stereo_Prepare(int rect[4]) {
++  int shift = 0;
++  if (g_stereo_depth > 0 && !g_stereo_unavailable && SS_GetDialogueRect(rect)) {
++    // Ease in over eight frames so the box glides out instead of snapping.
++    if (g_stereo_frames < 8) g_stereo_frames++;
++    shift = (int)lroundf(g_stereo_depth * osGet3DSliderState() *
++                         (float)g_stereo_frames / 8.0f);
++  } else {
++    g_stereo_frames = 0;
++  }
++  bool want = shift > 0;
++  if (want && !g_top_right_target) {
++    g_top_right_target = C3D_RenderTargetCreate(
++      GSP_SCREEN_WIDTH, GSP_SCREEN_HEIGHT_TOP, GPU_RB_RGB565, -1);
++    if (!g_top_right_target) {
++      g_stereo_unavailable = true;  // no VRAM for a second eye: stay flat
++      Platform3DS_LogRuntime("Dialogue 3D: cannot allocate right-eye target");
++      want = false;
++      shift = 0;
++    }
++  }
++  if (want != g_stereo_linked) {
++    if (want) {
++      C3D_RenderTargetSetOutput(g_top_right_target, GFX_TOP, GFX_RIGHT, TOP_OUTPUT_FLAGS);
++      gfxSet3D(true);
++    } else {
++      C3D_RenderTargetDetachOutput(g_top_right_target);
++      gfxSet3D(false);
++    }
++    g_stereo_linked = want;
++  }
++  return shift;
++}
++
++// Draw the dialogue rectangle again, `shift` screen pixels to the right
++// (negative: left). `rect` is in source-image pixels; source_* and draw_* are
++// the same window and destination size the main image used. Returns false and
++// draws nothing when the box is not entirely inside the visible window.
++static bool Stereo_DrawPatch(C2D_Image image, void (*configure)(void),
++                             const int rect[4], const C2D_DrawParams *base,
++                             float source_left, float source_top,
++                             float source_width, float source_height,
++                             float draw_width, float draw_height, int shift) {
++  static Tex3DS_SubTexture sub;
++  if (rect[0] < source_left || rect[1] < source_top ||
++      rect[0] + rect[2] > source_left + source_width ||
++      rect[1] + rect[3] > source_top + source_height)
++    return false;
++  sub = (Tex3DS_SubTexture){
++    .width = (u16)rect[2],
++    .height = (u16)rect[3],
++    .left = (float)rect[0] / kTopTextureWidth,
++    .top = 1.0f - (float)rect[1] / kTopTextureHeight,
++    .right = (float)(rect[0] + rect[2]) / kTopTextureWidth,
++    .bottom = 1.0f - (float)(rect[1] + rect[3]) / kTopTextureHeight,
++  };
++  float scale_x = draw_width / source_width, scale_y = draw_height / source_height;
++  C2D_Image patch = { .tex = image.tex, .subtex = &sub };
++  C2D_DrawParams params = {
++    .pos = {
++      .x = base->pos.x + ((float)rect[0] - source_left) * scale_x + (float)shift,
++      .y = base->pos.y + ((float)rect[1] - source_top) * scale_y,
++      .w = (float)rect[2] * scale_x,
++      .h = (float)rect[3] * scale_y,
++    },
++    .center = { 0.0f, 0.0f },
++    .depth = 0.0f,
++    .angle = 0.0f,
++  };
++  return Platform3DS_DrawMappedImage(patch, &params, configure);
++}
++
++static void DrawTopStatusOverlays(void) {
++  if (g_show_fps) {
++    char label[28];
++    snprintf(label, sizeof(label), "FPS %u", g_current_fps);
++    float box_width = StatusTextWidth(label, 2.0f) + 10.0f;
++    C2D_DrawRectSolid(5.0f, 216.0f, 0.7f, box_width, 20.0f,
++                      C2D_Color32(0, 0, 0, 210));
++    DrawStatusText(10.0f, 219.0f, 2.0f, label);
++  }
++  uint64_t now_ms = osGetTime();
++  if (now_ms < g_dump_saved_overlay_until_ms) {
++    static const char kDumpSavedText[] = "DUMP SAVED";
++    float text_width = StatusTextWidth(kDumpSavedText, 2.0f);
++    float box_width = text_width + 18.0f;
++    float box_x = (400.0f - box_width) * 0.5f;
++    C2D_DrawRectSolid(box_x, 12.0f, 0.7f, box_width, 24.0f,
++                      C2D_Color32(0, 0, 0, 220));
++    DrawStatusText(box_x + 9.0f, 17.0f, 2.0f, kDumpSavedText);
++  } else {
++    g_dump_saved_overlay_until_ms = 0;
++  }
++}
++
+ void Platform3DS_PresentTopFrame(const uint8_t *pixels, int pitch,
+                                  int width, int height,
+                                  int focus_x, int focus_y, unsigned module) {
+@@ -1282,6 +1413,8 @@ void Platform3DS_PresentTopFrame(const uint8_t *pixels, int pitch,
+     return;
+ 
+   g_last_top_transfer_us = g_last_gpu_end_us = 0;
++  int dialogue_rect[4] = {0, 0, 0, 0};
++  int stereo_shift = Stereo_Prepare(dialogue_rect);
+   uint64_t begin_start = svcGetSystemTick();
+   bool began = C3D_FrameBegin(0);
+   g_last_gpu_begin_us = (uint32_t)((svcGetSystemTick() - begin_start) * 1000000ull / SYSCLOCK_ARM11);
+@@ -1380,31 +1513,27 @@ void Platform3DS_PresentTopFrame(const uint8_t *pixels, int pitch,
+     menu_drawn = FileMenu_DrawBackground(width, height, DrawFileMenuRect, &menu);
+   if (!menu_drawn)
+     Platform3DS_DrawMappedImage(image, &params, menu.configure);
++  if (stereo_shift > 0 && !menu_drawn)
++    Stereo_DrawPatch(image, menu.configure, dialogue_rect, &params,
++                     source_left, source_top, source_width, source_height,
++                     draw_width, draw_height, stereo_shift);
+   if(NativeTitleCredit_Visible(module,g_zenv.ram[0x11])&&!g_zenv.ppu->forcedBlank) {
+     int brightness=g_zenv.ppu->brightness;
+     NativeTitleCredit_Draw(400,193+(height<240?(240-height)/2:0),
+       TitleCreditColor(g_zenv.ppu->cgram[0xd9],brightness),
+       TitleCreditColor(g_zenv.ppu->cgram[0xdb],brightness),DrawTitleCreditRect,NULL);
+   }
+-  if (g_show_fps) {
+-    char label[28];
+-    snprintf(label, sizeof(label), "FPS %u", g_current_fps);
+-    float box_width = StatusTextWidth(label, 2.0f) + 10.0f;
+-    C2D_DrawRectSolid(5.0f, 216.0f, 0.7f, box_width, 20.0f,
+-                      C2D_Color32(0, 0, 0, 210));
+-    DrawStatusText(10.0f, 219.0f, 2.0f, label);
+-  }
+-  uint64_t now_ms = osGetTime();
+-  if (now_ms < g_dump_saved_overlay_until_ms) {
+-    static const char kDumpSavedText[] = "DUMP SAVED";
+-    float text_width = StatusTextWidth(kDumpSavedText, 2.0f);
+-    float box_width = text_width + 18.0f;
+-    float box_x = (400.0f - box_width) * 0.5f;
+-    C2D_DrawRectSolid(box_x, 12.0f, 0.7f, box_width, 24.0f,
+-                      C2D_Color32(0, 0, 0, 220));
+-    DrawStatusText(box_x + 9.0f, 17.0f, 2.0f, kDumpSavedText);
+-  } else {
+-    g_dump_saved_overlay_until_ms = 0;
++  DrawTopStatusOverlays();
++  if (g_stereo_linked && g_top_right_target) {
++    // Right eye: the same frame, the dialogue patch nudged the other way.
++    Platform3DS_ClearBlackTarget(g_top_right_target);
++    C2D_SceneBegin(g_top_right_target);
++    Platform3DS_DrawMappedImage(image, &params, menu.configure);
++    if (stereo_shift > 0)
++      Stereo_DrawPatch(image, menu.configure, dialogue_rect, &params,
++                       source_left, source_top, source_width, source_height,
++                       draw_width, draw_height, -stereo_shift);
++    DrawTopStatusOverlays();
+   }
+ }
+ 
+diff --git a/platform/3ds/source/platform_3ds.h b/platform/3ds/source/platform_3ds.h
+index dbbb5c0..9043f62 100644
+--- a/platform/3ds/source/platform_3ds.h
++++ b/platform/3ds/source/platform_3ds.h
+@@ -47,6 +47,8 @@ enum Platform3DSWideEdgeMode Platform3DS_GetWideEdgeMode(void);
+ void Platform3DS_SetWideEdgeMode(enum Platform3DSWideEdgeMode mode);
+ int Platform3DS_GetWideZoomIndex(void);
+ void Platform3DS_SetWideZoomIndex(int zoom_index);
++int Platform3DS_GetStereoDepth(void);
++void Platform3DS_SetStereoDepth(int depth);
+ enum Platform3DSCStickMode Platform3DS_GetCStickMode(void);
+ void Platform3DS_SetCStickMode(enum Platform3DSCStickMode mode);
+ bool Platform3DS_TakeQuickDumpRequest(void);
+diff --git a/platform/3ds/source/updater.c b/platform/3ds/source/updater.c
+index dbe9533..254656b 100644
+--- a/platform/3ds/source/updater.c
++++ b/platform/3ds/source/updater.c
+@@ -11,6 +11,9 @@
+ #include <unistd.h>
+ 
+ #define UPDATE_DIR "sdmc:/3ds/Zelda 3DS/update"
++#ifndef ZELDA3_STEREO_TEST_BUILD
++#define ZELDA3_STEREO_TEST_BUILD 0
++#endif
+ #define UPDATE_PART UPDATE_DIR "/download.part"
+ #define CHANNEL_FILE UPDATE_DIR "/channel.txt"
+ #define UPDATE_IO_SIZE (128u * 1024u)
+@@ -275,6 +278,9 @@ done:
+   __atomic_store_n(&busy, false, __ATOMIC_RELEASE);
+ }
+ static void start(bool downloading) {
++  // Dialogue-3D test build: it must never check for or install the regular
++  // app's releases (those are a different title and would not carry this change).
++  if (ZELDA3_STEREO_TEST_BUILD) return;
+   if (!initialized || Updater_Busy()) return;
+   if (worker) { threadJoin(worker, UINT64_MAX); threadFree(worker); worker = NULL; }
+   if (downloading) { UpdateStatus s; Updater_GetStatus(&s); if (s.state != UPDATE_AVAILABLE) return; }
+diff --git a/platform/3ds/tests/native_ui_layout_test.c b/platform/3ds/tests/native_ui_layout_test.c
+index 1003543..03e1634 100644
+--- a/platform/3ds/tests/native_ui_layout_test.c
++++ b/platform/3ds/tests/native_ui_layout_test.c
+@@ -35,6 +35,7 @@ static void Platform3DS_RequestRandomizerMenu(void){}
+ static int Platform3DS_GetDisplayMode(void){return 1;}
+ static int Platform3DS_GetWideEdgeMode(void){return 1;}
+ static int Platform3DS_GetWideZoomIndex(void){return 0;}
++static int Platform3DS_GetStereoDepth(void){return 3;}
+ static int Platform3DS_GetTurboMultiplier(void){return 5;}
+ static int Platform3DS_GetTurboControl(void){return fixture_turbo;}
+ static bool Platform3DS_GetAutosave(void){return true;}
