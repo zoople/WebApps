@@ -6,7 +6,6 @@ Zelda 3D (test): the EstebanPdN A Link to the Past 3DS port with a layered stere
 - Settings > Screen > **3D DEPTH** (0-8) scales every effect; the console 3D slider scales it further.
 - Settings > Screen > **3D LAYERS**:
   - TEXT: only the dialogue text and border float.
-  - ACTORS: text + every sprite (Link, enemies, items) float.
-  - LAYERS: + the overlay layer (tree tops, roofs) floats, ground sinks.
-  - TILT: + the ground tilts like a tabletop (default is LAYERS).
+  - DIORAMA (default, safe): flat floor; sprites, the overlay layer (tree tops, arches) and text float.
+  - DIORAMA+: also lifts solid scenery (walls, shrubs, pews, chests, rocks, signs), found from the game's collision tile data. Experimental.
 - The software renderer records which layer drew each pixel; the presenter slices the finished frame into planes per eye. Old 3DS uses the CPU renderer while 3D is active (may cost frame rate).

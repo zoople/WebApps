@@ -1,13 +1,15 @@
 diff --git a/engine/snes/ppu.c b/engine/snes/ppu.c
-index d2cdbb3..87b50e5 100644
+index d2cdbb3..63dc20e 100644
 --- a/engine/snes/ppu.c
 +++ b/engine/snes/ppu.c
-@@ -1267,6 +1267,36 @@ static void PpuWriteSubscreenMathSpan(Ppu *ppu, uint32 *dst, uint32 left,
+@@ -1267,6 +1267,58 @@ static void PpuWriteSubscreenMathSpan(Ppu *ppu, uint32 *dst, uint32 left,
    }
  }
  
 +uint8_t g_ppu_layer_plane[kPpuPlanePitch * kPpuPlaneRows];
 +bool g_ppu_layer_plane_request;
++bool g_ppu_layer_solid_request;
++bool (*g_ppu_solid_probe)(unsigned tile_word, int wx, int wy);
 +bool g_ppu_layer_plane_valid;
 +
 +void PpuLayerPlaneBeginFrame(void) {
@@ -34,12 +36,32 @@ index d2cdbb3..87b50e5 100644
 +  uint8_t *dst = &g_ppu_layer_plane[row * kPpuPlanePitch];
 +  for (unsigned x = 0; x < width; x++)
 +    dst[x] = kPlaneOfZ[src[x] >> 12];
++  if (!g_ppu_layer_solid_request || !g_ppu_solid_probe) return;
++  // Solid scenery: a BG2 pixel whose 8x8 tile the game treats as solid.
++  const BgLayer *bg = &ppu->bgLayer[1];
++  int yy = (int)y + bg->vScroll;
++  int sc_offs = bg->tilemapAdr + (((yy >> 3) & 0x1f) << 5);
++  if ((yy & 0x100) && bg->tilemapHigher)
++    sc_offs += bg->tilemapWider ? 0x800 : 0x400;
++  int cached_cell = -1000000;
++  bool cached_solid = false;
++  for (unsigned x = 0; x < width; x++) {
++    if (dst[x] != kPpuPlaneBg2) continue;
++    int xx = (int)x - (int)ppu->extraLeftRight + bg->hScroll;
++    int cell = xx >> 3;
++    if (cell != cached_cell) {
++      cached_cell = cell;
++      int adr = sc_offs + ((xx >> 3) & 0x1f) + (((xx & 0x100) && bg->tilemapWider) ? 0x400 : 0);
++      cached_solid = g_ppu_solid_probe(ppu->vram[adr & 0x7fff], xx, yy);
++    }
++    if (cached_solid) dst[x] = kPpuPlaneSolid;
++  }
 +}
 +
  static void PpuDrawWideUi(Ppu *ppu, unsigned line, uint32 *dst) {
    if (!PpuUiActiveLine(ppu, line)) return;
    for (unsigned x = 0; x < 400; x += 8) {
-@@ -1278,7 +1308,11 @@ static void PpuDrawWideUi(Ppu *ppu, unsigned line, uint32 *dst) {
+@@ -1278,7 +1330,11 @@ static void PpuDrawWideUi(Ppu *ppu, unsigned line, uint32 *dst) {
      for (unsigned i = 0; i < 8; i++) {
        unsigned bit = tile & 0x4000 ? sx + i : 7 - sx - i;
        unsigned pixel = (bits >> (bit * 4)) & 3;
@@ -52,7 +74,7 @@ index d2cdbb3..87b50e5 100644
      }
    }
  }
-@@ -1311,6 +1345,7 @@ static NOINLINE void PpuDrawWholeLine(Ppu *ppu, uint y) {
+@@ -1311,6 +1367,7 @@ static NOINLINE void PpuDrawWholeLine(Ppu *ppu, uint y) {
    // Render main screen
    PpuDrawBackgrounds(ppu, y, false);
    PpuDrawForestArt(ppu, y);
@@ -61,10 +83,10 @@ index d2cdbb3..87b50e5 100644
      uint64_t now = PpuProfileTick();
      ppu->phase.main += now - phase_start; phase_start = now;
 diff --git a/engine/snes/ppu.h b/engine/snes/ppu.h
-index 7687a58..5da9964 100644
+index 7687a58..ca91974 100644
 --- a/engine/snes/ppu.h
 +++ b/engine/snes/ppu.h
-@@ -191,6 +191,18 @@ void ppu_write(Ppu* ppu, uint8_t adr, uint8_t val);
+@@ -191,6 +191,22 @@ void ppu_write(Ppu* ppu, uint8_t adr, uint8_t val);
  void ppu_saveload(Ppu *ppu, SaveLoadFunc *func, void *ctx);
  void PpuBeginDrawing(Ppu *ppu, uint8_t *buffer, size_t pitch, uint32_t render_flags);
  
@@ -74,9 +96,13 @@ index 7687a58..5da9964 100644
 +// g_ppu_layer_plane_valid says the frame just drawn carries a plane (a frame
 +// drawn by the Old 3DS GPU renderer does not).
 +enum { kPpuPlanePitch = 512, kPpuPlaneRows = 240 };
-+enum { kPpuPlaneNone, kPpuPlaneBg2, kPpuPlaneBg1, kPpuPlaneBg3, kPpuPlaneObj, kPpuPlaneHud };
++enum { kPpuPlaneNone, kPpuPlaneBg2, kPpuPlaneBg1, kPpuPlaneBg3, kPpuPlaneObj, kPpuPlaneHud, kPpuPlaneSolid };
 +extern uint8_t g_ppu_layer_plane[kPpuPlanePitch * kPpuPlaneRows];
 +extern bool g_ppu_layer_plane_request;
++// Optional: also mark BG2 pixels whose tile is solid scenery (kPpuPlaneSolid).
++// The probe gets the BG2 tilemap word and the BG2 pixel position.
++extern bool g_ppu_layer_solid_request;
++extern bool (*g_ppu_solid_probe)(unsigned tile_word, int wx, int wy);
 +extern bool g_ppu_layer_plane_valid;
 +void PpuLayerPlaneBeginFrame(void);
 +
@@ -136,7 +162,7 @@ index e805de3..1304a21 100644
    if (overworld_map_flags == 0) {
      int j = -(link_y_coord_spexit >> 4) + M7Y_copy + (link_y_coord_spexit >> 3 & 1) - 0xc0;
 diff --git a/engine/src/platform/linux/second_screen_sdl.c b/engine/src/platform/linux/second_screen_sdl.c
-index 2887b42..1ee218c 100644
+index 2887b42..3995a45 100644
 --- a/engine/src/platform/linux/second_screen_sdl.c
 +++ b/engine/src/platform/linux/second_screen_sdl.c
 @@ -88,6 +88,7 @@ bool SS_RenderGlyphSheet(uint32_t *px);
@@ -205,7 +231,7 @@ index 2887b42..1ee218c 100644
    }
  
    // The mirror return point uses the same projection and clipping as Link.
-@@ -1355,17 +1345,34 @@ static void draw_screen_panel(RectFS r) {
+@@ -1355,17 +1345,33 @@ static void draw_screen_panel(RectFS r) {
  #else
    wide = SS_IsWidescreen();
  #endif
@@ -221,9 +247,8 @@ index 2887b42..1ee218c 100644
 +#if defined(__3DS__) || defined(ZELDA3_TEST_NATIVE_MENUS)
 +  switch (Platform3DS_GetStereoLayers()) {
 +  case 1: layer_text = "TEXT"; break;
-+  case 2: layer_text = "ACTORS"; break;
-+  case 3: layer_text = "LAYERS"; break;
-+  default: layer_text = "TILT"; break;
++  case 2: layer_text = "DIORAMA"; break;
++  default: layer_text = "DIORAMA+"; break;
 +  }
 +#endif
 +  const char *labels[6] = {
@@ -245,7 +270,7 @@ index 2887b42..1ee218c 100644
      RectFS *row = &screen_row_r[item];
      *row=settings_option_row(r,visible,rows);
      draw_option(row, labels[item], values[item]);
-@@ -2401,6 +2408,7 @@ typedef struct BottomCriticalState {
+@@ -2401,6 +2407,7 @@ typedef struct BottomCriticalState {
    int portal_x, portal_y;
  } BottomCriticalState;
  
@@ -253,7 +278,7 @@ index 2887b42..1ee218c 100644
  static void request_bottom_redraw_on_state_change(void) {
    static bool initialized;
    static BottomCriticalState previous;
-@@ -2441,12 +2449,17 @@ static void request_bottom_redraw_on_state_change(void) {
+@@ -2441,12 +2448,17 @@ static void request_bottom_redraw_on_state_change(void) {
      }
    }
  
@@ -272,7 +297,7 @@ index 2887b42..1ee218c 100644
       current.portal_x != previous.portal_x || current.portal_y != previous.portal_y ||
       (!ss_is_new_3ds &&
        current.inventory_hash != previous.inventory_hash));
-@@ -2484,7 +2497,7 @@ static void request_bottom_redraw_on_state_change(void) {
+@@ -2484,7 +2496,7 @@ static void request_bottom_redraw_on_state_change(void) {
    initialized = true;
    if (full_changed || (ss_is_new_3ds && hud_changed))
      request_bottom_redraw(kBottomRedrawFull);
@@ -281,14 +306,14 @@ index 2887b42..1ee218c 100644
      request_bottom_redraw(kBottomRedrawHud);
      prioritize_bottom_hud();
    }
-@@ -2869,6 +2882,22 @@ settings_tap:
+@@ -2869,6 +2881,22 @@ settings_tap:
                       zoom_index == 2 ? "1.5x" :
                       zoom_index == 3 ? "2x" : "2.5x");
          }
 +#endif
 +      } else if (in_rect(&screen_row_r[5], x, y)) {
 +#ifdef __3DS__
-+        int layers = Platform3DS_GetStereoLayers() % 4 + 1;
++        int layers = Platform3DS_GetStereoLayers() % 3 + 1;
 +        Platform3DS_SetStereoLayers(layers);
 +        char layer_value[4];
 +        snprintf(layer_value, sizeof(layer_value), "%d", layers);
@@ -305,10 +330,18 @@ index 2887b42..1ee218c 100644
        } else if (in_rect(&screen_row_r[3], x, y)) {
          bool hide = !SS_IsHudHidden();
 diff --git a/engine/src/second_screen.c b/engine/src/second_screen.c
-index bd1e4c3..417be3c 100644
+index bd1e4c3..114f013 100644
 --- a/engine/src/second_screen.c
 +++ b/engine/src/second_screen.c
-@@ -43,6 +43,33 @@ int SS_GetModule(void) {
+@@ -9,6 +9,7 @@
+ #include "variables.h"
+ #include "features.h"
+ #include "hud.h"
++#include "overworld.h"
+ #include "assets.h"
+ #include "load_gfx.h"
+ #include "messaging.h"
+@@ -43,6 +44,56 @@ int SS_GetModule(void) {
  
  bool SS_IsIndoors(void) { return player_is_indoors != 0; }
  
@@ -318,6 +351,29 @@ index bd1e4c3..417be3c 100644
 +// it counts only once all four border corners are in VRAM, so the presenter
 +// never lifts a patch of plain scenery while the border is still being drawn.
 +// out = {x, y, w, h}.
++// Stereo 3D: is the 8x8 tile under a BG2 pixel solid scenery (walls, shrubs,
++// pews, chests, rocks, signs)? Outdoors the game's attribute table is indexed by
++// the tile's character; indoors it is a per-room map.
++bool SS_SolidProbe(unsigned tile_word, int wx, int wy) {
++  uint8 attr;
++  if (player_is_indoors) {
++    attr = dung_bg2_attr_table[((wx & 0x1f8) >> 3) + ((wy & 0x1f8) << 3)];
++  } else {
++    attr = GetMap8toTileAttr()[tile_word & 0x1ff];
++  }
++  switch (attr) {
++  case 0x01: case 0x02: case 0x03: case 0x26: case 0x27: case 0x43:  // collision
++  case 0x46:                                                         // plaque
++  case 0x50: case 0x51: case 0x52: case 0x53: case 0x54: case 0x55:
++  case 0x56: case 0x57:                                              // liftable, rocks
++  case 0x58: case 0x59: case 0x5a: case 0x5b: case 0x5c: case 0x5d:
++  case 0x63:                                                         // chests
++    return true;
++  default:
++    return false;
++  }
++}
++
 +bool SS_GetDialogueRect(int out[4]) {
 +  Ppu *p = g_zenv.ppu;
 +  if (!p || main_module_index != 14 || submodule_index != 2) return false;
@@ -343,14 +399,21 @@ index bd1e4c3..417be3c 100644
  // magic, keys, pendants, crystals) into the caller's buffer (up to 0x100).
  void SS_ReadSram(uint8 *out, int n) {
 diff --git a/engine/src/zelda_rtl.c b/engine/src/zelda_rtl.c
-index f7e1c4b..d8b3036 100644
+index f7e1c4b..6047021 100644
 --- a/engine/src/zelda_rtl.c
 +++ b/engine/src/zelda_rtl.c
-@@ -1960,8 +1960,12 @@ void ZeldaDrawPpuFrame(uint8 *pixel_buffer, size_t pitch, uint32 render_flags) {
+@@ -1,4 +1,5 @@
+ #include "zelda_rtl.h"
++bool SS_SolidProbe(unsigned tile_word, int wx, int wy);
+ #include "variables.h"
+ #include "misc.h"
+ #include "load_gfx.h"
+@@ -1960,8 +1961,13 @@ void ZeldaDrawPpuFrame(uint8 *pixel_buffer, size_t pitch, uint32 render_flags) {
    g_wide_render_flags = render_flags;
    g_wide_picture_rows = WideSpriteRows(&wide);
  
 +  PpuLayerPlaneBeginFrame();
++  g_ppu_solid_probe = SS_SolidProbe;
  #ifdef __3DS__
 +  // The layer plane (stereo 3D) is recorded by the software renderer, so a
 +  // frame that wants it skips the Old 3DS GPU renderer.
@@ -360,7 +423,7 @@ index f7e1c4b..d8b3036 100644
    if (gpu_candidate) {
      // The GPU consumes register/tile/OAM state; do not rasterize or rebuild
 diff --git a/platform/3ds/CMakeLists.txt b/platform/3ds/CMakeLists.txt
-index f28ce29..2deb79c 100644
+index f28ce29..a1a5caf 100644
 --- a/platform/3ds/CMakeLists.txt
 +++ b/platform/3ds/CMakeLists.txt
 @@ -63,7 +63,9 @@ target_include_directories(zelda3-3ds PRIVATE
@@ -370,7 +433,7 @@ index f28ce29..2deb79c 100644
 -set(ZELDA3_VERSION_LABEL "" CACHE STRING "Version shown by the game (empty: the project version)")
 +# This is the dialogue-3D test build: it carries its own label so it is never
 +# mistaken for the regular app.
-+set(ZELDA3_VERSION_LABEL "4.2-3D1" CACHE STRING "Version shown by the game (empty: the project version)")
++set(ZELDA3_VERSION_LABEL "4.2-3D2" CACHE STRING "Version shown by the game (empty: the project version)")
  set(ZELDA3_SHOWN_VERSION "${ZELDA3_VERSION_LABEL}")
  if(NOT ZELDA3_SHOWN_VERSION)
    set(ZELDA3_SHOWN_VERSION "${PROJECT_VERSION}")
@@ -591,7 +654,7 @@ index 0000000..41bf480
 +    hid: 0x0004013000001d02
 +    ptm: 0x0004013000002202
 diff --git a/platform/3ds/source/platform_3ds.c b/platform/3ds/source/platform_3ds.c
-index 43711f2..eeaadab 100644
+index 43711f2..fad16d5 100644
 --- a/platform/3ds/source/platform_3ds.c
 +++ b/platform/3ds/source/platform_3ds.c
 @@ -38,6 +38,7 @@ u32 __stacksize__ = 512 * 1024;
@@ -610,8 +673,8 @@ index 43711f2..eeaadab 100644
 +// dialogue box is pushed toward the viewer, in screen pixels per eye with the
 +// console's 3D slider at maximum. The slider scales it; slider at 0 is flat.
 +static int g_stereo_depth = 4;
-+// INI [General] StereoLayers: 1 text, 2 + actors, 3 + background layers, 4 + tilt.
-+static int g_stereo_layers = 3;
++// INI [General] StereoLayers: 1 text, 2 diorama (safe), 3 diorama+ (solid scenery too).
++static int g_stereo_layers = 2;
  static bool g_display_mode_auto = true;
  static bool g_wide_edge_mode_auto = true;
  static bool g_display_mode_legacy_stretch;
@@ -633,7 +696,7 @@ index 43711f2..eeaadab 100644
 +    g_stereo_depth = depth < 0 ? 0 : depth > 8 ? 8 : depth;
 +  } else if (strcasecmp(key, "StereoLayers") == 0) {
 +    int layers = atoi(value);
-+    g_stereo_layers = layers < 1 ? 1 : layers > 4 ? 4 : layers;
++    g_stereo_layers = layers < 1 ? 1 : layers > 3 ? 3 : layers;
    } else if (strcasecmp(key, "CStickMode") == 0) {
      if (strcasecmp(value, "Disabled") == 0 ||
          strcasecmp(value, "Off") == 0) {
@@ -655,14 +718,14 @@ index 43711f2..eeaadab 100644
 +}
 +
 +void Platform3DS_SetStereoLayers(int layers) {
-+  g_stereo_layers = layers < 1 ? 1 : layers > 4 ? 4 : layers;
++  g_stereo_layers = layers < 1 ? 1 : layers > 3 ? 3 : layers;
 +  Platform3DS_LogRuntime("Stereo layers set: %d", g_stereo_layers);
 +}
 +
  enum Platform3DSCStickMode Platform3DS_GetCStickMode(void) {
    return g_cstick_mode;
  }
-@@ -1272,6 +1303,245 @@ static uint32_t TitleCreditColor(uint16_t value,int brightness) {
+@@ -1272,6 +1303,248 @@ static uint32_t TitleCreditColor(uint16_t value,int brightness) {
    return (r*brightness/15)<<16|(g*brightness/15)<<8|(b*brightness/15);
  }
  
@@ -676,9 +739,9 @@ index 43711f2..eeaadab 100644
 +// "3D LAYERS" setting. Old 3DS draws these frames on the CPU renderer.
 +extern bool SS_GetDialogueRect(int out[4]);
 +
-+enum { kStereoText = 1, kStereoActors, kStereoLayers, kStereoTilt };
-+enum { kClsBg1, kClsActor, kClsText, kClsCount };
-+enum { kStereoMaxRects = 760 };
++enum { kStereoText = 1, kStereoDiorama, kStereoDioramaPlus };
++enum { kClsSolid, kClsBg1, kClsActor, kClsText, kClsCount };  // back to front
++enum { kStereoMaxRects = 1400 };
 +
 +typedef struct { int16_t x0, x1, y0, y1; uint8_t cls; } StereoRect;
 +typedef struct {
@@ -704,13 +767,14 @@ index 43711f2..eeaadab 100644
 +// the next frame the engine renders, so the first frame is always flat.
 +static StereoPlan Stereo_Prepare(unsigned module) {
 +  StereoPlan plan = {0};
-+  plan.mode = g_stereo_layers < 1 ? 1 : g_stereo_layers > 4 ? 4 : g_stereo_layers;
++  plan.mode = g_stereo_layers < 1 ? 1 : g_stereo_layers > 3 ? 3 : g_stereo_layers;
 +  float depth = (float)g_stereo_depth * osGet3DSliderState();
 +  plan.dialogue = SS_GetDialogueRect(plan.rect);
 +  bool world = module == 7 || module == 9 || (module == 14 && g_zenv.ram[0x11] == 2);
 +  bool wanted = !g_stereo_unavailable && depth >= 0.5f && world &&
-+                (plan.dialogue || plan.mode >= kStereoActors);
++                (plan.dialogue || plan.mode >= kStereoDiorama);
 +  g_ppu_layer_plane_request = wanted;
++  g_ppu_layer_solid_request = wanted && plan.mode >= kStereoDioramaPlus;
 +  bool usable = wanted && g_ppu_layer_plane_valid && g_zenv.ppu->mode == 1 &&
 +                !g_zenv.ppu->forcedBlank;
 +  if (usable) {
@@ -727,6 +791,7 @@ index 43711f2..eeaadab 100644
 +    if (!g_top_right_target) {
 +      g_stereo_unavailable = true;  // no VRAM for a second eye: stay flat
 +      g_ppu_layer_plane_request = false;
++      g_ppu_layer_solid_request = false;
 +      Platform3DS_LogRuntime("Stereo 3D: cannot allocate right-eye target");
 +      plan.active = false;
 +    }
@@ -745,24 +810,23 @@ index 43711f2..eeaadab 100644
 +}
 +
 +// Sideways shift of a plane, in screen pixels, positive toward the viewer.
-+// cls < 0 is the ground (the whole frame).
++// The floor (cls < 0) never moves: everything else stands up from it.
 +static int Stereo_Shift(const StereoPlan *p, int cls, int row, int height) {
-+  float d = p->depth, ground = 0.0f, tilt = 0.0f;
-+  if (p->mode >= kStereoLayers) ground = -0.2f * d;
-+  if (p->mode >= kStereoTilt)
-+    tilt = 0.35f * d * (((float)row + 0.5f) / (float)height * 2.0f - 1.0f);
-+  ground += tilt;
++  (void)row; (void)height;
++  float d = p->depth;
 +  switch (cls) {
-+  case kClsBg1: return (int)lroundf(ground + 0.35f * d);
-+  case kClsActor: return (int)lroundf(ground + 0.6f * d);
-+  case kClsText: return (int)lroundf(d + (p->mode >= kStereoTilt ? 0.35f * d : 0.0f));
-+  default: return (int)lroundf(ground);
++  case kClsSolid: return (int)lroundf(0.3f * d);
++  case kClsBg1: return (int)lroundf(0.35f * d);
++  case kClsActor: return (int)lroundf(0.6f * d);
++  case kClsText: return (int)lroundf(d);
++  default: return 0;
 +  }
 +}
 +
 +static inline bool Stereo_Match(int cls, uint8_t id) {
 +  return cls == kClsActor ? id == kPpuPlaneObj :
-+         cls == kClsBg1 ? id == kPpuPlaneBg1 : id == kPpuPlaneBg3;
++         cls == kClsBg1 ? id == kPpuPlaneBg1 :
++         cls == kClsSolid ? id == kPpuPlaneSolid : id == kPpuPlaneBg3;
 +}
 +
 +// Cut one class's pixels out of the layer plane as rectangles: runs along a
@@ -807,11 +871,14 @@ index 43711f2..eeaadab 100644
 +
 +static void Stereo_BuildRects(const StereoPlan *p, int width, int height) {
 +  g_stereo_rect_count = 0;
-+  if (p->dialogue) Stereo_ScanClass(kClsText, width, height, p->rect, 520);
-+  if (p->mode >= kStereoActors) Stereo_ScanClass(kClsActor, width, height, p->rect, 240);
-+  if (p->mode >= kStereoLayers) {
++  if (p->dialogue) Stereo_ScanClass(kClsText, width, height, p->rect, 400);
++  if (p->mode >= kStereoDiorama) {
++    Stereo_ScanClass(kClsActor, width, height, p->rect, 300);
++    Stereo_ScanClass(kClsBg1, width, height, p->rect, 350);
++  }
++  if (p->mode >= kStereoDioramaPlus) {
 +    int budget = kStereoMaxRects - g_stereo_rect_count;
-+    if (budget > 0) Stereo_ScanClass(kClsBg1, width, height, p->rect, budget);
++    if (budget > 0) Stereo_ScanClass(kClsSolid, width, height, p->rect, budget);
 +  }
 +}
 +
@@ -856,8 +923,7 @@ index 43711f2..eeaadab 100644
 +    y = y1;
 +  }
 +  for (int pass = 0; pass < 2; pass++) {
-+    for (int cls = kClsBg1; cls < kClsCount; cls++) {
-+      if (pass == 0 && cls != kClsBg1 && cls != kClsActor && cls != kClsText) continue;
++    for (int cls = kClsSolid; cls < kClsCount; cls++) {
 +      for (int i = 0; i < g_stereo_rect_count; i++) {
 +        const StereoRect *r = &g_stereo_rects[i];
 +        if (r->cls != cls) continue;
@@ -908,7 +974,7 @@ index 43711f2..eeaadab 100644
  void Platform3DS_PresentTopFrame(const uint8_t *pixels, int pitch,
                                   int width, int height,
                                   int focus_x, int focus_y, unsigned module) {
-@@ -1282,6 +1552,7 @@ void Platform3DS_PresentTopFrame(const uint8_t *pixels, int pitch,
+@@ -1282,6 +1555,7 @@ void Platform3DS_PresentTopFrame(const uint8_t *pixels, int pitch,
      return;
  
    g_last_top_transfer_us = g_last_gpu_end_us = 0;
@@ -916,7 +982,7 @@ index 43711f2..eeaadab 100644
    uint64_t begin_start = svcGetSystemTick();
    bool began = C3D_FrameBegin(0);
    g_last_gpu_begin_us = (uint32_t)((svcGetSystemTick() - begin_start) * 1000000ull / SYSCLOCK_ARM11);
-@@ -1378,33 +1649,36 @@ void Platform3DS_PresentTopFrame(const uint8_t *pixels, int pitch,
+@@ -1378,33 +1652,36 @@ void Platform3DS_PresentTopFrame(const uint8_t *pixels, int pitch,
      FileMenu_DrawWide(width, height, module, FileMenu_TitleWidth(g_zenv.vram), DrawFileMenuRect, &menu);
    if (!menu_drawn && file_menu)
      menu_drawn = FileMenu_DrawBackground(width, height, DrawFileMenuRect, &menu);
