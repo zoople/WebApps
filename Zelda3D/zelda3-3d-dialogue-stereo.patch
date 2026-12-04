@@ -110,15 +110,22 @@ index 7687a58..ca91974 100644
  int PpuGetCurrentRenderScale(Ppu *ppu, uint32_t render_flags);
  
 diff --git a/engine/src/config.c b/engine/src/config.c
-index b90b6d3..357fbbd 100644
+index b90b6d3..c361dd9 100644
 --- a/engine/src/config.c
 +++ b/engine/src/config.c
-@@ -523,6 +523,8 @@ static bool HandleIniConfig(int section, const char *key, char *value) {
+@@ -523,6 +523,15 @@ static bool HandleIniConfig(int section, const char *key, char *value) {
      } else if (StringEqualsNoCase(key, "DisplayMode") ||
                 StringEqualsNoCase(key, "WideMode") ||
                 StringEqualsNoCase(key, "WideZoom") ||
 +               StringEqualsNoCase(key, "DialogueDepth") ||
 +               StringEqualsNoCase(key, "StereoLayers") ||
++               StringEqualsNoCase(key, "StereoFloor") ||
++               StringEqualsNoCase(key, "StereoScenery") ||
++               StringEqualsNoCase(key, "StereoOverlay") ||
++               StringEqualsNoCase(key, "StereoActors") ||
++               StringEqualsNoCase(key, "StereoText") ||
++               StringEqualsNoCase(key, "DialogueDim") ||
++               StringEqualsNoCase(key, "DangerFlash") ||
                 StringEqualsNoCase(key, "CStickMode") ||
                 StringEqualsNoCase(key, "CStickTurboMultiplier") ||
                 StringEqualsNoCase(key, "ShowFps")) {
@@ -162,7 +169,7 @@ index e805de3..1304a21 100644
    if (overworld_map_flags == 0) {
      int j = -(link_y_coord_spexit >> 4) + M7Y_copy + (link_y_coord_spexit >> 3 & 1) - 0xc0;
 diff --git a/engine/src/platform/linux/second_screen_sdl.c b/engine/src/platform/linux/second_screen_sdl.c
-index 2887b42..3995a45 100644
+index 2887b42..311b49e 100644
 --- a/engine/src/platform/linux/second_screen_sdl.c
 +++ b/engine/src/platform/linux/second_screen_sdl.c
 @@ -88,6 +88,7 @@ bool SS_RenderGlyphSheet(uint32_t *px);
@@ -194,16 +201,26 @@ index 2887b42..3995a45 100644
  static const int kDungeonBoss[14]    = {15, 15, 200, 51, 32, 6, 90, 144, 41, 222, 7, 172, 164, 13};
  static const int kDungeonBossPos[14] = {   // x<<8|y of the skull inside its room (kDungMap_Tab37)
    -1, -1, 0x808, 8, 0, 8, 0x808, 8, 0x808, 0x800, 0x404, 0x808, 8, 8,
-@@ -249,7 +236,7 @@ static RectFS update_release_r, update_prev_r, update_next_r;
+@@ -249,7 +236,8 @@ static RectFS update_release_r, update_prev_r, update_next_r;
  static RectFS update_back_r, update_channel_r, update_action_r;
  static RectFS settings_row_r[5], language_chip_r, remap_row_r[6], remap_back_r;
  static RectFS remap_page_r;
 -static RectFS screen_row_r[4], screen_back_r;
-+static RectFS screen_row_r[6], screen_back_r;
++static RectFS screen_row_r[6], screen_back_r, stereo_minus_r[6], stereo_plus_r[6];
++static int screen_page;  // 0 screen, 1 3D settings, 2 advanced 3D
  static RectFS cinema_back_r;
  static RectFS developer_row_r[6], developer_back_r, developer_tests_r;
  // Test scenarios: the developer menu's list, opened with Start or its chip.
-@@ -744,16 +731,19 @@ static void draw_overworld(RectFS r, int link_x, int link_y, int area) {
+@@ -290,7 +278,7 @@ static int qol_selected,qol_first;
+ static RectFS qol_back,qol_up,qol_down,qol_yes,qol_no,qol_toggle;
+ static SDL_Texture *tex_menu_purple;
+ 
+-static RectFS gameplay_row_r[5], gameplay_back_r;
++static RectFS gameplay_row_r[6], gameplay_back_r;
+ static bool developer_mode;
+ static bool developer_overlay_mode;
+ static bool load_confirm_mode;
+@@ -744,16 +732,19 @@ static void draw_overworld(RectFS r, int link_x, int link_y, int area) {
    SDL_FRect dst = {ox, oy, 512 * scale, 512 * scale};
    SDL_RenderCopyF(ss_r, map, NULL, &dst);
  
@@ -231,38 +248,99 @@ index 2887b42..3995a45 100644
    }
  
    // The mirror return point uses the same projection and clipping as Link.
-@@ -1355,17 +1345,33 @@ static void draw_screen_panel(RectFS r) {
- #else
-   wide = SS_IsWidescreen();
+@@ -1341,7 +1332,75 @@ static const char *wide_zoom_label(void) {
  #endif
--  const char *labels[4] = {
-+  // Dialogue 3D experiment: tap to step the depth 0 (off) .. 8. Plain English
-+  // on purpose; this build is a test.
-+  char depth_text[8] = "OFF";
+ }
+ 
++// A row with a - and a + button either side of its value.
++static void draw_stepper(RectFS *row, RectFS *minus, RectFS *plus, const char *label,
++                         const char *value) {
++  draw_settings_row(row, false);
++  int sc = (int)ui_text_scale(4 * u);
++  float pad = 16 * u, bw = row->h * 1.1f, vw = 60 * u;
++  draw_text(label, row->x + pad, UiFontCenteredY(label, sc, (int)lroundf(row->y), (int)lroundf(row->h)), sc);
++  *plus = (RectFS){row->x + row->w - bw - 4 * u, row->y, bw + 4 * u, row->h};
++  *minus = (RectFS){plus->x - vw - bw, row->y, bw, row->h};
++  draw_text(value, (int)lroundf(minus->x + bw + (vw - text_width(value, sc)) / 2),
++            UiFontCenteredY(value, sc, (int)lroundf(row->y), (int)lroundf(row->h)), sc);
++  int ay = (int)lroundf(row->y + (row->h - 18) / 2);
++  int lx = (int)lroundf(minus->x + (bw - 10) / 2), rx = (int)lroundf(plus->x + (plus->w - 10) / 2);
++  for (int yy = 0; yy < 9; yy++) {
++    int w = 5 - abs(yy - 4);
++    fill_rect(lx + 2 * abs(yy - 4), ay + 2 * yy, 2 * w, 2, COL(255, 255, 255));
++    fill_rect(rx, ay + 2 * yy, 2 * w, 2, COL(255, 255, 255));
++  }
++}
++
++static void format_part(char *out, size_t n, int v) {
++  if (v == 0) snprintf(out, n, "0");
++  else snprintf(out, n, "%+d", v);
++}
++
++// Settings > Screen > 3D: page 1 is the everyday controls, page 2 the advanced
++// per-plane lift.
++static void draw_stereo_panel(RectFS r) {
++  draw_panel_header(r, screen_page == 2 ? "3D ADVANCED" : "3D SETTINGS", &screen_back_r);
++  for (int i = 0; i < 6; i++) screen_row_r[i] = stereo_minus_r[i] = stereo_plus_r[i] = (RectFS){0};
++  if (screen_page == 2) {
++    static const char *const kPartNames[5] = {"FLOOR", "SCENERY", "OVERLAY", "ACTORS", "TEXT"};
++    for (int i = 0; i < 5; i++) {
++      char v[8] = "0";
++#if defined(__3DS__) || defined(ZELDA3_TEST_NATIVE_MENUS)
++      format_part(v, sizeof(v), Platform3DS_GetStereoPart(i));
++#endif
++      screen_row_r[i] = settings_option_row(r, i, 6);
++      draw_stepper(&screen_row_r[i], &stereo_minus_r[i], &stereo_plus_r[i], kPartNames[i], v);
++    }
++    screen_row_r[5] = settings_option_row(r, 5, 6);
++    draw_option(&screen_row_r[5], "RESET", "");
++    return;
++  }
++  char depth_text[8] = "OFF", dim_text[8] = "OFF";
++  const char *layer_text = "DIORAMA";
 +#if defined(__3DS__) || defined(ZELDA3_TEST_NATIVE_MENUS)
 +  if (Platform3DS_GetStereoDepth() > 0)
 +    snprintf(depth_text, sizeof(depth_text), "%d", Platform3DS_GetStereoDepth());
-+#endif
-+  const char *layer_text = "LAYERS";
-+#if defined(__3DS__) || defined(ZELDA3_TEST_NATIVE_MENUS)
 +  switch (Platform3DS_GetStereoLayers()) {
 +  case 1: layer_text = "TEXT"; break;
 +  case 2: layer_text = "DIORAMA"; break;
 +  default: layer_text = "DIORAMA+"; break;
 +  }
++  if (Platform3DS_GetDialogueDim() > 0)
++    snprintf(dim_text, sizeof(dim_text), "%d%%", Platform3DS_GetDialogueDim() * 10);
 +#endif
-+  const char *labels[6] = {
++  screen_row_r[0] = settings_option_row(r, 0, 6);
++  draw_option(&screen_row_r[0], "3D DEPTH", depth_text);
++  screen_row_r[1] = settings_option_row(r, 1, 6);
++  draw_option(&screen_row_r[1], "3D LAYERS", layer_text);
++  screen_row_r[2] = settings_option_row(r, 2, 6);
++  draw_stepper(&screen_row_r[2], &stereo_minus_r[2], &stereo_plus_r[2], "TEXT BACKDROP", dim_text);
++  screen_row_r[3] = settings_option_row(r, 3, 6);
++  draw_option(&screen_row_r[3], "ADVANCED", ">");
++}
++
+ static void draw_screen_panel(RectFS r) {
++  if (screen_page > 0) { draw_stereo_panel(r); return; }
+   draw_panel_header(r, UI_Text(kUi_Screen), &screen_back_r);
+   const char *edge_value = UI_Text(kUi_FixedCamera);
+ #if defined(__3DS__) || defined(ZELDA3_TEST_NATIVE_MENUS)
+@@ -1355,17 +1414,18 @@ static void draw_screen_panel(RectFS r) {
+ #else
+   wide = SS_IsWidescreen();
+ #endif
+-  const char *labels[4] = {
++  const char *labels[5] = {
      UI_Text(kUi_DisplayMode), UI_Text(kUi_EdgeMode), UI_Text(kUi_Zoom), UI_Text(kUi_TopHud),
-+    "3D DEPTH", "3D LAYERS",
++    "3D SETTINGS",
    };
 -  const char *values[4] = {
-+  const char *values[6] = {
++  const char *values[5] = {
      display_mode_label(), edge_value, wide_zoom_label(),
 -    hud_hidden ? UI_Text(kUi_Off) : UI_Text(kUi_On),
-+    hud_hidden ? UI_Text(kUi_Off) : UI_Text(kUi_On), depth_text, layer_text,
++    hud_hidden ? UI_Text(kUi_Off) : UI_Text(kUi_On), "",
    };
 -  int rows = wide ? 4 : 3;
-+  int rows = wide ? 6 : 5;
++  int rows = wide ? 5 : 4;
    screen_row_r[2] = (RectFS){0};
    for (int visible = 0; visible < rows; visible++) {
 -    int item = !wide && visible == 2 ? 3 : visible;
@@ -270,7 +348,30 @@ index 2887b42..3995a45 100644
      RectFS *row = &screen_row_r[item];
      *row=settings_option_row(r,visible,rows);
      draw_option(row, labels[item], values[item]);
-@@ -2401,6 +2407,7 @@ typedef struct BottomCriticalState {
+@@ -1943,13 +2003,18 @@ static void draw_gameplay_panel(RectFS r) {
+   int c = Platform3DS_GetTurboControl();
+   control = c == kTurboControlZL ? "ZL" : c == kTurboControlCStick ? "C-STICK" : UI_Text(kUi_XHold);
+   autosave = UI_Text(Platform3DS_GetAutosave() ? kUi_On : kUi_Off);
++#endif
++  const char *danger = "OFF";
++#if defined(__3DS__) || defined(ZELDA3_TEST_NATIVE_MENUS)
++  { int dl = Platform3DS_GetDangerLevel(); danger = dl <= 0 ? "OFF" : dl == 1 ? "LOW" : dl == 2 ? "MEDIUM" : "HIGH"; }
+ #endif
+   const char *labels[] = { UI_Text(kUi_TurboSpeed), UI_Text(kUi_TurboControl),
+-                           UI_Text(kUi_Autosave),UI_Text(kUi_Randomizer),UI_Text(kUi_QolTitle) };
+-  const char *values[] = { speed,control,autosave,"","" };
+-  for (int i = 0; i < 5; i++) {
++                           UI_Text(kUi_Autosave),UI_Text(kUi_Randomizer),UI_Text(kUi_QolTitle),
++                           "DANGER FLASH" };
++  const char *values[] = { speed,control,autosave,"","",danger };
++  for (int i = 0; i < 6; i++) {
+     RectFS *row = &gameplay_row_r[i];
+-    *row=settings_option_row(r,i,5);draw_option(row,labels[i],values[i]);
++    *row=settings_option_row(r,i,6);draw_option(row,labels[i],values[i]);
+   }
+ }
+ 
+@@ -2401,6 +2466,7 @@ typedef struct BottomCriticalState {
    int portal_x, portal_y;
  } BottomCriticalState;
  
@@ -278,7 +379,7 @@ index 2887b42..3995a45 100644
  static void request_bottom_redraw_on_state_change(void) {
    static bool initialized;
    static BottomCriticalState previous;
-@@ -2441,12 +2448,17 @@ static void request_bottom_redraw_on_state_change(void) {
+@@ -2441,12 +2507,17 @@ static void request_bottom_redraw_on_state_change(void) {
      }
    }
  
@@ -297,7 +398,7 @@ index 2887b42..3995a45 100644
       current.portal_x != previous.portal_x || current.portal_y != previous.portal_y ||
       (!ss_is_new_3ds &&
        current.inventory_hash != previous.inventory_hash));
-@@ -2484,7 +2496,7 @@ static void request_bottom_redraw_on_state_change(void) {
+@@ -2484,7 +2555,7 @@ static void request_bottom_redraw_on_state_change(void) {
    initialized = true;
    if (full_changed || (ss_is_new_3ds && hud_changed))
      request_bottom_redraw(kBottomRedrawFull);
@@ -306,31 +407,102 @@ index 2887b42..3995a45 100644
      request_bottom_redraw(kBottomRedrawHud);
      prioritize_bottom_hud();
    }
-@@ -2869,6 +2881,22 @@ settings_tap:
-                      zoom_index == 2 ? "1.5x" :
+@@ -2802,6 +2873,14 @@ settings_tap:
+         bool enabled = !Platform3DS_GetAutosave();
+         Platform3DS_SetAutosave(enabled);
+         update_ini("[General]", "Autosave", enabled ? "1" : "0");
++#endif
++      } else if (in_rect(&gameplay_row_r[5], x, y)) {
++#ifdef __3DS__
++        int level = (Platform3DS_GetDangerLevel() + 1) % 4;
++        Platform3DS_SetDangerLevel(level);
++        char level_value[4];
++        snprintf(level_value, sizeof(level_value), "%d", level);
++        update_ini("[General]", "DangerFlash", level_value);
+ #endif
+       } else if (in_rect(&gameplay_row_r[4], x, y)) {
+         gameplay_mode=false;qol_mode=true;qol_confirm=qol_error=false;qol_select(0);qol_first=0;
+@@ -2818,6 +2897,61 @@ settings_tap:
+           randomizer_seed=SDL_GetPerformanceCounter()%1000000000ull;
+         }
+       }
++    } else if (screen_mode && screen_page > 0) {
++      if (in_rect(&screen_back_r, x, y)) {
++        screen_page--;
++      } else if (screen_page == 1) {
++        if (in_rect(&screen_row_r[0], x, y)) {
++#ifdef __3DS__
++          int depth = (Platform3DS_GetStereoDepth() + 1) % 9;
++          Platform3DS_SetStereoDepth(depth);
++          char depth_value[4];
++          snprintf(depth_value, sizeof(depth_value), "%d", depth);
++          update_ini("[General]", "DialogueDepth", depth_value);
++#endif
++        } else if (in_rect(&screen_row_r[1], x, y)) {
++#ifdef __3DS__
++          int layers = Platform3DS_GetStereoLayers() % 3 + 1;
++          Platform3DS_SetStereoLayers(layers);
++          char layer_value[4];
++          snprintf(layer_value, sizeof(layer_value), "%d", layers);
++          update_ini("[General]", "StereoLayers", layer_value);
++#endif
++        } else if (in_rect(&stereo_minus_r[2], x, y) || in_rect(&stereo_plus_r[2], x, y)) {
++#ifdef __3DS__
++          int dim = Platform3DS_GetDialogueDim() + (in_rect(&stereo_plus_r[2], x, y) ? 1 : -1);
++          Platform3DS_SetDialogueDim(dim);
++          char dim_value[4];
++          snprintf(dim_value, sizeof(dim_value), "%d", Platform3DS_GetDialogueDim());
++          update_ini("[General]", "DialogueDim", dim_value);
++#endif
++        } else if (in_rect(&screen_row_r[3], x, y)) {
++          screen_page = 2;
++        }
++      } else {
++        static const char *const kPartKeys[5] = {"StereoFloor", "StereoScenery", "StereoOverlay",
++                                                 "StereoActors", "StereoText"};
++        for (int i = 0; i < 5; i++) {
++          bool down = in_rect(&stereo_minus_r[i], x, y), up = in_rect(&stereo_plus_r[i], x, y);
++          if (!down && !up) continue;
++#ifdef __3DS__
++          Platform3DS_SetStereoPart(i, Platform3DS_GetStereoPart(i) + (up ? 1 : -1));
++          char part_value[8];
++          snprintf(part_value, sizeof(part_value), "%d", Platform3DS_GetStereoPart(i));
++          update_ini("[General]", kPartKeys[i], part_value);
++#endif
++        }
++        if (in_rect(&screen_row_r[5], x, y)) {
++#ifdef __3DS__
++          for (int i = 0; i < 5; i++) {
++            Platform3DS_SetStereoPart(i, Platform3DS_GetStereoPartDefault(i));
++            char part_value[8];
++            snprintf(part_value, sizeof(part_value), "%d", Platform3DS_GetStereoPart(i));
++            update_ini("[General]", kPartKeys[i], part_value);
++          }
++#endif
++        }
++      }
+     } else if (screen_mode) {
+       if (in_rect(&screen_back_r, x, y)) {
+         screen_mode = false;
+@@ -2870,6 +3004,8 @@ settings_tap:
                       zoom_index == 3 ? "2x" : "2.5x");
          }
-+#endif
-+      } else if (in_rect(&screen_row_r[5], x, y)) {
-+#ifdef __3DS__
-+        int layers = Platform3DS_GetStereoLayers() % 3 + 1;
-+        Platform3DS_SetStereoLayers(layers);
-+        char layer_value[4];
-+        snprintf(layer_value, sizeof(layer_value), "%d", layers);
-+        update_ini("[General]", "StereoLayers", layer_value);
-+#endif
-+      } else if (in_rect(&screen_row_r[4], x, y)) {
-+#ifdef __3DS__
-+        int depth = (Platform3DS_GetStereoDepth() + 1) % 9;
-+        Platform3DS_SetStereoDepth(depth);
-+        char depth_value[4];
-+        snprintf(depth_value, sizeof(depth_value), "%d", depth);
-+        update_ini("[General]", "DialogueDepth", depth_value);
  #endif
++      } else if (in_rect(&screen_row_r[4], x, y)) {
++        screen_page = 1;
        } else if (in_rect(&screen_row_r[3], x, y)) {
          bool hide = !SS_IsHudHidden();
+         SS_SetHudHidden(hide);
+@@ -2930,6 +3066,7 @@ settings_tap:
+ #endif
+       } else if (in_rect(&settings_row_r[0], x, y)) {
+         screen_mode = true;
++        screen_page = 0;
+       } else if (in_rect(&settings_row_r[1], x, y)) {
+         gameplay_mode = true;
+       } else if (in_rect(&settings_row_r[2], x, y)) {
 diff --git a/engine/src/second_screen.c b/engine/src/second_screen.c
-index bd1e4c3..114f013 100644
+index bd1e4c3..cd3fce9 100644
 --- a/engine/src/second_screen.c
 +++ b/engine/src/second_screen.c
 @@ -9,6 +9,7 @@
@@ -341,7 +513,7 @@ index bd1e4c3..114f013 100644
  #include "assets.h"
  #include "load_gfx.h"
  #include "messaging.h"
-@@ -43,6 +44,56 @@ int SS_GetModule(void) {
+@@ -43,6 +44,67 @@ int SS_GetModule(void) {
  
  bool SS_IsIndoors(void) { return player_is_indoors != 0; }
  
@@ -351,6 +523,17 @@ index bd1e4c3..114f013 100644
 +// it counts only once all four border corners are in VRAM, so the presenter
 +// never lifts a patch of plain scenery while the border is still being drawn.
 +// out = {x, y, w, h}.
++// Red low-health vignette strength 0..255 (0: not in danger). Same threshold as
++// the low-health beep; the pulse peaks on each beep and fades until the next.
++int SS_DangerPulse(void) {
++  if (main_module_index != 7 && main_module_index != 9 && main_module_index != 14) return 0;
++  if (link_health_capacity == 0) return 0;
++  unsigned idx = link_health_capacity >> 3;
++  unsigned limit = idx < 8 ? 9 : idx < 15 ? 17 : 25;
++  if (link_health_current >= limit) return 0;
++  return 60 + 195 * (link_lowlife_countdown_timer_beep & 31) / 31;
++}
++
 +// Stereo 3D: is the 8x8 tile under a BG2 pixel solid scenery (walls, shrubs,
 +// pews, chests, rocks, signs)? Outdoors the game's attribute table is indexed by
 +// the tile's character; indoors it is a per-room map.
@@ -423,7 +606,7 @@ index f7e1c4b..6047021 100644
    if (gpu_candidate) {
      // The GPU consumes register/tile/OAM state; do not rasterize or rebuild
 diff --git a/platform/3ds/CMakeLists.txt b/platform/3ds/CMakeLists.txt
-index f28ce29..a1a5caf 100644
+index f28ce29..6d9ae38 100644
 --- a/platform/3ds/CMakeLists.txt
 +++ b/platform/3ds/CMakeLists.txt
 @@ -63,7 +63,9 @@ target_include_directories(zelda3-3ds PRIVATE
@@ -433,7 +616,7 @@ index f28ce29..a1a5caf 100644
 -set(ZELDA3_VERSION_LABEL "" CACHE STRING "Version shown by the game (empty: the project version)")
 +# This is the dialogue-3D test build: it carries its own label so it is never
 +# mistaken for the regular app.
-+set(ZELDA3_VERSION_LABEL "4.2-3D2" CACHE STRING "Version shown by the game (empty: the project version)")
++set(ZELDA3_VERSION_LABEL "4.2-3D3" CACHE STRING "Version shown by the game (empty: the project version)")
  set(ZELDA3_SHOWN_VERSION "${ZELDA3_VERSION_LABEL}")
  if(NOT ZELDA3_SHOWN_VERSION)
    set(ZELDA3_SHOWN_VERSION "${PROJECT_VERSION}")
@@ -654,7 +837,7 @@ index 0000000..41bf480
 +    hid: 0x0004013000001d02
 +    ptm: 0x0004013000002202
 diff --git a/platform/3ds/source/platform_3ds.c b/platform/3ds/source/platform_3ds.c
-index 43711f2..fad16d5 100644
+index 43711f2..9b4702f 100644
 --- a/platform/3ds/source/platform_3ds.c
 +++ b/platform/3ds/source/platform_3ds.c
 @@ -38,6 +38,7 @@ u32 __stacksize__ = 512 * 1024;
@@ -665,7 +848,7 @@ index 43711f2..fad16d5 100644
  #include "quality_of_life.h"
  #include "setup_audio_assets.h"
  #include "features.h"
-@@ -78,6 +79,12 @@ static enum Platform3DSDisplayMode g_display_mode =
+@@ -78,6 +79,18 @@ static enum Platform3DSDisplayMode g_display_mode =
  static enum Platform3DSWideEdgeMode g_wide_edge_mode =
    kPlatform3DSWideEdgeStandard;
  static int g_wide_zoom_index;
@@ -675,10 +858,16 @@ index 43711f2..fad16d5 100644
 +static int g_stereo_depth = 4;
 +// INI [General] StereoLayers: 1 text, 2 diorama (safe), 3 diorama+ (solid scenery too).
 +static int g_stereo_layers = 2;
++// Per-plane lift in tenths of the depth setting: floor, scenery, overlay,
++// actors, text. Negative sinks the plane away from the viewer.
++static const int kStereoPartDefault[5] = {0, 3, 4, 6, 10};
++static int g_stereo_part[5] = {0, 3, 4, 6, 10};
++static int g_dialogue_dim = 6;  // black backdrop behind dialogue text, 0..10 tenths
++static int g_danger_level = 2;  // red low-health vignette: 0 off .. 3 strong
  static bool g_display_mode_auto = true;
  static bool g_wide_edge_mode_auto = true;
  static bool g_display_mode_legacy_stretch;
-@@ -223,7 +230,7 @@ static unsigned g_setup_intro_next;
+@@ -223,7 +236,7 @@ static unsigned g_setup_intro_next;
  enum {
    kTopTextureWidth = 512,
    kTopTextureHeight = 256,
@@ -687,20 +876,36 @@ index 43711f2..fad16d5 100644
    kC2DFlushWindowSize = 128 * 1024,
  };
  
-@@ -523,6 +530,12 @@ static void LoadRuntimeSetting(const char *key, const char *value) {
+@@ -523,6 +536,28 @@ static void LoadRuntimeSetting(const char *key, const char *value) {
      else if (strcasecmp(value, "2.5") == 0 || strcasecmp(value, "2.5x") == 0)
        zoom_index = 4;
      g_wide_zoom_index = zoom_index;
 +  } else if (strcasecmp(key, "DialogueDepth") == 0) {
 +    int depth = atoi(value);
 +    g_stereo_depth = depth < 0 ? 0 : depth > 8 ? 8 : depth;
++  } else if (strcasecmp(key, "StereoFloor") == 0 || strcasecmp(key, "StereoScenery") == 0 ||
++             strcasecmp(key, "StereoOverlay") == 0 || strcasecmp(key, "StereoActors") == 0 ||
++             strcasecmp(key, "StereoText") == 0) {
++    static const char *const kNames[5] = {"StereoFloor", "StereoScenery", "StereoOverlay",
++                                          "StereoActors", "StereoText"};
++    for (int i = 0; i < 5; i++)
++      if (strcasecmp(key, kNames[i]) == 0) {
++        int v = atoi(value);
++        g_stereo_part[i] = v < -10 ? -10 : v > 15 ? 15 : v;
++      }
++  } else if (strcasecmp(key, "DialogueDim") == 0) {
++    int v = atoi(value);
++    g_dialogue_dim = v < 0 ? 0 : v > 10 ? 10 : v;
++  } else if (strcasecmp(key, "DangerFlash") == 0) {
++    int v = atoi(value);
++    g_danger_level = v < 0 ? 0 : v > 3 ? 3 : v;
 +  } else if (strcasecmp(key, "StereoLayers") == 0) {
 +    int layers = atoi(value);
 +    g_stereo_layers = layers < 1 ? 1 : layers > 3 ? 3 : layers;
    } else if (strcasecmp(key, "CStickMode") == 0) {
      if (strcasecmp(value, "Disabled") == 0 ||
          strcasecmp(value, "Off") == 0) {
-@@ -659,6 +672,24 @@ void Platform3DS_SetWideZoomIndex(int zoom_index) {
+@@ -659,6 +694,42 @@ void Platform3DS_SetWideZoomIndex(int zoom_index) {
    Platform3DS_LogRuntime("Wide zoom set: %d", g_wide_zoom_index);
  }
  
@@ -712,6 +917,24 @@ index 43711f2..fad16d5 100644
 +  g_stereo_depth = depth < 0 ? 0 : depth > 8 ? 8 : depth;
 +  Platform3DS_LogRuntime("Dialogue 3D depth set: %d", g_stereo_depth);
 +}
++
++int Platform3DS_GetStereoPart(int part) {
++  return part >= 0 && part < 5 ? g_stereo_part[part] : 0;
++}
++
++int Platform3DS_GetStereoPartDefault(int part) {
++  return part >= 0 && part < 5 ? kStereoPartDefault[part] : 0;
++}
++
++void Platform3DS_SetStereoPart(int part, int value) {
++  if (part < 0 || part >= 5) return;
++  g_stereo_part[part] = value < -10 ? -10 : value > 15 ? 15 : value;
++}
++
++int Platform3DS_GetDialogueDim(void) { return g_dialogue_dim; }
++void Platform3DS_SetDialogueDim(int v) { g_dialogue_dim = v < 0 ? 0 : v > 10 ? 10 : v; }
++int Platform3DS_GetDangerLevel(void) { return g_danger_level; }
++void Platform3DS_SetDangerLevel(int v) { g_danger_level = v < 0 ? 0 : v > 3 ? 3 : v; }
 +
 +int Platform3DS_GetStereoLayers(void) {
 +  return g_stereo_layers;
@@ -725,7 +948,7 @@ index 43711f2..fad16d5 100644
  enum Platform3DSCStickMode Platform3DS_GetCStickMode(void) {
    return g_cstick_mode;
  }
-@@ -1272,6 +1303,248 @@ static uint32_t TitleCreditColor(uint16_t value,int brightness) {
+@@ -1272,6 +1343,300 @@ static uint32_t TitleCreditColor(uint16_t value,int brightness) {
    return (r*brightness/15)<<16|(g*brightness/15)<<8|(b*brightness/15);
  }
  
@@ -745,7 +968,8 @@ index 43711f2..fad16d5 100644
 +
 +typedef struct { int16_t x0, x1, y0, y1; uint8_t cls; } StereoRect;
 +typedef struct {
-+  bool active, dialogue;
++  bool active, dialogue, layered;
++  int dim;           // backdrop alpha 0..255 (0: none)
 +  float depth;       // slider-scaled, eased, 0..8
 +  int mode, rect[4]; // layers setting, dialogue box (image pixels)
 +} StereoPlan;
@@ -770,30 +994,34 @@ index 43711f2..fad16d5 100644
 +  plan.mode = g_stereo_layers < 1 ? 1 : g_stereo_layers > 3 ? 3 : g_stereo_layers;
 +  float depth = (float)g_stereo_depth * osGet3DSliderState();
 +  plan.dialogue = SS_GetDialogueRect(plan.rect);
++  bool dim_on = plan.dialogue && g_dialogue_dim > 0;
 +  bool world = module == 7 || module == 9 || (module == 14 && g_zenv.ram[0x11] == 2);
-+  bool wanted = !g_stereo_unavailable && depth >= 0.5f && world &&
++  bool want3d = !g_stereo_unavailable && depth >= 0.5f && world &&
 +                (plan.dialogue || plan.mode >= kStereoDiorama);
++  bool wanted = want3d || dim_on;
 +  g_ppu_layer_plane_request = wanted;
-+  g_ppu_layer_solid_request = wanted && plan.mode >= kStereoDioramaPlus;
++  g_ppu_layer_solid_request = want3d && plan.mode >= kStereoDioramaPlus;
 +  bool usable = wanted && g_ppu_layer_plane_valid && g_zenv.ppu->mode == 1 &&
 +                !g_zenv.ppu->forcedBlank;
-+  if (usable) {
++  if (usable && want3d) {
 +    if (g_stereo_frames < 8) g_stereo_frames++;  // ease in over eight frames
 +  } else {
 +    g_stereo_frames = 0;
 +  }
-+  plan.depth = depth * (float)g_stereo_frames / 8.0f;
-+  plan.active = usable && plan.depth >= 0.5f;
++  plan.depth = want3d ? depth * (float)g_stereo_frames / 8.0f : 0.0f;
++  plan.active = usable && want3d && plan.depth >= 0.5f;
++  plan.layered = usable && (plan.active || dim_on);
++  plan.dim = dim_on ? g_dialogue_dim * 255 / 10 : 0;
 +
 +  if (plan.active && !g_top_right_target) {
 +    g_top_right_target = C3D_RenderTargetCreate(
 +      GSP_SCREEN_WIDTH, GSP_SCREEN_HEIGHT_TOP, GPU_RB_RGB565, -1);
 +    if (!g_top_right_target) {
 +      g_stereo_unavailable = true;  // no VRAM for a second eye: stay flat
-+      g_ppu_layer_plane_request = false;
 +      g_ppu_layer_solid_request = false;
 +      Platform3DS_LogRuntime("Stereo 3D: cannot allocate right-eye target");
 +      plan.active = false;
++      plan.layered = usable && dim_on;
 +    }
 +  }
 +  if (plan.active != g_stereo_linked) {
@@ -810,17 +1038,12 @@ index 43711f2..fad16d5 100644
 +}
 +
 +// Sideways shift of a plane, in screen pixels, positive toward the viewer.
-+// The floor (cls < 0) never moves: everything else stands up from it.
++// cls < 0 is the floor; the rest are set in Settings > Screen > 3D > Advanced.
 +static int Stereo_Shift(const StereoPlan *p, int cls, int row, int height) {
 +  (void)row; (void)height;
-+  float d = p->depth;
-+  switch (cls) {
-+  case kClsSolid: return (int)lroundf(0.3f * d);
-+  case kClsBg1: return (int)lroundf(0.35f * d);
-+  case kClsActor: return (int)lroundf(0.6f * d);
-+  case kClsText: return (int)lroundf(d);
-+  default: return 0;
-+  }
++  int part = cls == kClsSolid ? 1 : cls == kClsBg1 ? 2 : cls == kClsActor ? 3 :
++             cls == kClsText ? 4 : 0;
++  return (int)lroundf((float)g_stereo_part[part] * 0.1f * p->depth);
 +}
 +
 +static inline bool Stereo_Match(int cls, uint8_t id) {
@@ -872,11 +1095,11 @@ index 43711f2..fad16d5 100644
 +static void Stereo_BuildRects(const StereoPlan *p, int width, int height) {
 +  g_stereo_rect_count = 0;
 +  if (p->dialogue) Stereo_ScanClass(kClsText, width, height, p->rect, 400);
-+  if (p->mode >= kStereoDiorama) {
++  if (p->active && p->mode >= kStereoDiorama) {
 +    Stereo_ScanClass(kClsActor, width, height, p->rect, 300);
 +    Stereo_ScanClass(kClsBg1, width, height, p->rect, 350);
 +  }
-+  if (p->mode >= kStereoDioramaPlus) {
++  if (p->active && p->mode >= kStereoDioramaPlus) {
 +    int budget = kStereoMaxRects - g_stereo_rect_count;
 +    if (budget > 0) Stereo_ScanClass(kClsSolid, width, height, p->rect, budget);
 +  }
@@ -904,6 +1127,28 @@ index 43711f2..fad16d5 100644
 +                  (float)dest_w * scale_x / (float)cw, scale_y);
 +}
 +
++// Semi-transparent black sheet behind the dialogue text, lifted with the text.
++static void Stereo_DrawDim(const StereoPlan *p, int eye, const C2D_DrawParams *base,
++                           float scale_x, float scale_y, int width, int height) {
++  int x0 = p->rect[0] < 0 ? 0 : p->rect[0], y0 = p->rect[1] < 0 ? 0 : p->rect[1];
++  int x1 = p->rect[0] + p->rect[2], y1 = p->rect[1] + p->rect[3];
++  if (x1 > width) x1 = width;
++  if (y1 > height) y1 = height;
++  if (x1 <= x0 || y1 <= y0 || p->dim <= 0) return;
++  int shift = eye * Stereo_Shift(p, kClsText, 0, height);
++  C2D_Flush();
++  C2D_DrawRectSolid(base->pos.x + (float)x0 * scale_x + (float)shift,
++                    base->pos.y + (float)y0 * scale_y, 0.0f,
++                    (float)(x1 - x0) * scale_x, (float)(y1 - y0) * scale_y,
++                    C2D_Color32(0, 0, 0, (u8)p->dim));
++  C3D_TexEnv *env = C3D_GetTexEnv(0);
++  C3D_TexEnvInit(env);
++  C3D_TexEnvSrc(env, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
++  C3D_TexEnvFunc(env, C3D_Both, GPU_REPLACE);
++  for (int i = 1; i < 6; i++) C3D_TexEnvInit(C3D_GetTexEnv(i));
++  C2D_Flush();
++}
++
 +// Draw the whole top screen for one eye (eye = +1 left, -1 right). Draw order:
 +// the ground in bands, the holes under every lifted layer, then the lifted
 +// layers back to front. The ground's own shift is a "row band": the rows that
@@ -924,6 +1169,10 @@ index 43711f2..fad16d5 100644
 +  }
 +  for (int pass = 0; pass < 2; pass++) {
 +    for (int cls = kClsSolid; cls < kClsCount; cls++) {
++      if (pass == 1 && cls == kClsText && p->dialogue && p->dim > 0) {
++        Stereo_DrawDim(p, eye, base, scale_x, scale_y, width, height);
++        first = true;  // a solid draw replaced the texture setup
++      }
 +      for (int i = 0; i < g_stereo_rect_count; i++) {
 +        const StereoRect *r = &g_stereo_rects[i];
 +        if (r->cls != cls) continue;
@@ -948,7 +1197,33 @@ index 43711f2..fad16d5 100644
 +  C2D_Flush();
 +}
 +
++extern int SS_DangerPulse(void);
++
++// Red vignette that pulses with the low-health beep.
++static void DrawDangerOverlay(void) {
++  static const int kMaxAlpha[4] = {0, 70, 120, 170};
++  static const float kWidth[4] = {0.0f, 40.0f, 56.0f, 72.0f};
++  if (g_danger_level <= 0) return;
++  int pulse = SS_DangerPulse();
++  int a = kMaxAlpha[g_danger_level] * pulse / 255;
++  if (a <= 0) return;
++  float w = kWidth[g_danger_level], h = w * 0.7f;
++  u32 c = C2D_Color32(215, 0, 0, (u8)a), t = C2D_Color32(215, 0, 0, 0);
++  C2D_Flush();
++  C2D_DrawRectangle(0.0f, 0.0f, 0.6f, w, 240.0f, c, t, c, t);
++  C2D_DrawRectangle(400.0f - w, 0.0f, 0.6f, w, 240.0f, t, c, t, c);
++  C2D_DrawRectangle(0.0f, 0.0f, 0.6f, 400.0f, h, c, c, t, t);
++  C2D_DrawRectangle(0.0f, 240.0f - h, 0.6f, 400.0f, h, t, t, c, c);
++  C3D_TexEnv *env = C3D_GetTexEnv(0);
++  C3D_TexEnvInit(env);
++  C3D_TexEnvSrc(env, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
++  C3D_TexEnvFunc(env, C3D_Both, GPU_REPLACE);
++  for (int i = 1; i < 6; i++) C3D_TexEnvInit(C3D_GetTexEnv(i));
++  C2D_Flush();
++}
++
 +static void DrawTopStatusOverlays(void) {
++  DrawDangerOverlay();
 +  if (g_show_fps) {
 +    char label[28];
 +    snprintf(label, sizeof(label), "FPS %u", g_current_fps);
@@ -974,7 +1249,7 @@ index 43711f2..fad16d5 100644
  void Platform3DS_PresentTopFrame(const uint8_t *pixels, int pitch,
                                   int width, int height,
                                   int focus_x, int focus_y, unsigned module) {
-@@ -1282,6 +1555,7 @@ void Platform3DS_PresentTopFrame(const uint8_t *pixels, int pitch,
+@@ -1282,6 +1647,7 @@ void Platform3DS_PresentTopFrame(const uint8_t *pixels, int pitch,
      return;
  
    g_last_top_transfer_us = g_last_gpu_end_us = 0;
@@ -982,14 +1257,14 @@ index 43711f2..fad16d5 100644
    uint64_t begin_start = svcGetSystemTick();
    bool began = C3D_FrameBegin(0);
    g_last_gpu_begin_us = (uint32_t)((svcGetSystemTick() - begin_start) * 1000000ull / SYSCLOCK_ARM11);
-@@ -1378,33 +1652,36 @@ void Platform3DS_PresentTopFrame(const uint8_t *pixels, int pitch,
+@@ -1378,33 +1744,36 @@ void Platform3DS_PresentTopFrame(const uint8_t *pixels, int pitch,
      FileMenu_DrawWide(width, height, module, FileMenu_TitleWidth(g_zenv.vram), DrawFileMenuRect, &menu);
    if (!menu_drawn && file_menu)
      menu_drawn = FileMenu_DrawBackground(width, height, DrawFileMenuRect, &menu);
 -  if (!menu_drawn)
 -    Platform3DS_DrawMappedImage(image, &params, menu.configure);
 +  // Layered 3D needs the whole picture on screen (no zoom crop).
-+  bool stereo_layers = stereo.active && !menu_drawn && source_left == 0.0f &&
++  bool stereo_layers = stereo.layered && !menu_drawn && source_left == 0.0f &&
 +                       source_top == 0.0f && source_width == (float)width &&
 +                       source_height == (float)height;
 +  float stereo_sx = draw_width / (float)width, stereo_sy = draw_height / (float)height;
@@ -1041,15 +1316,22 @@ index 43711f2..fad16d5 100644
  }
  
 diff --git a/platform/3ds/source/platform_3ds.h b/platform/3ds/source/platform_3ds.h
-index dbbb5c0..ff8b548 100644
+index dbbb5c0..4d05493 100644
 --- a/platform/3ds/source/platform_3ds.h
 +++ b/platform/3ds/source/platform_3ds.h
-@@ -47,6 +47,10 @@ enum Platform3DSWideEdgeMode Platform3DS_GetWideEdgeMode(void);
+@@ -47,6 +47,17 @@ enum Platform3DSWideEdgeMode Platform3DS_GetWideEdgeMode(void);
  void Platform3DS_SetWideEdgeMode(enum Platform3DSWideEdgeMode mode);
  int Platform3DS_GetWideZoomIndex(void);
  void Platform3DS_SetWideZoomIndex(int zoom_index);
 +int Platform3DS_GetStereoDepth(void);
 +void Platform3DS_SetStereoDepth(int depth);
++int Platform3DS_GetStereoPart(int part);
++int Platform3DS_GetStereoPartDefault(int part);
++void Platform3DS_SetStereoPart(int part, int value);
++int Platform3DS_GetDialogueDim(void);
++void Platform3DS_SetDialogueDim(int v);
++int Platform3DS_GetDangerLevel(void);
++void Platform3DS_SetDangerLevel(int v);
 +int Platform3DS_GetStereoLayers(void);
 +void Platform3DS_SetStereoLayers(int layers);
  enum Platform3DSCStickMode Platform3DS_GetCStickMode(void);
@@ -1080,15 +1362,18 @@ index dbe9533..254656b 100644
    if (worker) { threadJoin(worker, UINT64_MAX); threadFree(worker); worker = NULL; }
    if (downloading) { UpdateStatus s; Updater_GetStatus(&s); if (s.state != UPDATE_AVAILABLE) return; }
 diff --git a/platform/3ds/tests/native_ui_layout_test.c b/platform/3ds/tests/native_ui_layout_test.c
-index 1003543..4978637 100644
+index 1003543..c1faa6d 100644
 --- a/platform/3ds/tests/native_ui_layout_test.c
 +++ b/platform/3ds/tests/native_ui_layout_test.c
-@@ -35,6 +35,8 @@ static void Platform3DS_RequestRandomizerMenu(void){}
+@@ -35,6 +35,11 @@ static void Platform3DS_RequestRandomizerMenu(void){}
  static int Platform3DS_GetDisplayMode(void){return 1;}
  static int Platform3DS_GetWideEdgeMode(void){return 1;}
  static int Platform3DS_GetWideZoomIndex(void){return 0;}
 +static int Platform3DS_GetStereoDepth(void){return 3;}
 +static int Platform3DS_GetStereoLayers(void){return 3;}
++static int Platform3DS_GetStereoPart(int part){(void)part;return 0;}
++static int Platform3DS_GetDialogueDim(void){return 6;}
++static int Platform3DS_GetDangerLevel(void){return 2;}
  static int Platform3DS_GetTurboMultiplier(void){return 5;}
  static int Platform3DS_GetTurboControl(void){return fixture_turbo;}
  static bool Platform3DS_GetAutosave(void){return true;}
