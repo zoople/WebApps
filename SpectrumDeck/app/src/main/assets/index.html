@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Spectrum Deck</title>
+<style>
+  @font-face { font-family: "Bricolage"; font-weight: 600; src: url(fonts/bricolage-grotesque-latin-600-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Bricolage"; font-weight: 800; src: url(fonts/bricolage-grotesque-latin-800-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Figtree"; font-weight: 500; src: url(fonts/figtree-latin-500-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Figtree"; font-weight: 700; src: url(fonts/figtree-latin-700-normal.woff2) format("woff2"); }
+
+  :root {
+    --night: #141b33; --panel: #1d2747; --panel2: #263259; --line: #34416c;
+    --cream: #f4ecd9; --muted: #9ea8c7; --ink: #141b33;
+    --accent: #ff8a5c; --good: #4fd1a5; --star: #ffcf4a; --danger: #ff6b7f;
+    --display: "Bricolage", "Arial Rounded MT Bold", sans-serif;
+    --body: "Figtree", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--night); color: var(--cream); font-family: var(--body); font-size: 15px; overflow: hidden; user-select: none; -webkit-user-select: none; }
+  button, input, select { font: inherit; color: inherit; }
+  button { background: none; border: 0; padding: 0; cursor: pointer; }
+  svg { display: block; }
+  [hidden] { display: none !important; }
+
+  /* ---------- library ---------- */
+  #library { height: 100%; display: grid; grid-template-rows: auto 1fr; }
+  .top { display: flex; align-items: center; gap: 14px; padding: 10px 16px 10px 20px; border-bottom: 1px solid var(--line); }
+  .brand { font-family: var(--display); font-weight: 800; font-size: 22px; letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; }
+  .brand .mark { width: 30px; height: 18px; border-radius: 5px; overflow: hidden; display: flex; }
+  .brand .mark i { flex: 1; }
+  .top .spacer { flex: 1; }
+  .seg { display: flex; background: var(--panel); border-radius: 10px; padding: 3px; }
+  .seg button { padding: 7px 12px; border-radius: 8px; font-weight: 700; font-size: 13px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  .seg button[aria-pressed="true"] { background: var(--cream); color: var(--ink); }
+  .inplay { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .inplay b { color: var(--cream); font-size: 15px; }
+  .play { display: flex; align-items: center; gap: 8px; background: var(--accent); color: #2a1206; font-family: var(--display); font-weight: 800; font-size: 18px; padding: 9px 20px 9px 16px; border-radius: 12px; }
+  .play[disabled] { opacity: .4; }
+
+  .body { display: grid; grid-template-columns: 250px 1fr; min-height: 0; }
+  .side { border-right: 1px solid var(--line); overflow-y: auto; padding: 10px 10px 16px; display: flex; flex-direction: column; gap: 4px; }
+  .side h4 { margin: 10px 8px 4px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .lrow { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; min-height: 44px; }
+  .lrow.sel { background: var(--panel2); }
+  .lrow .name { flex: 1; min-width: 0; text-align: left; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 6px 0; }
+  .lrow .n { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .lrow .ico { width: 26px; display: grid; place-items: center; color: var(--muted); }
+  .addlist { margin-top: 6px; padding: 10px; border-radius: 10px; border: 1px dashed var(--line); color: var(--muted); font-weight: 700; text-align: left; display: flex; gap: 8px; align-items: center; }
+
+  .tick { width: 26px; height: 26px; border-radius: 8px; border: 2px solid var(--line); display: grid; place-items: center; flex: none; }
+  .tick.on { background: var(--good); border-color: var(--good); color: var(--ink); }
+  .tick.part { border-color: var(--good); color: var(--good); }
+
+  .main { min-height: 0; display: grid; grid-template-rows: auto 1fr; }
+  .mhead { display: flex; align-items: center; gap: 10px; padding: 10px 16px; }
+  .mhead h2 { margin: 0; font-family: var(--display); font-weight: 800; font-size: 20px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 10px; background: var(--panel); font-weight: 700; font-size: 13px; white-space: nowrap; }
+  .chip.primary { background: var(--cream); color: var(--ink); }
+  .cards { overflow-y: auto; padding: 0 16px 24px; display: flex; flex-direction: column; gap: 6px; }
+  .crow { display: flex; align-items: center; gap: 12px; background: var(--panel); border-radius: 12px; padding: 6px 6px 6px 10px; min-height: 48px; }
+  .crow.off .pair { opacity: .4; }
+  .crow .pair { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-weight: 700; text-align: left; }
+  .crow .pair span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crow .pair i { font-style: normal; color: var(--muted); flex: none; }
+  .crow .tag { font-size: 11px; color: var(--muted); background: var(--night); padding: 3px 8px; border-radius: 20px; white-space: nowrap; }
+  .ibtn { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; color: var(--muted); flex: none; }
+  .ibtn.star.on { color: var(--star); }
+  .empty { color: var(--muted); padding: 30px 8px; text-align: center; line-height: 1.5; }
+
+  /* ---------- sheets ---------- */
+  .scrim { position: fixed; inset: 0; background: rgba(5,8,20,.6); display: grid; place-items: center; z-index: 20; }
+  .sheet { width: min(520px, 92vw); max-height: 92vh; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .sheet h3 { margin: 0; font-family: var(--display); font-weight: 800; font-size: 19px; }
+  .sheet .sub { color: var(--muted); font-size: 13px; margin-top: -6px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  input[type=text], select { width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--night); padding: 0 12px; font-size: 16px; }
+  label.f { display: flex; flex-direction: column; gap: 5px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+  .actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+  .btn { min-height: 42px; padding: 0 16px; border-radius: 10px; background: var(--panel2); font-weight: 700; display: inline-flex; align-items: center; gap: 8px; }
+  .btn.primary { background: var(--cream); color: var(--ink); }
+  .btn.danger { color: var(--danger); }
+  .menu-list { display: flex; flex-direction: column; gap: 4px; }
+  .menu-list button { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 10px; font-weight: 700; text-align: left; }
+  .menu-list button:active { background: var(--panel2); }
+  .menu-list .danger { color: var(--danger); }
+
+  .toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); background: var(--cream); color: var(--ink); font-weight: 700; padding: 10px 12px 10px 16px; border-radius: 12px; display: flex; gap: 14px; align-items: center; z-index: 40; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+  .toast button { color: #b5461c; font-weight: 800; padding: 4px 6px; }
+
+  /* ---------- play ---------- */
+  #play { position: fixed; inset: 0; background: #10162b; display: grid; place-items: center; z-index: 10; }
+  .card { width: 88vw; height: 72vh; display: flex; gap: 0; border-radius: 26px; overflow: hidden; box-shadow: 0 18px 50px rgba(0,0,0,.45); background: var(--cream); padding: 10px; transition: transform .25s ease, opacity .25s ease; }
+  .card.out { transform: translateX(-30px); opacity: 0; }
+  .half { flex: 1 1 0; min-width: 0; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 9% 0 13%; text-align: center; color: var(--ink); }
+  .half.l { border-radius: 18px 4px 4px 18px; clip-path: polygon(7% 0, 100% 0, 100% 100%, 7% 100%, 0 50%); }
+  .half.r { border-radius: 4px 18px 18px 4px; clip-path: polygon(0 0, 93% 0, 100% 50%, 93% 100%, 0 100%); padding: 0 13% 0 9%; margin-left: 10px; }
+  .half .word { width: 100%; font-family: var(--display); font-weight: 800; line-height: 1.02; letter-spacing: -.01em; text-wrap: balance; overflow-wrap: normal; word-break: normal; hyphens: none; }
+  .half .arrow { position: absolute; top: 50%; transform: translateY(-50%); opacity: .35; }
+  .half.l .arrow { left: 9%; } .half.r .arrow { right: 9%; }
+  .pfoot { position: fixed; bottom: 8px; left: 0; right: 0; text-align: center; color: #5d688f; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .pmenu { position: fixed; inset: 0; background: rgba(8,12,26,.72); display: grid; place-items: center; z-index: 15; }
+  .pmenu .row { display: flex; gap: 16px; }
+  .pbtn { width: 148px; height: 128px; border-radius: 20px; background: var(--panel); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font-family: var(--display); font-weight: 800; font-size: 18px; }
+  .pbtn small { font-family: var(--body); font-weight: 500; font-size: 12px; color: var(--muted); margin-top: -6px; }
+  .pbtn.go { background: var(--accent); color: #2a1206; border-color: var(--accent); }
+  .pbtn.go small { color: #5c2a14; }
+  .pbtn.del { color: var(--danger); }
+  .pmenu .hint { position: fixed; bottom: 12px; color: var(--muted); font-size: 12px; }
+  .done { text-align: center; display: flex; flex-direction: column; gap: 14px; align-items: center; }
+  .done h2 { margin: 0; font-family: var(--display); font-weight: 800; font-size: 30px; }
+</style>
+</head>
+<body>
+
+<div id="library"></div>
+<div id="play" data-a="pmenu" hidden></div>
+<div id="layer"></div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="cards.js"></script>
+<script>
+(() => {
+  "use strict";
+  // ---------- icons ----------
+  const I = {
+    play: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg>',
+    tick: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    dash: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M6 12h12"/></svg>',
+    star: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>',
+    starO: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>',
+    more: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
+    eyeOff: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3l18 18"/><path d="M10.6 5.2A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3 3.8M6.4 6.5A16.6 16.6 0 0 0 2.5 12s3.5 7 9.5 7a9.7 9.7 0 0 0 4.4-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
+    eye: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z"/><circle cx="12" cy="12" r="3"/></svg>',
+    plus: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    next: '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg>',
+    skip: '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17c1.5-6 6-9 11-9h4"/><path d="M16 4.5L19.5 8 16 11.5"/><path d="M4 20h16" opacity=".5"/></svg>',
+    later: '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4.5h-4.5"/></svg>',
+    trash: '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/></svg>',
+    home: '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11L12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/></svg>',
+    back: '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6M11 6l-6 6 6 6"/></svg>',
+    shuffle: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h4l10 12h4M3 18h4l3-3.6M14 9.6L17 6h4M18 3l3 3-3 3M18 15l3 3-3 3"/></svg>',
+    arrowL: '<svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 4L7 12l8.5 8z"/></svg>',
+    arrowR: '<svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M8.5 4L17 12l-8.5 8z"/></svg>'
+  };
+
+  // Two-tone pairs for the cards, picked per card so each one keeps its colours
+  const PAIRS = [["#9fd8cf", "#f7b39b"], ["#b7c4ff", "#ffd98a"], ["#f6a9c4", "#a9dff5"], ["#c9b6ff", "#ffe08f"], ["#ffc29a", "#9fd8b4"], ["#a3e2b8", "#ffa8b4"], ["#ffe08f", "#b7c4ff"], ["#a9dff5", "#ffc29a"]];
+
+  // ---------- state ----------
+  const KEY = "spectrumdeck.v1";
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  function fresh() {
+    return {
+      seed: SEED.version,
+      lists: SEED.lists.map(l => ({ id: l.id, name: l.name, on: true, builtin: true })),
+      cards: SEED.cards.map(c => ({ id: c.id, list: c.list, l: c.l, r: c.r, on: true, fav: false, hidden: false })),
+      favOnly: false,
+      sel: SEED.lists[0].id,
+      deck: null
+    };
+  }
+  function load() {
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(KEY)); } catch {}
+    if (!s || !Array.isArray(s.cards)) return fresh();
+    if ((s.seed || 0) < SEED.version) { // new starter cards in an app update: add the ones this install hasn't seen
+      const have = new Set(s.cards.map(c => c.id)), lists = new Set(s.lists.map(l => l.id));
+      SEED.lists.forEach(l => { if (!lists.has(l.id)) s.lists.push({ id: l.id, name: l.name, on: true, builtin: true }); });
+      SEED.cards.forEach(c => { if (!have.has(c.id)) s.cards.push({ id: c.id, list: c.list, l: c.l, r: c.r, on: true, fav: false, hidden: false }); });
+      s.seed = SEED.version;
+    }
+    return s;
+  }
+  let S = load();
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+
+  const listById = (id) => S.lists.find(l => l.id === id);
+  const cardById = (id) => S.cards.find(c => c.id === id);
+  const listOn = (c) => { const l = listById(c.list); return !l || l.on; };
+  const playable = (c) => c.on && !c.hidden && listOn(c) && (!S.favOnly || c.fav);
+  const playableCount = () => S.cards.filter(playable).length;
+
+  // ---------- toast ----------
+  let toastT;
+  function toast(msg, undo) {
+    const t = $("#toast");
+    t.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button id="undo">Undo</button>' : ""}`;
+    t.hidden = false;
+    clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 4000);
+    if (undo) $("#undo").onclick = () => { t.hidden = true; undo(); };
+  }
+
+  // ---------- library ----------
+  function tickHTML(state) { return `<span class="tick ${state}">${state === "on" ? I.tick : state === "part" ? I.dash : ""}</span>`; }
+
+  function renderLibrary() {
+    const n = playableCount();
+    const visible = (l) => S.cards.filter(c => c.list === l.id && !c.hidden);
+    const listRows = S.lists.map(l => {
+      const cs = visible(l), onN = cs.filter(c => c.on).length;
+      const st = !l.on ? "" : onN === cs.length ? "on" : onN ? "part" : "";
+      return `<div class="lrow${S.sel === l.id ? " sel" : ""}">
+        <button data-a="list-toggle" data-id="${l.id}" aria-label="Use ${esc(l.name)}">${tickHTML(st)}</button>
+        <button class="name" data-a="list-sel" data-id="${l.id}">${esc(l.name)}</button>
+        <span class="n">${l.on ? onN : 0}/${cs.length}</span></div>`;
+    }).join("");
+    const favN = S.cards.filter(c => c.fav && !c.hidden).length, hidN = S.cards.filter(c => c.hidden).length;
+
+    $("#library").innerHTML = `
+      <div class="top">
+        <div class="brand"><span class="mark"><i style="background:#9fd8cf"></i><i style="background:#f7b39b"></i></span>Spectrum Deck</div>
+        <div class="spacer"></div>
+        <div class="seg" role="group" aria-label="Which cards to play">
+          <button data-a="fav-only" data-v="0" aria-pressed="${!S.favOnly}">All ticked</button>
+          <button data-a="fav-only" data-v="1" aria-pressed="${S.favOnly}">${I.star.replace('width="22" height="22"', 'width="14" height="14"')}Favourites</button>
+        </div>
+        <span class="inplay"><b>${n}</b> in play</span>
+        <button class="play" data-a="play" ${n ? "" : "disabled"}>${I.play}Play</button>
+      </div>
+      <div class="body">
+        <div class="side">
+          <h4>Lists</h4>
+          ${listRows}
+          <button class="addlist" data-a="new-list">${I.plus}New list</button>
+          <h4>Collections</h4>
+          <div class="lrow${S.sel === "_fav" ? " sel" : ""}"><span class="ico" style="color:var(--star)">${I.star}</span><button class="name" data-a="list-sel" data-id="_fav">Favourites</button><span class="n">${favN}</span></div>
+          <div class="lrow${S.sel === "_hidden" ? " sel" : ""}"><span class="ico">${I.eyeOff}</span><button class="name" data-a="list-sel" data-id="_hidden">Hidden</button><span class="n">${hidN}</span></div>
+        </div>
+        <div class="main">${mainHTML()}</div>
+      </div>`;
+  }
+
+  function mainHTML() {
+    const sel = S.sel;
+    let title, cards, head = "", emptyMsg;
+    if (sel === "_fav") {
+      title = "Favourites"; cards = S.cards.filter(c => c.fav && !c.hidden);
+      emptyMsg = "Tap the star on any card to add it here.<br>Switch the top bar to Favourites to play only these.";
+    } else if (sel === "_hidden") {
+      title = "Hidden"; cards = S.cards.filter(c => c.hidden);
+      emptyMsg = "Cards you hide, or delete during play, go here.<br>You can bring them back any time.";
+    } else {
+      const l = listById(sel) || S.lists[0];
+      if (!l) return `<div class="empty">No lists yet.</div>`;
+      title = l.name; cards = S.cards.filter(c => c.list === l.id && !c.hidden);
+      const allOn = l.on && cards.every(c => c.on);
+      head = `<button class="chip" data-a="all" data-id="${l.id}" data-v="${allOn ? 0 : 1}">${allOn ? "Untick all" : "Tick all"}</button>
+              <button class="chip" data-a="list-menu" data-id="${l.id}">${I.more.replace('width="22" height="22"', 'width="16" height="16"')}</button>`;
+      emptyMsg = "No cards in this list yet. Add one.";
+      if (!l.on) head = `<span class="chip" style="background:transparent;color:var(--muted)">List switched off</span>` + head;
+    }
+    const showList = sel === "_fav" || sel === "_hidden";
+    const rows = cards.map(c => {
+      const off = !c.on || !listOn(c);
+      const tag = showList ? `<span class="tag">${esc((listById(c.list) || {}).name || "")}</span>` : "";
+      const second = c.hidden
+        ? `<button class="ibtn" data-a="unhide" data-id="${c.id}" aria-label="Show again">${I.eye}</button>`
+        : `<button class="ibtn star${c.fav ? " on" : ""}" data-a="fav" data-id="${c.id}" aria-label="Favourite">${c.fav ? I.star : I.starO}</button>`;
+      return `<div class="crow${off && !c.hidden ? " off" : ""}">
+        ${c.hidden ? "" : `<button data-a="card-toggle" data-id="${c.id}" aria-label="In play">${tickHTML(c.on ? "on" : "")}</button>`}
+        <button class="pair" data-a="card-menu" data-id="${c.id}"><span>${esc(c.l)}</span><i>⟷</i><span>${esc(c.r)}</span></button>
+        ${tag}${second}
+        <button class="ibtn" data-a="card-menu" data-id="${c.id}" aria-label="More">${I.more}</button></div>`;
+    }).join("");
+    return `<div class="mhead"><h2>${esc(title)}</h2>${head}<button class="chip primary" data-a="add-card">${I.plus}Add card</button></div>
+      <div class="cards">${rows || `<div class="empty">${emptyMsg}</div>`}</div>`;
+  }
+
+  // ---------- sheets ----------
+  const layer = $("#layer");
+  const closeSheet = () => { layer.innerHTML = ""; };
+  const sheetOpen = () => !!layer.firstElementChild;
+  function sheet(html, bind) {
+    layer.innerHTML = `<div class="scrim" data-a="scrim"><div class="sheet">${html}</div></div>`;
+    bind && bind(layer.querySelector(".sheet"));
+  }
+  const listOptions = (selId) => S.lists.map(l => `<option value="${l.id}"${l.id === selId ? " selected" : ""}>${esc(l.name)}</option>`).join("");
+
+  function cardForm(card) {
+    const editing = !!card;
+    const defList = card ? card.list : (listById(S.sel) ? S.sel : S.lists[0] && S.lists[0].id);
+    sheet(`<h3>${editing ? "Edit card" : "Add a card"}</h3>
+      <div class="two"><label class="f">Left end<input type="text" id="f-l" maxlength="48" value="${editing ? esc(card.l) : ""}" placeholder="e.g. Brunch"></label>
+      <label class="f">Right end<input type="text" id="f-r" maxlength="48" value="${editing ? esc(card.r) : ""}" placeholder="e.g. Bender"></label></div>
+      <label class="f">List<select id="f-list">${listOptions(defList)}</select></label>
+      <div class="actions"><button class="btn" data-a="close">Cancel</button>${editing ? "" : '<button class="btn" data-a="save-card" data-more="1">Add another</button>'}<button class="btn primary" data-a="save-card" data-id="${editing ? card.id : ""}">${editing ? "Save" : "Add card"}</button></div>`,
+      (el) => setTimeout(() => el.querySelector("#f-l").focus(), 50));
+  }
+
+  function saveCard(btn) {
+    const l = $("#f-l").value.trim(), r = $("#f-r").value.trim(), list = $("#f-list").value;
+    if (!l || !r) { toast("Fill in both ends of the card"); return; }
+    const id = btn.dataset.id;
+    if (id) { const c = cardById(id); Object.assign(c, { l, r, list }); toast("Card saved"); }
+    else { S.cards.unshift({ id: uid("u"), list, l, r, on: true, fav: false, hidden: false, custom: true }); toast(`Added to ${listById(list).name}`); }
+    if (!S.lists.find(x => x.id === S.sel) && S.sel !== "_fav" && S.sel !== "_hidden") S.sel = list;
+    save(); renderLibrary();
+    if (btn.dataset.more) { $("#f-l").value = ""; $("#f-r").value = ""; $("#f-l").focus(); } else closeSheet();
+  }
+
+  function cardMenu(id) {
+    const c = cardById(id), l = listById(c.list);
+    sheet(`<h3>${esc(c.l)} ⟷ ${esc(c.r)}</h3><div class="sub">${esc(l ? l.name : "")}</div>
+      <div class="menu-list">
+        <button data-a="edit" data-id="${id}">Edit card</button>
+        <button data-a="move" data-id="${id}">Move to another list</button>
+        <button data-a="fav" data-id="${id}">${c.fav ? "Remove from favourites" : "Add to favourites"}</button>
+        ${c.hidden ? `<button data-a="unhide" data-id="${id}">Show again</button>` : `<button data-a="hide" data-id="${id}">Hide card</button>`}
+        <button class="danger" data-a="delete" data-id="${id}">Delete for good</button>
+      </div>`);
+  }
+
+  function moveMenu(id) {
+    const c = cardById(id);
+    sheet(`<h3>Move to…</h3><div class="menu-list">${S.lists.filter(l => l.id !== c.list).map(l => `<button data-a="move-to" data-id="${id}" data-list="${l.id}">${esc(l.name)}</button>`).join("") || '<div class="sub">Make another list first.</div>'}</div>`);
+  }
+
+  function listForm(l) {
+    sheet(`<h3>${l ? "Rename list" : "New list"}</h3>
+      <label class="f">Name<input type="text" id="f-name" maxlength="28" value="${l ? esc(l.name) : ""}" placeholder="e.g. Work friends"></label>
+      <div class="actions"><button class="btn" data-a="close">Cancel</button><button class="btn primary" data-a="save-list" data-id="${l ? l.id : ""}">${l ? "Save" : "Create list"}</button></div>`,
+      (el) => setTimeout(() => el.querySelector("#f-name").focus(), 50));
+  }
+
+  function listMenu(id) {
+    const l = listById(id), count = S.cards.filter(c => c.list === id).length;
+    sheet(`<h3>${esc(l.name)}</h3><div class="sub">${count} card${count === 1 ? "" : "s"}</div>
+      <div class="menu-list">
+        <button data-a="rename-list" data-id="${id}">Rename list</button>
+        <button data-a="list-toggle" data-id="${id}">${l.on ? "Switch whole list off" : "Switch whole list on"}</button>
+        <button class="danger" data-a="delete-list" data-id="${id}">Delete list and its ${count} cards</button>
+      </div>`);
+  }
+
+  function confirmSheet(title, sub, label, act, id) {
+    sheet(`<h3>${esc(title)}</h3><div class="sub">${esc(sub)}</div>
+      <div class="actions"><button class="btn" data-a="close">Cancel</button><button class="btn primary" style="background:var(--danger)" data-a="${act}" data-id="${id}" data-ok="1">${esc(label)}</button></div>`);
+  }
+
+  // ---------- play ----------
+  const playEl = $("#play");
+  let menuMode = null; // null | "main" | "skip"
+
+  function buildDeck() { return shuffle(S.cards.filter(playable).map(c => c.id)); }
+  function startPlay() {
+    if (!S.deck || !S.deck.queue.length) S.deck = { queue: buildDeck(), played: 0 };
+    // drop cards that were switched off, hidden or deleted since the deck was dealt
+    S.deck.queue = S.deck.queue.filter(id => { const c = cardById(id); return c && playable(c); });
+    if (!S.deck.queue.length) S.deck = { queue: buildDeck(), played: 0 };
+    save();
+    playEl.hidden = false; menuMode = null; $("#toast").hidden = true;
+    history.pushState({ play: 1 }, "");
+    renderPlay();
+  }
+  function exitPlay() { playEl.hidden = true; menuMode = null; renderLibrary(); }
+
+  function pairFor(id) { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return PAIRS[h % PAIRS.length]; }
+
+  function renderPlay(anim) {
+    const q = S.deck.queue;
+    if (!q.length) {
+      playEl.innerHTML = `<div class="done"><h2>That's every card</h2><p style="color:var(--muted);margin:0">${S.deck.played} played. Shuffle the deck to go again.</p>
+        <div class="actions" style="justify-content:center"><button class="btn" data-a="exit">${I.home.replace(/40/g, "20")}Cards</button><button class="btn primary" data-a="reshuffle">${I.shuffle}Shuffle again</button></div></div>`;
+      return;
+    }
+    const c = cardById(q[0]), [cl, cr] = pairFor(c.id);
+    playEl.innerHTML = `
+      <div class="card${anim ? " out" : ""}" data-a="pmenu">
+        <div class="half l" style="background:${cl}"><span class="arrow">${I.arrowL}</span><div class="word">${esc(c.l)}</div></div>
+        <div class="half r" style="background:${cr}"><span class="arrow">${I.arrowR}</span><div class="word">${esc(c.r)}</div></div>
+      </div>
+      <div class="pfoot">${q.length} card${q.length === 1 ? "" : "s"} left · tap for options</div>
+      ${menuMode ? pmenuHTML() : ""}`;
+    fitWords();
+    if (anim) requestAnimationFrame(() => requestAnimationFrame(() => { const el = $(".card", playEl); el && el.classList.remove("out"); }));
+  }
+
+  // Largest font size that keeps each word block inside its half
+  function fitWords() {
+    playEl.querySelectorAll(".half").forEach(h => {
+      const w = h.querySelector(".word");
+      let size = Math.min(window.innerHeight * 0.16, 74);
+      w.style.fontSize = size + "px";
+      const maxH = h.clientHeight * 0.86;
+      while (size > 16 && (w.scrollWidth > w.clientWidth + 1 || w.scrollHeight > maxH)) { size -= 2; w.style.fontSize = size + "px"; }
+    });
+  }
+
+  function pmenuHTML() {
+    if (menuMode === "skip") return `<div class="pmenu" data-a="pmenu-close"><div class="row">
+      <button class="pbtn" data-a="p-later">${I.later}Next card<small>Comes back later</small></button>
+      <button class="pbtn del" data-a="p-delete">${I.trash}Delete card<small>Never see it again</small></button>
+      <button class="pbtn" data-a="p-back">${I.back}Back</button></div>
+      <span class="hint">Tap outside to return to the card</span></div>`;
+    return `<div class="pmenu" data-a="pmenu-close"><div class="row">
+      <button class="pbtn go" data-a="p-next">${I.next}Next<small>Card played</small></button>
+      <button class="pbtn" data-a="p-skip">${I.skip}Skip<small>Next card or delete</small></button>
+      <button class="pbtn" data-a="p-home">${I.home}Cards<small>Back to the lists</small></button></div>
+      <span class="hint">Tap outside to return to the card</span></div>`;
+  }
+
+  function advance(kind) {
+    const q = S.deck.queue, id = q.shift();
+    if (kind === "played") S.deck.played += 1;
+    if (kind === "later") q.push(id); // back of the deck
+    menuMode = null; save(); renderPlay(true);
+    return id;
+  }
+
+  // ---------- events ----------
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-a]"); if (!b) return;
+    const a = b.dataset.a, id = b.dataset.id;
+    if (a === "scrim" && e.target !== b) return; // taps inside the sheet
+    if ((a === "pmenu-close") && e.target !== b && !e.target.classList.contains("row")) return;
+    switch (a) {
+      // library
+      case "fav-only": S.favOnly = b.dataset.v === "1"; save(); renderLibrary(); break;
+      case "play": startPlay(); break;
+      case "list-sel": S.sel = id; save(); renderLibrary(); break;
+      case "list-toggle": {
+        const l = listById(id);
+        if (!l.on) { l.on = true; if (!S.cards.some(c => c.list === id && c.on && !c.hidden)) S.cards.forEach(c => { if (c.list === id) c.on = true; }); }
+        else l.on = false;
+        save(); renderLibrary(); closeSheet(); toast(`${l.name} ${l.on ? "on" : "off"}`); break;
+      }
+      case "all": { const on = b.dataset.v === "1", l = listById(id); l.on = l.on || on; S.cards.forEach(c => { if (c.list === id && !c.hidden) c.on = on; }); save(); renderLibrary(); break; }
+      case "card-toggle": { const c = cardById(id); c.on = !c.on; if (c.on) listById(c.list).on = true; save(); renderLibrary(); break; }
+      case "fav": { const c = cardById(id); c.fav = !c.fav; save(); renderLibrary(); if (sheetOpen()) closeSheet(); break; }
+      case "card-menu": cardMenu(id); break;
+      case "edit": cardForm(cardById(id)); break;
+      case "move": moveMenu(id); break;
+      case "move-to": { const c = cardById(id); c.list = b.dataset.list; save(); closeSheet(); renderLibrary(); toast(`Moved to ${listById(c.list).name}`); break; }
+      case "hide": { const c = cardById(id); c.hidden = true; save(); closeSheet(); renderLibrary(); toast("Card hidden", () => { c.hidden = false; save(); renderLibrary(); }); break; }
+      case "unhide": { const c = cardById(id); c.hidden = false; save(); closeSheet(); renderLibrary(); toast("Card is back"); break; }
+      case "delete": {
+        if (!b.dataset.ok) { const c = cardById(id); confirmSheet("Delete this card?", `${c.l} ⟷ ${c.r} will be gone for good. Hide it instead if you might want it back.`, "Delete", "delete", id); break; }
+        const i = S.cards.findIndex(c => c.id === id), [c] = S.cards.splice(i, 1);
+        save(); closeSheet(); renderLibrary(); toast("Card deleted", () => { S.cards.splice(i, 0, c); save(); renderLibrary(); }); break;
+      }
+      case "add-card": cardForm(null); break;
+      case "save-card": saveCard(b); break;
+      case "new-list": listForm(null); break;
+      case "list-menu": listMenu(id); break;
+      case "rename-list": listForm(listById(id)); break;
+      case "save-list": {
+        const name = $("#f-name").value.trim(); if (!name) { toast("Give the list a name"); break; }
+        if (id) listById(id).name = name;
+        else { const nid = uid("l"); S.lists.push({ id: nid, name, on: true }); S.sel = nid; }
+        save(); closeSheet(); renderLibrary(); break;
+      }
+      case "delete-list": {
+        const l = listById(id), count = S.cards.filter(c => c.list === id).length;
+        if (!b.dataset.ok) { confirmSheet(`Delete ${l.name}?`, `This removes the list and its ${count} card${count === 1 ? "" : "s"} for good.`, "Delete list", "delete-list", id); break; }
+        S.lists = S.lists.filter(x => x.id !== id); S.cards = S.cards.filter(c => c.list !== id);
+        if (S.sel === id) S.sel = S.lists[0] ? S.lists[0].id : "_fav";
+        save(); closeSheet(); renderLibrary(); toast("List deleted"); break;
+      }
+      case "close": case "scrim": closeSheet(); break;
+
+      // play
+      case "pmenu": if (!menuMode && S.deck && S.deck.queue.length) { menuMode = "main"; renderPlay(); } break;
+      case "pmenu-close": menuMode = null; renderPlay(); break;
+      case "p-next": advance("played"); break;
+      case "p-skip": menuMode = "skip"; renderPlay(); break;
+      case "p-back": menuMode = "main"; renderPlay(); break;
+      case "p-later": advance("later"); break;
+      case "p-delete": {
+        const cid = advance("deleted"), c = cardById(cid); c.hidden = true; save();
+        toast("Card deleted", () => { c.hidden = false; S.deck.queue.unshift(cid); save(); renderPlay(); }); break;
+      }
+      case "p-home": history.back(); break;
+      case "exit": history.back(); break;
+      case "reshuffle": S.deck = { queue: buildDeck(), played: 0 }; save(); renderPlay(true); break;
+    }
+  });
+
+  // Android back button and history: back leaves play mode, or closes the open sheet
+  window.addEventListener("popstate", () => { if (!playEl.hidden) exitPlay(); });
+  window.handleBack = () => {
+    if (sheetOpen()) { closeSheet(); return true; }
+    if (!playEl.hidden) { if (menuMode) { menuMode = null; renderPlay(); } else history.back(); return true; }
+    return false;
+  };
+  window.addEventListener("resize", () => { if (!playEl.hidden) fitWords(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Enter" && $("#f-l")) { const btn = layer.querySelector('[data-a="save-card"]:not([data-more])'); btn && saveCard(btn); } });
+
+  renderLibrary();
+})();
+</script>
+</body>
+</html>
