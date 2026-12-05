@@ -101,6 +101,9 @@ details[open] summary{margin-bottom:8px}
 .eh{font-size:.72rem;color:rgba(255,255,255,.5);margin-top:2px;overflow-wrap:anywhere}
 .tag{font-size:.62rem;font-weight:800;letter-spacing:.5px;text-transform:uppercase;border-radius:6px;padding:1px 6px;background:rgba(255,107,107,.25);color:#ffb3b3;vertical-align:middle}
 .tag.mn{background:rgba(123,224,255,.2);color:#9fe9ff}
+.etb{background:none;text-align:left;color:#fff;padding:2px 0;min-height:44px;display:block;width:100%}
+.er.ed{padding:12px}
+.er.ed .et{display:flex;flex-direction:column;gap:8px}
 .xb{min-width:46px;height:46px;border-radius:12px;background:rgba(255,255,255,.1);font-size:1.3rem;font-weight:800;flex:none}
 .xb.sure{background:#d93a5c;font-size:.85rem;padding:0 10px}
 .rb{height:40px;border-radius:12px;background:rgba(67,233,123,.2);border:1px solid rgba(67,233,123,.5);padding:0 14px;font-weight:800;flex:none}
@@ -119,7 +122,7 @@ details[open] summary{margin-bottom:8px}
 <div id="app"></div>
 <div class="toast hide" id="toast"></div>
 <script>
-const VERSION='v6', VERSION_DATE='5 Dec 2026';
+const VERSION='v7', VERSION_DATE='5 Dec 2026';
 const LIVE_URL='https://zoople.github.io/WebApps/JustOneAfterDark/index.html';
 const APK_URL='https://zoople.github.io/WebApps/JustOneAfterDark/after-dark.apk';
 const DECKS={
@@ -457,6 +460,50 @@ Brighton|Pier,Seaside,Gay capital,Pavilion,Pride
 Sitges|Spain,Beach,Barcelona,Carnival,Gay resort
 Gran Canaria|Maspalomas,Canary,Dunes,Holiday,Spain
 Berlin|Berghain,Techno,Wall,Cabaret,Kreuzberg
+Fisting*|Glove,Elbow,Lube,Wrist,Knuckles
+Dick pic*|Unsolicited,Grindr,Inbox,Camera,Aubergine
+Tucking*|Drag,Gaff,Tape,Hide,Underwear
+Cottaging|Public toilet,Cruising,George Michael,Cubicle,British
+Beard|Fake girlfriend,Cover,Closeted,Wedding date,Alibi
+Gay tribes|Twink,Bear,Otter,Jock,Daddy
+Straight-acting|Masc,Grindr,Bio,Deep voice,Not camp
+Light in the loafers|Gay,Camp,Shoes,Old-fashioned,Euphemism
+Friend of Dorothy|Gay,Oz,Code,Judy,Secret
+Confirmed bachelor|Euphemism,Gay,Uncle,Single,Obituary
+Death drop|Drag,Dip,Backwards,Splits,Collapse
+Voguing|Dance,Madonna,Hands,Strike a pose,Ballroom
+Shantay you stay|Ru,Safe,Lip sync,Survive,Drag Race
+Snatch Game|Impersonation,Ru,Celebrity,Quiz,Characters
+The library is open|Reading,Insults,Ru,Drag,Shade
+Gay agenda|Conspiracy,Frogs,Rainbow,Meeting,Recruitment
+Calvin Klein|Underwear,Briefs,Mark Wahlberg,Billboard,Perfume
+Gym showers|Towel,Naked,Steam,Soap,Awkward
+Gym crush|Treadmill,Secret,Staring,Sweaty,Mirror
+Bi-curious|Experimenting,Both,Maybe,Wondering,College
+Lesbian haircut|Undercut,Mullet,Short,Shaved,Stereotype
+Showgirls|Elizabeth Berkley,Las Vegas,Camp classic,Stripper,Pool
+Mommie Dearest|Wire hangers,Joan Crawford,Camp,No,Daughter
+Bad Romance|Ra ra,Gaga,Mama,Hospital,Song
+Conchita Wurst|Bearded lady,Austria,Phoenix,Drag,Winner
+Ruby slippers|Oz,Dorothy,Red,Click,Heels
+Over the Rainbow|Judy,Oz,Song,Somewhere,Bluebirds
+Katya Zamolodchikova|Russian,Trixie,Drag Race,Comedy,Eccentric
+Antoni Porowski|Avocado,Queer Eye,Food,Guacamole,Netflix
+Ricky Martin|Vida Loca,Latin,Pop,Hips,Singer
+George Takei|Star Trek,Oh my,Sulu,Actor,Gay
+Nathan Lane|The Birdcage,Musical,Producers,Actor,Broadway
+Martina Navratilova|Tennis,Wimbledon,Lesbian,Racket,Czech
+Billie Jean King|Tennis,Bobby Riggs,Pioneer,Wimbledon,Emma Stone
+Gentleman Jack|Anne Lister,BBC,Suranne Jones,Top hat,Halifax
+Killing Eve|Villanelle,Sandra Oh,Assassin,BBC,Obsession
+Modern Family|Cam,Mitchell,Lily,Sitcom,Pritchett
+Sex Education|Netflix,Otis,Teen,Maeve,Gillian Anderson
+Rent|Musical,Seasons of Love,Broadway,Roger,Mimi
+The Book of Mormon|Musical,South Park,Missionaries,Broadway,Hello
+Little Shop of Horrors|Audrey,Plant,Musical,Feed me,Florist
+Caitlyn Jenner|Vanity Fair,Kardashian,Olympian,Decathlon,Reality TV
+The Danish Girl|Eddie Redmayne,Film,Painter,Copenhagen,Trans
+Portia de Rossi|Ally McBeal,Arrested Development,Ellen,Actress,Australian
 `}
 };
 const $=s=>document.querySelector(s);
@@ -475,14 +522,16 @@ let seen=new Set(lsGet('ad.seen',[])); // words already drawn, so games stay fre
 const saveS=()=>lsSet('ad.s',S), saveMine=()=>lsSet('ad.mine',mine), saveSeen=()=>lsSet('ad.seen',[...seen]);
 const parsed={};for(const k in DECKS)parsed[k]=DECKS[k].words.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const[a,h]=x.split('|');const r=a.endsWith('*');return{t:r?a.slice(0,-1):a,r:r?1:0,h:(h||'').split(',').filter(Boolean)}});
 let removed=new Set(lsGet('ad.removed',[]));const saveRemoved=()=>lsSet('ad.removed',[...removed]);
+let edits=lsGet('ad.edits',{});const saveEdits=()=>lsSet('ad.edits',edits);
+const effB=w=>{const e=edits[w.t];return{o:w.t,t:e&&e.t?e.t:w.t,h:e&&e.h?e.h:w.h,r:w.r,edited:!!e}};
 let hintMap={};
-function rebuildHints(){hintMap={};for(const k in parsed)parsed[k].forEach(w=>{hintMap[w.t]=w.h});mine.forEach(m=>{if(m.h&&m.h.length)hintMap[m.t]=m.h})}
+function rebuildHints(){hintMap={};for(const k in parsed)parsed[k].forEach(w=>{const e=effB(w);hintMap[e.t]=e.h});mine.forEach(m=>{if(m.h&&m.h.length)hintMap[m.t]=m.h})}
 rebuildHints();
 const deckOf=m=>m.d&&DECKS[m.d]?m.d:'mine';
 function pool(){
   const p=[];
   for(const k in DECKS)if(S[k]){
-    parsed[k].forEach(w=>{if(!removed.has(w.t)&&(S.rude||!w.r))p.push(w.t)});
+    parsed[k].forEach(w=>{if(!removed.has(w.t)&&(S.rude||!w.r))p.push(effB(w).t)});
     mine.forEach(m=>{if(deckOf(m)===k)p.push(m.t)});
   }
   if(S.mine)mine.forEach(m=>{if(deckOf(m)==='mine')p.push(m.t)});
@@ -547,21 +596,40 @@ function cardsView(){
     <div class="row"><button class="btn" data-a="hidecard">${hidden?'Show':'Hide'}</button><button class="btn main" data-a="newcard">New card</button></div>
   </div>`;
 }
-let editTab='adult',editQ='',confirmDel=null;
+let editTab='adult',editQ='',confirmDel=null,editing=null;
 const tabName=k=>k==='mine'?'My words':DECKS[k].name;
+const sortKey=s=>s.toLowerCase().replace(/^(the|a) /,'').replace(/[^a-z0-9 ]/g,'');
+function editItems(){
+  let items=[];
+  mine.forEach((m,i)=>{if(deckOf(m)===editTab)items.push({key:'m:'+i,t:m.t,h:m.h||[],b:0,i})});
+  if(editTab!=='mine')parsed[editTab].forEach(w=>{if(!removed.has(w.t)){const e=effB(w);items.push({key:'b:'+w.t,t:e.t,h:e.h,r:w.r,b:1,o:w.t,edited:e.edited})}});
+  return items.sort((a,b)=>sortKey(a.t).localeCompare(sortKey(b.t)));
+}
 function editRows(){
-  const q=editQ.trim().toLowerCase();let items=[];
-  mine.forEach((m,i)=>{if(deckOf(m)===editTab)items.push({t:m.t,h:m.h||[],i,b:0})});
-  if(editTab!=='mine')parsed[editTab].forEach(w=>{if(!removed.has(w.t))items.push({t:w.t,r:w.r,h:w.h,b:1})});
-  if(q)items=items.filter(x=>x.t.toLowerCase().includes(q));
-  const rows=items.map(x=>{const key=x.b?'b:'+x.t:'m:'+x.i;const sure=confirmDel===key;
-    return `<div class="er"><div class="et"><div class="ew">${esc(x.t)}${x.r?' <span class="tag">rude</span>':''}${x.b?'':' <span class="tag mn">yours</span>'}</div>${x.h&&x.h.length?`<div class="eh">${x.h.map(esc).join(' · ')}</div>`:''}</div><button class="xb ${sure?'sure':''}" data-a="${x.b?'rm':'mdel'}" ${x.b?`data-t="${esc(x.t)}"`:`data-i="${x.i}"`} data-key="${key}" aria-label="Remove">${sure?'Sure?':'×'}</button></div>`}).join('');
+  const q=editQ.trim().toLowerCase();
+  let items=editItems();if(q)items=items.filter(x=>x.t.toLowerCase().includes(q));
+  const rows=items.map(x=>{
+    if(editing===x.key)return `<div class="er ed"><div class="et">
+      <input type="text" id="ew" maxlength="40" value="${esc(x.t)}" aria-label="Word">
+      <input type="text" id="eh" maxlength="160" value="${esc((x.h||[]).join(', '))}" placeholder="Hints, separated by commas" aria-label="Hints">
+      <div class="row" style="gap:8px"><button class="btn small" data-a="esave" data-key="${x.key}" style="flex:2;background:linear-gradient(135deg,#43e97b,#2bb673);color:#04361a;border:none">Save</button><button class="btn small" data-a="ecancel" style="flex:1">Cancel</button>${x.edited?`<button class="btn small" data-a="ereset" data-o="${esc(x.o)}" style="flex:1">Reset</button>`:''}</div></div></div>`;
+    const sure=confirmDel===x.key;
+    return `<div class="er"><button class="et etb" data-a="eedit" data-key="${x.key}" aria-label="Edit ${esc(x.t)}"><div class="ew">${esc(x.t)}${x.r?' <span class="tag">rude</span>':''}${x.b?'':' <span class="tag mn">yours</span>'}${x.edited?' <span class="tag mn">edited</span>':''}</div>${x.h&&x.h.length?`<div class="eh">${x.h.map(esc).join(' · ')}</div>`:'<div class="eh">no hints</div>'}</button><button class="xb ${sure?'sure':''}" data-a="${x.b?'rm':'mdel'}" ${x.b?`data-t="${esc(x.o)}"`:`data-i="${x.i}"`} data-key="${x.key}" aria-label="Remove">${sure?'Sure?':'×'}</button></div>`}).join('');
   return rows||`<div class="note" style="padding:6px 2px">${q?'No cards match.':'No cards here yet.'}</div>`;
 }
-function editView(){
+function remRows(){
   const rem=editTab==='mine'?[]:parsed[editTab].filter(w=>removed.has(w.t));
-  app.innerHTML=`<div class="scroll">
-    ${header('Edit cards','Remove or add words',`<button class="ib" data-a="home" aria-label="Back">←</button>`)}
+  return rem.map(w=>`<div class="er"><div class="et"><div class="ew" style="opacity:.6">${esc(effB(w).t)}</div></div><button class="rb" data-a="restore" data-t="${esc(w.t)}">Restore</button></div>`).join('');
+}
+function refreshEdit(){   // update the lists in place so the scroll position never jumps
+  const l=$('#elist');if(l)l.innerHTML=editRows();
+  const r=$('#erem'),d=$('#remd');
+  if(r&&d){const h=remRows();r.innerHTML=h;const n=editTab==='mine'?0:parsed[editTab].filter(w=>removed.has(w.t)).length;$('#remn').textContent=n;d.classList.toggle('hide',!n)}
+  updCount();
+}
+function editView(){
+  app.innerHTML=`<div class="scroll" id="escroll">
+    ${header('Edit cards','Tap a card to edit it',`<button class="ib" data-a="home" aria-label="Back">←</button>`)}
     <div class="tabs">${['adult','gay','mine'].map(k=>`<button class="${editTab===k?'on':''}" data-a="etab" data-k="${k}">${k==='mine'?'My words':DECKS[k].emoji+' '+DECKS[k].name.split(' ')[0]}</button>`).join('')}</div>
     <div class="card"><div class="lbl">Add to ${esc(tabName(editTab))}</div>
       <input type="text" id="addw" maxlength="40" placeholder="Word, name or phrase" autocomplete="off">
@@ -569,14 +637,17 @@ function editView(){
       <button class="btn small" data-a="addw" style="width:100%">+ Add card</button></div>
     <input type="text" id="eq" placeholder="Search ${esc(tabName(editTab))}" value="${esc(editQ)}" autocomplete="off">
     <div class="note" id="ecount"></div>
-    <div id="elist" class="elist">${editRows()}</div>
-    ${rem.length?`<details><summary>Removed (${rem.length})</summary><div class="elist">${rem.map(w=>`<div class="er"><div class="et"><div class="ew" style="opacity:.6">${esc(w.t)}</div></div><button class="rb" data-a="restore" data-t="${esc(w.t)}">Restore</button></div>`).join('')}</div><button class="btn small" data-a="restoreall" style="margin-top:10px">Restore all</button></details>`:''}
+    <div id="elist" class="elist"></div>
+    <details id="remd"><summary>Removed (<span id="remn">0</span>)</summary><div class="elist" id="erem"></div><button class="btn small" data-a="restoreall" style="margin-top:10px">Restore all</button></details>
   </div>`;
-  updCount();
-  $('#eq').addEventListener('input',e=>{editQ=e.target.value;$('#elist').innerHTML=editRows();updCount()});
+  refreshEdit();
+  $('#eq').addEventListener('input',e=>{editQ=e.target.value;editing=null;refreshEdit()});
   $('#addw').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();act('addw')}});
 }
-function updCount(){const n=editTab==='mine'?mine.filter(m=>deckOf(m)==='mine').length:parsed[editTab].filter(w=>!removed.has(w.t)).length+mine.filter(m=>deckOf(m)===editTab).length;const el=$('#ecount');if(el)el.textContent=n+' cards';}
+function updCount(){const n=editItems().length;const el=$('#ecount');if(el)el.textContent=n+' cards';}
+function takenText(t,exceptKey){const lc=t.toLowerCase();
+  if(mine.some((m,i)=>'m:'+i!==exceptKey&&m.t.toLowerCase()===lc))return true;
+  return Object.keys(DECKS).some(k=>parsed[k].some(w=>'b:'+w.t!==exceptKey&&!removed.has(w.t)&&effB(w).t.toLowerCase()===lc));}
 function menuView(){
   const fs=!native&&(document.fullscreenEnabled||document.webkitFullscreenEnabled);
   app.innerHTML=`<div class="scroll">
@@ -608,20 +679,30 @@ function act(a,b){
     case'newcard':card=draw(5);cardHidden=false;openHint=-1;render();break;
     case'hidecard':cardHidden=!cardHidden;openHint=-1;render();break;
     case'hint':{const i=+b.dataset.i;openHint=openHint===i?-1:i;render();break}
-    case'edit':editQ='';confirmDel=null;view='edit';render();break;
-    case'etab':editTab=b.dataset.k;editQ='';confirmDel=null;render();break;
-    case'rm':{const key=b.dataset.key;removed.add(b.dataset.t);saveRemoved();confirmDel=null;render();toast('Removed. You can restore it below.');break}
-    case'restore':removed.delete(b.dataset.t);saveRemoved();render();break;
-    case'restoreall':parsed[editTab].forEach(w=>removed.delete(w.t));saveRemoved();render();break;
+    case'edit':editQ='';confirmDel=null;editing=null;view='edit';render();break;
+    case'etab':editTab=b.dataset.k;editQ='';confirmDel=null;editing=null;render();break;
+    case'rm':removed.add(b.dataset.t);saveRemoved();confirmDel=null;editing=null;rebuildHints();refreshEdit();break;
+    case'restore':removed.delete(b.dataset.t);saveRemoved();refreshEdit();break;
+    case'restoreall':parsed[editTab].forEach(w=>removed.delete(w.t));saveRemoved();refreshEdit();break;
+    case'eedit':editing=b.dataset.key;confirmDel=null;refreshEdit();{const f=$('#ew');if(f){f.focus();f.select&&f.select()}}break;
+    case'ecancel':editing=null;refreshEdit();break;
+    case'ereset':delete edits[b.dataset.o];saveEdits();rebuildHints();editing=null;refreshEdit();toast('Back to the original');break;
+    case'esave':{const key=b.dataset.key;const t=($('#ew').value||'').trim();if(!t){toast('Type a word');break}
+      if(takenText(t,key)){toast('Already in a deck');break}
+      const hs=($('#eh').value||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,5);
+      if(key.startsWith('b:')){const o=key.slice(2);const w=Object.keys(DECKS).map(k=>parsed[k].find(x=>x.t===o)).find(Boolean);
+        const same=t===o&&JSON.stringify(hs)===JSON.stringify(w.h);
+        if(same)delete edits[o];else edits[o]={t,h:hs};saveEdits()}
+      else{const m=mine[+key.slice(2)];m.t=t;if(hs.length)m.h=hs;else delete m.h;saveMine()}
+      rebuildHints();editing=null;refreshEdit();toast('Saved');break}
     case'addw':{const el=$('#addw');const t=el.value.trim();if(!t)break;
-      const lc=t.toLowerCase();const dup=mine.some(m=>m.t.toLowerCase()===lc)||Object.keys(DECKS).some(k=>parsed[k].some(w=>w.t.toLowerCase()===lc&&!removed.has(w.t)));
-      if(dup){toast('Already in a deck');break}
+      if(takenText(t,'')){toast('Already in a deck');break}
       const hs=($('#addh').value||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,5);
       const m={t,d:editTab,on:true};if(hs.length)m.h=hs;mine.unshift(m);saveMine();rebuildHints();
       if(editTab==='mine'){S.mine=true;saveS()}
-      render();toast('Added to '+tabName(editTab));$('#addw').focus();break}
-    case'mdel':{const key=b.dataset.key;if(confirmDel!==key){confirmDel=key;const el=$('#elist');if(el)el.innerHTML=editRows();break}
-      mine.splice(+b.dataset.i,1);saveMine();rebuildHints();confirmDel=null;render();break}
+      el.value='';$('#addh').value='';editing=null;refreshEdit();toast('Added to '+tabName(editTab));el.focus();break}
+    case'mdel':{const key=b.dataset.key;if(confirmDel!==key){confirmDel=key;refreshEdit();break}
+      mine.splice(+b.dataset.i,1);saveMine();rebuildHints();confirmDel=null;editing=null;refreshEdit();break}
     case'fs':toggleFS();break;
     case'resetseen':seen.clear();saveSeen();toast('All words are back in');render();break;
   }
