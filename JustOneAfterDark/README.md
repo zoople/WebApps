@@ -2,10 +2,11 @@
 
 Adults-only and gay-themed words for Just One, as a phone app. Works fully offline.
 
-- **Adults only** (114 words) and **Gay & queer** (122 words): every word was tested blind. A separate reader saw only
-  three one-word clues and had to guess the word; anything they missed or called unfair or dull was cut.
+- **Adults only** (168 words) and **Gay & queer** (164 words), each with 5 hints. Every word was tested blind: a
+  separate reader saw only the five clues and got four guesses; words they couldn't get, or called unfair or dull, were cut.
+- Hints are one word, or a title or name of up to 3 words (like King Kong for gorilla).
 - **Draw a card**: 5 numbered words for your real box. The guesser says 1-5. Hide the card to pass it round.
-- **Hint icons** (switch on the front screen): a 💡 on each word shows three one-word clue ideas.
+- **Hint icons** (switch on the front screen): a 💡 on each word shows five clue ideas.
 - **My words**: add your own (no hints for those). **Rude ones** switch: starred words are hidden when off.
 
 Live web version: `https://zoople.github.io/WebApps/JustOneAfterDark/`
@@ -13,7 +14,7 @@ APK: `https://zoople.github.io/WebApps/JustOneAfterDark/after-dark.apk`
 
 ## Editing the words
 
-The two decks are the `DECKS` object near the top of `index.html`. One word per line as `Word|hint1,hint2,hint3`;
+The two decks are the `DECKS` object near the top of `index.html`. One word per line as `Word|hint1,hint2,hint3,hint4,hint5`;
 a trailing `*` on the word marks it vulgar (hidden when "Include the rude ones" is off).
 
 ## Build the APK
