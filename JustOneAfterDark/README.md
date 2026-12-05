@@ -2,21 +2,19 @@
 
 Adults-only and gay-themed words for Just One, as a phone app. Works fully offline.
 
-- **Adults only** (150 words): cheeky, boozy, bedroom-adjacent.
-- **Gay & queer** (185 words): pop culture, Pride, drag, lesbian and bi life, cruising, apps, destinations.
-- **My words**: add your own inside jokes. Tick or untick any of them.
-- **Rude ones** switch (about 1 in 10 words are starred as vulgar): turn off for a cheekier-only game.
-- **Play the game**: pass-the-phone Just One. Guesser looks away, others type one-word clues, matching or
-  too-close clues are struck out (tap to override), guesser guesses out loud. 13 cards by default.
-- **Draw cards for the board**: a card of 5 numbered words for your real box. Tap a word to swap it.
+- **Adults only** (114 words) and **Gay & queer** (122 words): every word was tested blind. A separate reader saw only
+  three one-word clues and had to guess the word; anything they missed or called unfair or dull was cut.
+- **Draw a card**: 5 numbered words for your real box. The guesser says 1-5. Hide the card to pass it round.
+- **Hint icons** (switch on the front screen): a 💡 on each word shows three one-word clue ideas.
+- **My words**: add your own (no hints for those). **Rude ones** switch: starred words are hidden when off.
 
 Live web version: `https://zoople.github.io/WebApps/JustOneAfterDark/`
 APK: `https://zoople.github.io/WebApps/JustOneAfterDark/after-dark.apk`
 
 ## Editing the words
 
-The two decks are the `DECKS` object near the top of `index.html`. Words are separated by `|`;
-a trailing `*` marks a vulgar word (hidden when "Include the rude ones" is off).
+The two decks are the `DECKS` object near the top of `index.html`. One word per line as `Word|hint1,hint2,hint3`;
+a trailing `*` on the word marks it vulgar (hidden when "Include the rude ones" is off).
 
 ## Build the APK
 

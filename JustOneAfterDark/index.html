@@ -85,6 +85,12 @@ details[open] summary{margin-bottom:8px}
 .cw b{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#ff5fa2,#b44fe0);display:flex;align-items:center;justify-content:center;font-size:1rem;flex:none}
 .cw span{flex:1;min-width:0;overflow-wrap:anywhere}
 .cw.hid span{filter:blur(10px)}
+.cwrap{display:flex;flex-direction:column;gap:6px}
+.hb{width:42px;height:42px;border-radius:50%;background:rgba(255,225,77,.16);border:1px solid rgba(255,225,77,.5);font-size:1.15rem;flex:none}
+.hb.on{background:rgba(255,225,77,.4)}
+.tip{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 6px;padding:10px 12px;border-radius:14px;background:#ffe14d;color:#2a1c00;position:relative}
+.tip::before{content:"";position:absolute;top:-6px;right:20px;width:12px;height:12px;background:#ffe14d;transform:rotate(45deg)}
+.tip i{font-style:normal;font-weight:800;background:rgba(0,0,0,.1);border-radius:999px;padding:5px 12px;font-size:.95rem}
 .score{display:flex;gap:8px}
 .pillbox{flex:1;background:rgba(255,255,255,.08);border-radius:12px;padding:8px 10px;text-align:center}
 .pillbox b{display:block;font-size:1.3rem}
@@ -100,15 +106,249 @@ details[open] summary{margin-bottom:8px}
 <div id="app"></div>
 <div class="toast hide" id="toast"></div>
 <script>
-const VERSION='v2', VERSION_DATE='5 Dec 2026';
+const VERSION='v3', VERSION_DATE='5 Dec 2026';
 const LIVE_URL='https://zoople.github.io/WebApps/JustOneAfterDark/index.html';
 const APK_URL='https://zoople.github.io/WebApps/JustOneAfterDark/after-dark.apk';
 const DECKS={
 adult:{name:'Adults only',emoji:'🍑',blurb:'Cheeky, boozy, bedroom-adjacent',words:`
-Hangover|Tinder|One-night stand|Walk of shame|Threesome*|Strip club|Lingerie|Handcuffs|Massage|Foreplay|Nightcap|Tequila|Jägerbomb|Beer pong|Spanking*|Blindfold|Safe word|Sexting|Nudes|Mile high club|Friends with benefits|Booty call*|Cougar|Sugar daddy|Viagra|Condom|Lube*|Vibrator*|Fifty Shades|Kama Sutra|Aphrodisiac|Oysters|Skinny dipping|Nude beach|Orgasm*|Burlesque|Pole dancing|Swingers|Fetish|Role play|Hickey|Spin the bottle|Truth or dare|Strip poker|Hot tub|Mistress|Escort|Red-light district|Wet T-shirt contest|Thong|Bachelor party|Hen night|Stripper|Magic Mike|Playboy|Porn star*|Dirty talk|Pillow talk|Pick-up line|Beer goggles|Blackout|Body shots|Karaoke|Lap dance|Ghosting|Catfish|Dominatrix|Nipple clamps*|Butt plug*|Dildo*|Orgy*|Horny*|Boobs*|Sex tape|Cheating|Dating app|Swipe right|Situationship|Love Island|Daddy issues|Toy boy|Silver fox|Making out|Netflix and chill|Six-pack|Sex shop|Edging*|Quickie*|Doggy style*|Bar crawl|Afterparty|Shots|Kinky|Tipsy|Drunk text|Morning breath|Wardrobe malfunction|Nip slip|Booze cruise|Sambuca|Beer belly|Twerking|Gold digger|Pervert|Sleazy|Frisky|Dad bod|Nudist camp|Wolf whistle|Peep show|Fishnets|Pasties|Thigh-high boots|Kiss and tell|Bad decisions|Free bar|Pre-drinks|Wingman|Toilet cubicle|Hotel bar|Chastity belt|Love handles|Pillow fight|Sexy nurse|Candlelit dinner|Handsy|Morning-after|Ex's number|Fake moan
+Hangover|Headache,Tequila,Regret
+Tinder|Swipe,Dating,Flame
+Walk of shame|Morning,Dishevelled,Uber
+Threesome*|Trio,Company,Triple
+Lingerie|Lace,Underwear,Victoria
+Massage|Oil,Spa,Rub
+Foreplay|Before,Warm-up,Teasing
+Nightcap|Bedtime,Whisky,Last
+Tequila|Shots,Mexico,Lime
+Jägerbomb|Shot,Energy,German
+Beer pong|Cups,Frat,Table
+Spanking*|Bottom,Slap,Naughty
+Blindfold|Eyes,Mask,Dark
+Sexting|Texting,Naughty,Phone
+Nudes|Photos,Leaked,Naked
+Mile high club|Plane,Toilet,Flying
+Friends with benefits|Casual,Buddies,Fling
+Booty call*|Midnight,Text,Late
+Viagra|Pill,Blue,Erection
+Condom|Rubber,Protection,Wrapper
+Lube*|Slippery,Gel,Slick
+Vibrator*|Buzz,Toy,Battery
+Fifty Shades|Grey,Book,Christian
+Kama Sutra|Positions,Indian,Book
+Skinny dipping|Naked,Swim,Midnight
+Nude beach|Naked,Sand,Sunbathe
+Orgasm*|Climax,Finish,Moan
+Pole dancing|Stripper,Spin,Climb
+Swingers|Keys,Couples,Swap
+Fetish|Kink,Feet,Obsession
+Role play|Costume,Pretend,Bedroom
+Hickey|Neck,Bite,Teenager
+Spin the bottle|Kiss,Circle,Teen
+Strip poker|Cards,Clothes,Lose
+Red-light district|Amsterdam,Windows,Neon
+Wet T-shirt contest|Spring,Soaked,Bar
+Bachelor party|Stag,Groom,Vegas
+Hen night|Bride,Sash,L-plates
+Magic Mike|Channing,Tatum,Movie
+Playboy|Bunny,Magazine,Mansion
+Dirty talk|Whisper,Filthy,Bedroom
+Pick-up line|Cheesy,Bar,Flirt
+Beer goggles|Drunk,Ugly,Bar
+Blackout|Memory,Drunk,Lights
+Body shots|Tequila,Belly,Lick
+Karaoke|Mic,Sing,Lyrics
+Lap dance|Stripper,Sit,Private
+Ghosting|Vanish,Ignore,Dating
+Catfish|Fake,Profile,Photos
+Dominatrix|Whip,Mistress,Leather
+Butt plug*|Bum,Toy,Anal
+Orgy*|Group,Roman,Naked
+Horny*|Aroused,Randy,Desperate
+Sex tape|Leaked,Kardashian,Video
+Situationship|Undefined,Complicated,Casual
+Love Island|Villa,Couples,Reality
+Daddy issues|Therapy,Father,Absent
+Netflix and chill|Streaming,Hookup,Couch
+Sex shop|Toys,Soho,Adult
+Quickie*|Fast,Brief,Lunchtime
+Doggy style*|Behind,Position,Rear
+Bar crawl|Pubs,Drinking,Night
+Afterparty|Late,Next,Continuing
+Kinky|Whips,Weird,Leather
+Drunk text|Ex,Regret,Midnight
+Morning breath|Stinky,Wake,Minty
+Wardrobe malfunction|Janet,Superbowl,Exposed
+Nip slip|Exposed,Accident,Oops
+Booze cruise|Boat,Drunk,Party
+Sambuca|Aniseed,Flaming,Italian
+Beer belly|Pot,Gut,Pub
+Twerking|Miley,Bum,Dance
+Gold digger|Kanye,Money,Marry
+Pervert|Creep,Dirty,Peeping
+Dad bod|Gut,Soft,Father
+Nudist camp|Naked,Colony,Sunbathe
+Wolf whistle|Builders,Catcall,Whoo
+Fishnets|Tights,Legs,Holes
+Chastity belt|Medieval,Lock,Virgin
+Fake orgasm*|Faking,Diner,Harry
+Striptease|Slowly,Clothes,Music
+Mankini|Borat,Swimsuit,Green
+Cheeky Nando's|Date,Chicken,Peri
+Bridget Jones|Diary,Knickers,Singleton
+Ann Summers party|Toys,Hen,Catalogue
+Mr Darcy|Austen,Shirt,Lake
+Cosmopolitan|Cocktail,Carrie,Pink
+Pornstar martini|Passionfruit,Prosecco,Cocktail
+Hooters|Restaurant,Wings,Owl
+Chippendales|Dancers,Bowtie,Cuffs
+The Full Monty|Sheffield,Steelworkers,Strip
+Basic Instinct|Sharon,Legs,Interrogation
+The Wolf of Wall Street|DiCaprio,Stockbroker,Scorsese
+Austin Powers|Mojo,Shagadelic,Groovy
+Mrs Robinson|Graduate,Seduces,Simon
+Lady Godiva|Horse,Naked,Coventry
+Streaking|Pitch,Naked,Footie
+Mooning|Bum,Window,Car
+Tramp stamp|Back,Tattoo,Lower
+Camel toe*|Tight,Yoga,Leggings
+Ibiza|Clubbing,Spain,Island
+Magaluf|Majorca,Holiday,Drunk
+Spring break|Cancun,College,Beach
+Jerry Springer|Chair,Chant,Trashy
+Naked Attraction|Channel,Reveal,Dating
+Married at First Sight|Wedding,Strangers,Experts
+First Dates|Restaurant,Fred,Awkward
+Phone sex*|Line,Moan,Call
+Strap-on*|Belt,Toy,Lesbian
+Blow-up doll*|Inflatable,Lonely,Pump
+Brazilian wax|Hair,Pain,Salon
+Erection*|Hard,Morning,Wood
+Hot yoga|Sweaty,Bendy,Studio
+Whipped cream|Squirty,Dessert,Topping
 `},
 gay:{name:'Gay & queer',emoji:'🌈',blurb:'Pop culture, Pride, cruising, the lot',words:`
-RuPaul|Drag Race|Sashay away|Lip sync|Kylie Minogue|Cher|Madonna|Lady Gaga|Judy Garland|Elton John|Freddie Mercury|George Michael|Liza Minnelli|Dolly Parton|Beyoncé|Chappell Roan|Lil Nas X|Village People|Y.M.C.A.|ABBA|Mamma Mia|Eurovision|Dancing Queen|I Will Survive|Vogue|Padam Padam|Born This Way|Queer Eye|Will & Grace|Schitt's Creek|Heartstopper|Glee|The L Word|Brokeback Mountain|Call Me by Your Name|Rocky Horror|Sex and the City|Golden Girls|Ellen|Gloria Gaynor|Britney Spears|Mean Girls|Jennifer Coolidge|Lesbian|U-Haul|Scissoring*|Bisexual lighting|Drag king|Drag queen|Butch|Femme|Chosen family|Coming out|The closet|Gaydar|Pride|Rainbow flag|Mardi Gras|Fire Island|Mykonos|Provincetown|Palm Springs|Circuit party|Gay bar|Drag brunch|Drag bingo|Glitter|Harness|Jockstrap*|Leather daddy|Bear|Twink|Otter|Silver fox|Daddy|Gym bunny|Top|Bottom|Power bottom|Grindr|Headless torso|Cruising|Cruising ground|Sauna|Steam room|Bathhouse|Dark room*|Glory hole*|Poppers|Rimming*|Pegging*|Slay|Yas queen|Throwing shade|Spilling tea|Mother|Gay icon|Camp|Gay uncle|Gay best friend|Bottomless brunch|Thirst trap|Eggplant emoji|Shirtless|Chest hair|Man bun|Gym selfie|Dancing on tables|Naked firefighter calendar|Straight boy crush|Closet case|Gay for pay|Bromance|Tea dance|Vodka soda|Drag queen's wig|Fake tan|Sparkly thong|Tight white tee|Cowboy hat|Hairy chest|Bear hug|Nipple piercing|Hot gym instructor|Bad lighting|Pride parade|Rainbow crossing|Mesh vest|Hen party at a gay bar|Sneaky link|Sex dungeon*|Leather bar|Handsy bouncer|Sugar baby|Rent boy|Lesbian bed death|Lipstick lesbian|Soft butch|Cuffing season|Gay cruise|Disco ball|Jazz hands
+Drag Race|Queens,Ru,Lipsync
+Sashay away|Shante,Eliminated,Walk
+Lip sync|Mime,Fake,Battle
+Kylie Minogue|Australian,Neighbours,Pop
+Cher|Believe,Sonny,Autotune
+Madonna|Material,Vogue,Pop
+Lady Gaga|Poker,Telephone,Monsters
+Judy Garland|Oz,Dorothy,Rainbow
+Elton John|Rocket,Glasses,Piano
+Freddie Mercury|Queen,Moustache,Bohemian
+George Michael|Wham,Faith,Careless
+Liza Minnelli|Cabaret,Judy,Daughter
+Dolly Parton|Jolene,Nashville,Nine
+Beyoncé|Queen,Jay-Z,Lemonade
+Lil Nas X|Cowboy,Road,Montero
+Village People|Construction,Cowboy,Disco
+ABBA|Swedish,Waterloo,Dancing
+Mamma Mia|Meryl,Greece,Musical
+Eurovision|Contest,Douze,Song
+Dancing Queen|ABBA,Seventeen,Disco
+I Will Survive|Gloria,Disco,Afraid
+Vogue|Strike,Pose,Madonna
+Born This Way|Gaga,Anthem,Baby
+Queer Eye|Fab,Makeover,Netflix
+Will & Grace|Sitcom,Jack,Karen
+Schitt's Creek|Moira,Rose,Motel
+Heartstopper|Netflix,Teens,Comic
+Glee|Choir,Rachel,Musical
+The L Word|Lesbians,Showtime,Shane
+Brokeback Mountain|Cowboys,Heath,Sheep
+Call Me by Your Name|Peach,Italy,Timothée
+Rocky Horror|Frank,Fishnets,Transylvania
+Sex and the City|Carrie,Manolo,Cosmopolitan
+Golden Girls|Miami,Blanche,Cheesecake
+Ellen DeGeneres|Dory,Chat,Dance
+Britney Spears|Toxic,Oops,Baby
+Mean Girls|Fetch,Plastics,Wednesday
+Graham Norton|Chat,Irish,Sofa
+Stephen Fry|QI,Jeeves,Quiz
+Tom Daley|Diver,Knitting,Olympics
+Ian McKellen|Gandalf,Wizard,Magneto
+Neil Patrick Harris|Barney,Legendary,Doogie
+U-Haul|Truck,Second,Moving
+Scissoring*|Legs,Lesbians,Cutting
+Drag king|Moustache,Performer,Man
+Drag queen|Wig,Heels,RuPaul
+Butch|Masculine,Tough,Lesbian
+Femme|Feminine,Lipstick,Lesbian
+Chosen family|Friends,Found,Pride
+Coming out|Closet,Announcement,Gay
+The closet|Hiding,Secret,Wardrobe
+Gaydar|Radar,Sense,Detect
+Pride|Parade,Rainbow,June
+Rainbow flag|Stripes,Colours,Gay
+Mardi Gras|Sydney,Beads,Carnival
+Fire Island|Ferry,Pines,Summer
+Provincetown|Cape,Massachusetts,Summer
+Circuit party|Abs,Techno,Weekend
+Drag brunch|Mimosa,Queens,Sunday
+Drag bingo|Numbers,Queens,Dabber
+Glitter|Sparkle,Craft,Everywhere
+Jockstrap*|Athletic,Underwear,Cup
+Bear|Hairy,Big,Cuddly
+Twink|Young,Slim,Smooth
+Daddy|Older,Sugar,Father
+Gym bunny|Muscles,Protein,Treadmill
+Grindr|App,Yellow,Hookups
+Cruising|Park,Hookup,Anonymous
+Sauna|Steam,Towel,Heat
+Dark room*|Club,Black,Anonymous
+Glory hole*|Wall,Anonymous,Booth
+Poppers|Sniff,Bottle,Amyl
+Rimming*|Tongue,Bum,Oral
+Slay|Kill,Queen,Yas
+Yas queen|Slay,Cheer,Gay
+Throwing shade|Insult,Sunglasses,Diss
+Spilling tea|Gossip,Reveal,Brew
+Gay icon|Judy,Cher,Diva
+Camp|Flamboyant,Theatrical,Tent
+Gay best friend|Shopping,Sassy,Sidekick
+Bottomless brunch|Mimosas,Unlimited,Hungover
+Thirst trap|Selfie,Instagram,Shirtless
+Eggplant emoji|Aubergine,Phone,Phallic
+Man bun|Hipster,Hair,Topknot
+Straight boy crush|Unrequited,Hetero,Hopeless
+Gay for pay|Actor,Porn,Straight
+Bromance|Buddies,Friends,Mates
+Tea dance|Sunday,Disco,Afternoon
+Fake tan|Orange,Streaky,Bottle
+Cowboy hat|Stetson,Rodeo,Yeehaw
+Pride parade|Floats,Rainbow,Marching
+Sugar baby|Allowance,Daddy,Young
+Cuffing season|Winter,Couples,Relationship
+Gay cruise|Boat,Ocean,Party
+Disco ball|Mirrors,Sparkle,Spin
+Jazz hands|Fingers,Spread,Musical
+Gianni Versace|Miami,Designer,Medusa
+Liberace|Piano,Sequins,Candelabra
+Prince|Purple,Rain,Symbol
+Boy George|Karma,Chameleon,Culture
+Dame Edna|Possums,Glasses,Humphries
+Paul O'Grady|Lily,Dog,Blankety
+Alan Carr|Chatty,Man,Laugh
+Carrie Bradshaw|Shoes,Column,Big
+Wicked|Green,Defying,Broadway
+Barbie|Pink,Ken,Margot
+Priscilla Queen of the Desert|Bus,Australian,Dresses
+Pose|Ballroom,Vogue,FX
+Trans flag|Pink,Blue,White
+Mimosa|Brunch,Orange,Champagne
+Aperol Spritz|Orange,Summer,Italy
+Diva|Singer,Demanding,Opera
+Speedo|Swimming,Tiny,Trunks
+Moulin Rouge|Paris,Windmill,Nicole
+Chicago|Roxie,Cell Block,Musical
+Cabaret|Liza,Berlin,Kit Kat
+The Birdcage|Robin Williams,Drag,Nathan Lane
+Cone bra|Pointy,Gaultier,Madonna
+Meat dress|Raw,Steak,Gaga
+Queer as Folk|Manchester,Russell,Davies
+Disco|Ball,Seventies,Dancing
+Drag Race UK|Baga,Queens,British
 `}
 };
 const $=s=>document.querySelector(s);
@@ -121,11 +361,12 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.remove('hide');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add('hide'),2200)}
 
 /* ---------- settings + words ---------- */
-let S=Object.assign({adult:true,gay:true,mine:true,rude:true,players:['Player 1','Player 2','Player 3','Player 4'],cards:13},lsGet('ad.s',{}));
+let S=Object.assign({adult:true,gay:true,mine:true,rude:true,hints:true},lsGet('ad.s',{}));
 let mine=lsGet('ad.mine',[]);          // [{t,on}]
 let seen=new Set(lsGet('ad.seen',[])); // words already drawn, so games stay fresh
 const saveS=()=>lsSet('ad.s',S), saveMine=()=>lsSet('ad.mine',mine), saveSeen=()=>lsSet('ad.seen',[...seen]);
-const parsed={};for(const k in DECKS)parsed[k]=DECKS[k].words.split('|').map(x=>x.trim()).filter(Boolean).map(x=>x.endsWith('*')?{t:x.slice(0,-1),r:1}:{t:x,r:0});
+const parsed={};for(const k in DECKS)parsed[k]=DECKS[k].words.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const[a,h]=x.split('|');const r=a.endsWith('*');return{t:r?a.slice(0,-1):a,r:r?1:0,h:(h||'').split(',').filter(Boolean)}});
+const hintMap={};for(const k in parsed)parsed[k].forEach(w=>{hintMap[w.t]=w.h});
 function pool(){
   const p=[];
   for(const k in DECKS)if(S[k])parsed[k].forEach(w=>{if(S.rude||!w.r)p.push(w.t)});
@@ -144,48 +385,9 @@ function draw(n,avoid){
   saveSeen();return out;
 }
 
-/* ---------- clue matching ---------- */
-const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
-function stem(s){let w=norm(s).replace(/ /g,'');for(const suf of['ing','ers','er','es','ed','s']){if(w.length>suf.length+2&&w.endsWith(suf)){w=w.slice(0,-suf.length);break}}return w}
-function judge(g){
-  const wt=norm(g.word).split(' ').filter(x=>x.length>=3).map(stem);const full=stem(g.word);
-  g.clues.forEach((c,i)=>{
-    if(c.manual)return;
-    c.bad=false;c.why='';
-    const s=stem(c.text);
-    if(!s){c.bad=true;c.why='Blank';return}
-    if(s===full||wt.includes(s)||(s.length>=4&&full.includes(s))||(full.length>=4&&s.includes(full))){c.bad=true;c.why='Too close to the word';return}
-    const dup=g.clues.findIndex((o,j)=>j!==i&&stem(o.text)===s);
-    if(dup>=0){c.bad=true;c.why='Same as '+g.clues[dup].by}
-  });
-}
-
 /* ---------- state ---------- */
-let view='home',menuFrom='home',game=lsGet('ad.game',null),card=null,cardHidden=false,addOpen=false;
-if(game&&game.phase&&game.phase!=='over')view='home';
-const saveGame=()=>game?lsSet('ad.game',game):localStorage.removeItem('ad.game');
-const clueGivers=g=>g.players.map((_,i)=>i).filter(i=>i!==g.guesser);
-
-function startGame(){
-  const names=S.players.map((n,i)=>n.trim()||('Player '+(i+1)));
-  const w=draw(S.cards);if(w.length<S.cards){toast('Not enough words. Turn on more decks.');return}
-  game={players:names,words:w,total:S.cards,left:S.cards,idx:0,round:0,ok:0,bad:0,skip:0,log:[]};
-  nextRound(true);
-}
-function nextRound(first){
-  const g=game;
-  if(g.idx>=g.words.length||g.left<=0){g.phase='over';saveGame();render();return}
-  g.guesser=(g.round)%g.players.length;g.round++;
-  g.word=g.words[g.idx++];g.clues=[];g.wi=0;g.phase='ready';saveGame();view='game';render();
-}
-function finishRound(res){
-  const g=game;let extra=0;
-  g.left-=1;
-  if(res==='ok')g.ok++;
-  else if(res==='bad'){g.bad++;if(g.left>0){g.left-=1;extra=1}}
-  else g.skip++;
-  g.log.push({w:g.word,r:res});g.last={res,extra};g.phase='result';saveGame();render();
-}
+let view='home',card=null,cardHidden=false,openHint=-1;
+try{localStorage.removeItem('ad.game')}catch(e){}
 
 /* ---------- views ---------- */
 const app=$('#app');
@@ -193,7 +395,7 @@ function header(title,sub,right){
   return `<div class="head"><div class="t"><h1>${title}</h1>${sub?`<div class="sub">${sub}</div>`:''}</div>${right||''}</div>`;
 }
 function home(){
-  const n=pool().length,live=game&&game.phase&&game.phase!=='over';
+  const n=pool().length;
   const dk=Object.keys(DECKS).map(k=>`<button class="deck ${S[k]?'on':''}" data-a="deck" data-k="${k}"><span class="em">${DECKS[k].emoji}</span><span class="tx"><div class="nm">${DECKS[k].name}</div><div class="ds">${DECKS[k].blurb} · ${poolCount(k)} words</div></span><span class="ck">${S[k]?'✓':''}</span></button>`).join('');
   const mn=mine.filter(m=>m.on!==false).length;
   app.innerHTML=`<div class="scroll">
@@ -202,57 +404,32 @@ function home(){
     <div class="rainbow"></div>
     <div class="banner hide" id="updBanner"><span id="updTxt"></span><button class="btn small alt" id="updBtn">Update now</button></div>
     <div class="banner hide" id="iosHint"><span>On iPhone: Share → Add to Home Screen for full screen.</span></div>
-    ${live?`<div class="banner"><span><b>Game in progress</b><br><small>Card ${Math.min(game.round,game.total)} of ${game.total}</small></span><button class="btn small alt" data-a="resume">Resume</button></div>`:''}
+    <button class="btn main" data-a="cards" ${n<5?'disabled':''}>🃏 Draw a card</button>
     <div class="lbl">Pick your decks</div>
     ${dk}
     <button class="deck ${S.mine?'on':''}" data-a="deck" data-k="mine"><span class="em">✏️</span><span class="tx"><div class="nm">My words</div><div class="ds">${mn} of your own</div></span><span class="ck">${S.mine?'✓':''}</span></button>
-    <button class="tog ${S.rude?'on':''}" data-a="rude"><span><b>Include the rude ones</b><div class="note">A few vulgar words (about 1 in 10)</div></span><span class="sw"></span></button>
-    <button class="btn main" data-a="play" ${n<S.cards?'disabled':''}>🎲 Play the game</button>
-    <button class="btn alt" data-a="cards" ${n<5?'disabled':''}>🃏 Draw cards for the board</button>
+    <button class="tog ${S.rude?'on':''}" data-a="rude"><span><b>Include the rude ones</b><div class="note">A few vulgar words</div></span><span class="sw"></span></button>
+    <button class="tog ${S.hints?'on':''}" data-a="hints"><span><b>Hint icons</b><div class="note">💡 on each word with 3 clue ideas</div></span><span class="sw"></span></button>
     <button class="btn" data-a="mywords">✏️ Add my own words</button>
     <div class="note" style="text-align:center">${n} words in play</div>
     <details><summary>How it works</summary><ul class="b">
-      <li><b>Play the game:</b> pass-the-phone Just One. One guesser, everyone else writes a one-word clue.</li>
-      <li><b>Clues are one word only.</b> Numbers are fine. No phrases.</li><li>Clues that match, or are too close to the answer, are struck out. Tap a clue to override.</li><li>Not allowed: spelling it out, made-up words, sound-alikes, same word family.</li><li>For "Cat lady", try one word: lonely, Garfield, spinster.</li>
-      <li><b>Draw cards:</b> a card of 5 numbered words for your real board. The guesser says 1–5. Hide it to pass it round.</li>
-      <li>Words you've seen won't come back until the decks run out.</li>
+      <li>Each card has 5 numbered words. The guesser picks a number, 1–5.</li>
+      <li>Everyone else writes one clue word. Matching clues are cancelled.</li>
+      <li><b>Clues are one word only.</b> Numbers are fine.</li>
+      <li>Not allowed: spelling it out, made-up words, sound-alikes, same word family.</li>
+      <li>Hide the card to pass the phone round.</li>
+      <li>Words you've seen won't return until the decks run out.</li>
       <li>Everything is saved on this phone. No internet needed.</li></ul></details>
   </div>`;
   updUI();iosUI();
-}
-function setup(){
-  const pl=S.players.map((p,i)=>`<div class="prow"><i style="background:${COLORS[i%8]}"></i><input type="text" id="p${i}" maxlength="14" value="${esc(p)}" aria-label="Player ${i+1}"><button class="x" data-a="pdel" data-i="${i}" ${S.players.length<=3?'disabled':''}>×</button></div>`).join('');
-  app.innerHTML=`<div class="scroll">
-    ${header('Players','Pass the phone around',`<button class="ib" data-a="home" aria-label="Back">←</button>`)}
-    <div class="card"><div class="plist">${pl}</div>
-      <button class="btn small" data-a="padd" ${S.players.length>=10?'disabled':''}>+ Add player</button>
-      <div class="step"><span><b>Cards</b><div class="note">13 is the normal game</div></span><div class="ctl"><button data-a="cstep" data-d="-1">−</button><span>${S.cards}</span><button data-a="cstep" data-d="1">+</button></div></div></div>
-    <ul class="b"><li>3 or more players. The guesser rotates each card.</li><li>Guesser looks away while the word shows.</li></ul>
-    <button class="btn main" data-a="start">Deal the first card</button>
-  </div>`;
-  S.players.forEach((_,i)=>{const el=$('#p'+i);el.addEventListener('input',()=>{S.players[i]=el.value;saveS()})});
-}
-const topBar=g=>`<div class="score" style="padding:12px 16px 0;max-width:560px;margin:0 auto;width:100%"><div class="pillbox"><b>${Math.min(g.round,g.total)}</b><span>Card</span></div><div class="pillbox"><b>${g.ok}</b><span>Won</span></div><div class="pillbox"><b>${g.left}</b><span>Left</span></div><button class="ib" data-a="home" aria-label="Menu" style="height:auto">☰</button></div>`;
-function gameView(){
-  const g=game,gn=g.players[g.guesser],gs=clueGivers(g);let b='';
-  if(g.phase==='ready')b=`<div class="pass"><div class="lbl">Card ${g.round}</div><div class="big">${esc(gn)} is guessing</div><ul class="b" style="text-align:left"><li>${esc(gn)}: look away now.</li><li>Everyone else: gather round the phone.</li></ul><button class="btn main" data-a="togo">Pass to the clue writers</button></div>`;
-  else if(g.phase==='pass'){const i=gs[g.wi];b=`<div class="pass"><div class="lbl">Clue ${g.wi+1} of ${gs.length}</div><div class="big" style="color:${COLORS[i%8]}">Pass to ${esc(g.players[i])}</div><div class="note">${esc(gn)} must not look.</div><button class="btn main" data-a="towrite">I'm ${esc(g.players[i])}</button></div>`}
-  else if(g.phase==='write'){const i=gs[g.wi];b=`<div class="scroll"><div class="lbl" style="color:${COLORS[i%8]}">${esc(g.players[i])} · clue ${g.wi+1} of ${gs.length}</div><div class="word">${esc(g.word)}</div><input type="text" id="clue" maxlength="30" placeholder="One word clue" autocomplete="off" autocapitalize="none"><ul class="b"><li>One word only. No phrases.</li><li>Not the answer, or part of it.</li></ul><button class="btn main" data-a="lock">Lock it in</button></div>`}
-  else if(g.phase==='review'){b=`<div class="scroll"><h2>Check the clues</h2><div class="note">Clue writers only. ${esc(gn)} still looks away.</div><div class="word" style="font-size:1.6rem;padding:12px">${esc(g.word)}</div><div class="chips">${g.clues.map((c,i)=>`<button class="chip ${c.bad?'bad':''}" data-a="flip" data-i="${i}"><span class="w">${esc(c.text||'—')}${c.why&&c.bad?`<small>${esc(c.why)}</small>`:''}</span><span class="by">${esc(c.by)}</span></button>`).join('')}</div><div class="note">Tap a clue to strike or restore it.</div><button class="btn main" data-a="toguess">Hand to ${esc(gn)}</button></div>`}
-  else if(g.phase==='guess'){const v=g.clues.filter(c=>!c.bad);b=`<div class="scroll"><div class="lbl">${esc(gn)} guesses</div><h2>What's the word?</h2><div class="chips">${v.length?v.map(c=>`<div class="chip"><span class="w">${esc(c.text)}</span></div>`).join(''):`<div class="card note">Every clue was cancelled. ${esc(gn)} can pass.</div>`}</div><div class="note">Say your guess out loud, then tell the phone.</div><div class="row"><button class="btn good" data-a="res" data-r="ok">✓ Right</button><button class="btn bad" data-a="res" data-r="bad">✗ Wrong</button></div><button class="btn" data-a="res" data-r="skip">Pass</button></div>`}
-  else if(g.phase==='result'){const r=g.last;const t=r.res==='ok'?['Nailed it!','You win this card.']:r.res==='bad'?['Not quite','The card is lost'+(r.extra?', plus one more from the deck.':'.')]:['Passed','The card is set aside.'];
-    b=`<div class="pass"><div class="lbl">The word was</div><div class="word">${esc(g.word)}</div><div class="big">${r.res==='ok'?'🎉 ':''}${t[0]}</div><div class="note">${t[1]}</div><button class="btn main" data-a="next">${g.left>0&&g.idx<g.words.length?'Next card':'See the score'}</button></div>`}
-  else if(g.phase==='over'){const r=g.ok;const m=r>=13?'Perfect score. Slightly suspicious.':r>=12?'Incredible. Legendary.':r>=11?'Wow. Fabulous.':r>=9?'Great. Very impressive.':r>=7?'Good. Not bad at all.':r>=5?'Average. Have another drink.':'Rough. Blame the drinks.';
-    b=`<div class="pass"><div class="lbl">Final score</div><div class="big">${r} of ${g.total}</div><div class="note">${m}</div><div class="chips" style="text-align:left">${g.log.map(l=>`<div class="chip" style="min-height:44px;font-size:1rem"><span class="w">${esc(l.w)}</span><span>${l.r==='ok'?'✅':l.r==='bad'?'❌':'⏭'}</span></div>`).join('')}</div><button class="btn main" data-a="play">Play again</button><button class="btn" data-a="home">Home</button></div>`}
-  app.innerHTML=(g.phase==="over"?"":topBar(g))+b;
-  if(g.phase==='write'){const el=$('#clue');setTimeout(()=>el&&el.focus(),60);el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();act('lock')}})}
 }
 function cardsView(){
   const hidden=cardHidden;
   app.innerHTML=`<div class="scroll">
     ${header('Card','Guesser says 1–5',`<button class="ib" data-a="home" aria-label="Back">←</button>`)}
-    <div class="cardbox">${card.map((w,i)=>`<div class="cw ${hidden?'hid':''}"><b>${i+1}</b><span>${esc(w)}</span></div>`).join('')}</div>
-        <div class="row"><button class="btn" data-a="hidecard">${hidden?'Show':'Hide'}</button><button class="btn main" data-a="newcard">New card</button></div>
+    <div class="cardbox">${card.map((w,i)=>{const h=hintMap[w];const can=S.hints&&h&&h.length&&!hidden;
+      return `<div class="cwrap"><div class="cw ${hidden?'hid':''}"><b>${i+1}</b><span>${esc(w)}</span>${can?`<button class="hb ${openHint===i?'on':''}" data-a="hint" data-i="${i}" aria-label="Hint">💡</button>`:''}</div>${can&&openHint===i?`<div class="tip">${h.map(x=>`<i>${esc(x)}</i>`).join('')}</div>`:''}</div>`}).join('')}</div>
+    <div class="row"><button class="btn" data-a="hidecard">${hidden?'Show':'Hide'}</button><button class="btn main" data-a="newcard">New card</button></div>
   </div>`;
 }
 function mywordsView(){
@@ -278,38 +455,22 @@ function menuView(){
   $('#chkUpd').onclick=()=>checkUpdate(true);updUI();
 }
 function render(){
-  if(view==='home')home();else if(view==='setup')setup();else if(view==='game')gameView();
+  if(view==='home')home();
   else if(view==='cards')cardsView();else if(view==='mywords')mywordsView();else if(view==='menu')menuView();
 }
 
 /* ---------- actions ---------- */
 function act(a,b){
-  const g=game;
   switch(a){
     case'deck':{const k=b.dataset.k;S[k]=!S[k];saveS();render();break}
     case'rude':S.rude=!S.rude;saveS();render();break;
+    case'hints':S.hints=!S.hints;saveS();render();break;
     case'menu':view='menu';render();break;
     case'home':view='home';render();break;
-    case'resume':view='game';render();break;
-    case'play':tryFS();view='setup';render();break;
-    case'padd':S.players.push('Player '+(S.players.length+1));saveS();render();break;
-    case'pdel':if(S.players.length>3){S.players.splice(+b.dataset.i,1);saveS();render()}break;
-    case'cstep':S.cards=clamp(S.cards+(+b.dataset.d),5,30);saveS();render();break;
-    case'start':startGame();break;
-    case'togo':g.phase='pass';g.wi=0;saveGame();render();break;
-    case'towrite':g.phase='write';saveGame();render();break;
-    case'lock':{const el=$('#clue');const t=el?el.value.trim():'';const i=clueGivers(g)[g.wi];
-      if(!t){toast('Type a clue first');break}
-      g.clues.push({by:g.players[i],text:t,bad:false});g.wi++;
-      if(g.wi>=clueGivers(g).length){judge(g);g.phase='review'}else g.phase='pass';
-      saveGame();render();break}
-    case'flip':{const c=g.clues[+b.dataset.i];c.bad=!c.bad;c.manual=true;c.why=c.bad?'Cancelled':'';saveGame();render();break}
-    case'toguess':g.phase='guess';saveGame();render();break;
-    case'res':finishRound(b.dataset.r);break;
-    case'next':nextRound();break;
-    case'cards':tryFS();card=draw(5);cardHidden=false;view='cards';render();break;
-    case'newcard':card=draw(5);cardHidden=false;render();break;
-    case'hidecard':cardHidden=!cardHidden;render();break;
+    case'cards':tryFS();card=draw(5);cardHidden=false;openHint=-1;view='cards';render();break;
+    case'newcard':card=draw(5);cardHidden=false;openHint=-1;render();break;
+    case'hidecard':cardHidden=!cardHidden;openHint=-1;render();break;
+    case'hint':{const i=+b.dataset.i;openHint=openHint===i?-1:i;render();break}
     case'mywords':view='mywords';render();break;
     case'addw':{const el=$('#addw');const t=el.value.trim();if(!t)break;if(mine.some(m=>m.t.toLowerCase()===t.toLowerCase())){toast('Already added');break}mine.unshift({t,on:true});saveMine();S.mine=true;saveS();render();$('#addw').focus();break}
     case'mtog':{const m=mine[+b.dataset.i];m.on=m.on===false;saveMine();render();break}
