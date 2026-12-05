@@ -3,7 +3,7 @@
 Adults-only and gay-themed words for Just One, as a phone app. Works fully offline.
 
 - **Card rule:** every card is a noun, a name or a verb (no adjectives, sayings or sentences).
-- **Adults only** (162 words) and **Gay & queer** (198 words), each with 5 hints. Every word was tested blind: a
+- **Adults only** (135 words) and **Gay & queer** (165 words), each with 5 hints. Every word was tested blind: a
   separate reader saw only the five clues and got four guesses; words they couldn't get, or called unfair or dull, were cut.
 - Hints are one word, or a title or name of up to 3 words (like King Kong for gorilla).
 - **Draw a card**: 5 numbered words for your real box. The guesser says 1-5. Hide the card to pass it round.
