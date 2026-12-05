@@ -7,7 +7,7 @@ Adults-only and gay-themed words for Just One, as a phone app. Works fully offli
 - Hints are one word, or a title or name of up to 3 words (like King Kong for gorilla).
 - **Draw a card**: 5 numbered words for your real box. The guesser says 1-5. Hide the card to pass it round.
 - **Hint icons** (switch on the front screen): a 💡 on each word shows five clue ideas.
-- **Edit cards**: see every card in each deck, remove any you don't want (restore them later), search, and add your own
+- **Edit cards**: every card listed A–Z; tap a card to change its word or hints (Reset restores the original), remove any you don't want (restore later), search, and add your own. Removals and edits are saved on the device and survive updates
   to any deck with optional hints. **Rude ones** switch: starred words are hidden when off.
 
 Live web version: `https://zoople.github.io/WebApps/JustOneAfterDark/`
