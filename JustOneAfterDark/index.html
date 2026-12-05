@@ -85,6 +85,10 @@ details[open] summary{margin-bottom:8px}
 .cw b{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#ff5fa2,#b44fe0);display:flex;align-items:center;justify-content:center;font-size:1rem;flex:none}
 .cw span{flex:1;min-width:0;overflow-wrap:anywhere}
 .cw.hid span{filter:blur(10px)}
+.cw{transition:opacity .15s,transform .15s,background .15s}
+.cw[data-a=pick]{cursor:pointer}
+.cardbox.has-sel .cw:not(.sel){opacity:.28}
+.cw.sel{background:linear-gradient(135deg,rgba(255,95,162,.45),rgba(180,79,224,.45));border-color:#ffe14d;box-shadow:0 0 0 3px rgba(255,225,77,.35);transform:scale(1.02)}
 .cwrap{display:flex;flex-direction:column;gap:6px}
 .hb{width:42px;height:42px;border-radius:50%;background:rgba(255,225,77,.16);border:1px solid rgba(255,225,77,.5);font-size:1.15rem;flex:none}
 .hb.on{background:rgba(255,225,77,.4)}
@@ -122,7 +126,7 @@ details[open] summary{margin-bottom:8px}
 <div id="app"></div>
 <div class="toast hide" id="toast"></div>
 <script>
-const VERSION='v9', VERSION_DATE='5 Dec 2026';
+const VERSION='v10', VERSION_DATE='5 Dec 2026';
 const LIVE_URL='https://zoople.github.io/WebApps/JustOneAfterDark/index.html';
 const APK_URL='https://zoople.github.io/WebApps/JustOneAfterDark/after-dark.apk';
 const DECKS={
@@ -444,6 +448,7 @@ let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.rem
 let S=Object.assign({adult:true,gay:true,mine:true,rude:true,hints:true},lsGet('ad.s',{}));
 let mine=lsGet('ad.mine',[]);          // [{t,on}]
 let seen=new Set(lsGet('ad.seen',[])); // words already drawn, so games stay fresh
+let picks=lsGet('ad.picks',{});const savePicks=()=>lsSet('ad.picks',picks);
 const saveS=()=>lsSet('ad.s',S), saveMine=()=>lsSet('ad.mine',mine), saveSeen=()=>lsSet('ad.seen',[...seen]);
 const parsed={};for(const k in DECKS)parsed[k]=DECKS[k].words.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const[a,h]=x.split('|');const r=a.endsWith('*');return{t:r?a.slice(0,-1):a,r:r?1:0,h:(h||'').split(',').filter(Boolean)}});
 let removed=new Set(lsGet('ad.removed',[]));const saveRemoved=()=>lsSet('ad.removed',[...removed]);
@@ -463,19 +468,29 @@ function pool(){
   return [...new Set(p)];
 }
 const poolCount=k=>parsed[k].filter(w=>!removed.has(w.t)&&(S.rude||!w.r)).length+mine.filter(m=>deckOf(m)===k).length;
+const mineSet=()=>new Set(mine.map(m=>m.t));
+const pickN=w=>picks[w]||0;
+function wpick(list,wt){let tot=0;const ws=list.map(w=>{const x=wt(w);tot+=x;return x});let r=Math.random()*tot;for(let i=0;i<list.length;i++){r-=ws[i];if(r<=0)return list[i]}return list[list.length-1]}
 function draw(n,avoid){
-  const p=pool();let out=[];
-  for(let i=0;i<n;i++){
-    let c=p.filter(w=>!seen.has(w)&&!out.includes(w)&&!(avoid||[]).includes(w));
-    if(!c.length){p.forEach(w=>{if(!out.includes(w))seen.delete(w)});c=p.filter(w=>!out.includes(w)&&!(avoid||[]).includes(w))}
+  const p=pool(),ms=mineSet(),av=avoid||[];let out=[];
+  const fresh=w=>ms.has(w)&&!pickN(w);              // your own word that hasn't been chosen yet
+  const weight=w=>(fresh(w)?4:1)/(1+2*pickN(w));    // yours x4; chosen words less likely
+  // at least one of your unchosen words on every card, until they've all been used
+  const mc=p.filter(w=>fresh(w)&&!av.includes(w));
+  if(mc.length&&n>0)out.push(wpick(mc,weight));
+  while(out.length<n){
+    let c=p.filter(w=>(!seen.has(w)||fresh(w))&&!out.includes(w)&&!av.includes(w));
+    if(!c.length){p.forEach(w=>{if(!out.includes(w))seen.delete(w)});c=p.filter(w=>!out.includes(w)&&!av.includes(w))}
     if(!c.length)break;
-    const w=c[Math.floor(Math.random()*c.length)];out.push(w);seen.add(w);
+    out.push(wpick(c,weight));
   }
+  out.sort(()=>Math.random()-.5);                    // don't always put your word first
+  out.forEach(w=>{if(!fresh(w))seen.add(w)});
   saveSeen();return out;
 }
 
 /* ---------- state ---------- */
-let view='home',card=null,cardHidden=false,openHint=-1;
+let view='home',card=null,cardHidden=false,openHint=-1,sel=-1;
 try{localStorage.removeItem('ad.game')}catch(e){}
 
 /* ---------- views ---------- */
@@ -506,6 +521,8 @@ function home(){
       <li>Everyone else writes a clue. Matching clues are cancelled.</li>
       <li><b>One word per clue.</b> A title or name (up to 3 words) is fine too, like King Kong.</li>
       <li>Not allowed: spelling it out, made-up words, sound-alikes, same word family.</li>
+      <li>Tap the word the guesser picks. It lights up and the rest dim. Tap again to undo.</li>
+      <li>Picked words come up less often. Words you added come up first, until each has been picked.</li>
       <li>Hide the card to pass the phone round.</li>
       <li>Words you've seen won't return until the decks run out.</li>
       <li>Edit cards: remove any word, restore it later, or add your own.</li><li>Everything is saved on this phone. No internet needed.</li></ul></details>
@@ -515,9 +532,9 @@ function home(){
 function cardsView(){
   const hidden=cardHidden;
   app.innerHTML=`<div class="scroll">
-    ${header('Card','Guesser says 1–5',`<button class="ib" data-a="home" aria-label="Back">←</button>`)}
-    <div class="cardbox">${card.map((w,i)=>{const h=hintMap[w];const can=S.hints&&h&&h.length&&!hidden;
-      return `<div class="cwrap"><div class="cw ${hidden?'hid':''}"><b>${i+1}</b><span>${esc(w)}</span>${can?`<button class="hb ${openHint===i?'on':''}" data-a="hint" data-i="${i}" aria-label="Hint">💡</button>`:''}</div>${can&&openHint===i?`<div class="tip">${h.map(x=>`<i>${esc(x)}</i>`).join('')}</div>`:''}</div>`}).join('')}</div>
+    ${header('Card','Tap the word they pick',`<button class="ib" data-a="home" aria-label="Back">←</button>`)}
+    <div class="cardbox ${sel>=0&&!hidden?'has-sel':''}">${card.map((w,i)=>{const h=hintMap[w];const can=S.hints&&h&&h.length&&!hidden;
+      return `<div class="cwrap"><div class="cw ${hidden?'hid':''} ${sel===i&&!hidden?'sel':''}" ${hidden?'':`data-a="pick" data-i="${i}" role="button" tabindex="0"`}><b>${i+1}</b><span>${esc(w)}</span>${can?`<button class="hb ${openHint===i?'on':''}" data-a="hint" data-i="${i}" aria-label="Hint">💡</button>`:''}</div>${can&&openHint===i?`<div class="tip">${h.map(x=>`<i>${esc(x)}</i>`).join('')}</div>`:''}</div>`}).join('')}</div>
     <div class="row"><button class="btn" data-a="hidecard">${hidden?'Show':'Hide'}</button><button class="btn main" data-a="newcard">New card</button></div>
   </div>`;
 }
@@ -600,8 +617,10 @@ function act(a,b){
     case'hints':S.hints=!S.hints;saveS();render();break;
     case'menu':view='menu';render();break;
     case'home':view='home';render();break;
-    case'cards':tryFS();card=draw(5);cardHidden=false;openHint=-1;view='cards';render();break;
-    case'newcard':card=draw(5);cardHidden=false;openHint=-1;render();break;
+    case'cards':tryFS();card=draw(5);cardHidden=false;openHint=-1;sel=-1;view='cards';render();break;
+    case'newcard':card=draw(5);cardHidden=false;openHint=-1;sel=-1;render();break;
+    case'pick':{const i=+b.dataset.i;if(sel>=0){const o=card[sel];picks[o]=Math.max(0,pickN(o)-1);if(!picks[o])delete picks[o]}
+      if(sel===i)sel=-1;else{sel=i;picks[card[i]]=pickN(card[i])+1}savePicks();render();break}
     case'hidecard':cardHidden=!cardHidden;openHint=-1;render();break;
     case'hint':{const i=+b.dataset.i;openHint=openHint===i?-1:i;render();break}
     case'edit':editQ='';confirmDel=null;editing=null;view='edit';render();break;
@@ -629,7 +648,7 @@ function act(a,b){
     case'mdel':{const key=b.dataset.key;if(confirmDel!==key){confirmDel=key;refreshEdit();break}
       mine.splice(+b.dataset.i,1);saveMine();rebuildHints();confirmDel=null;editing=null;refreshEdit();break}
     case'fs':toggleFS();break;
-    case'resetseen':seen.clear();saveSeen();toast('All words are back in');render();break;
+    case'resetseen':seen.clear();picks={};savePicks();saveSeen();toast('All words are back in');render();break;
   }
 }
 app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)act(b.dataset.a,b)});
