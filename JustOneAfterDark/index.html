@@ -91,6 +91,19 @@ details[open] summary{margin-bottom:8px}
 .tip{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 6px;padding:10px 12px;border-radius:14px;background:#ffe14d;color:#2a1c00;position:relative}
 .tip::before{content:"";position:absolute;top:-6px;right:20px;width:12px;height:12px;background:#ffe14d;transform:rotate(45deg)}
 .tip i{font-style:normal;font-weight:800;background:rgba(0,0,0,.1);border-radius:999px;padding:5px 12px;font-size:.95rem}
+.tabs{display:flex;gap:6px}
+.tabs button{flex:1;min-height:44px;border-radius:12px;background:rgba(255,255,255,.08);font-weight:800;font-size:.85rem;padding:0 6px}
+.tabs button.on{background:linear-gradient(135deg,#ff5fa2,#b44fe0)}
+.elist{display:flex;flex-direction:column;gap:6px}
+.er{display:flex;align-items:center;gap:8px;padding:8px 10px 8px 14px;border-radius:12px;background:rgba(255,255,255,.07)}
+.er .et{flex:1;min-width:0}
+.ew{font-weight:800;overflow-wrap:anywhere}
+.eh{font-size:.72rem;color:rgba(255,255,255,.5);margin-top:2px;overflow-wrap:anywhere}
+.tag{font-size:.62rem;font-weight:800;letter-spacing:.5px;text-transform:uppercase;border-radius:6px;padding:1px 6px;background:rgba(255,107,107,.25);color:#ffb3b3;vertical-align:middle}
+.tag.mn{background:rgba(123,224,255,.2);color:#9fe9ff}
+.xb{min-width:46px;height:46px;border-radius:12px;background:rgba(255,255,255,.1);font-size:1.3rem;font-weight:800;flex:none}
+.xb.sure{background:#d93a5c;font-size:.85rem;padding:0 10px}
+.rb{height:40px;border-radius:12px;background:rgba(67,233,123,.2);border:1px solid rgba(67,233,123,.5);padding:0 14px;font-weight:800;flex:none}
 .score{display:flex;gap:8px}
 .pillbox{flex:1;background:rgba(255,255,255,.08);border-radius:12px;padding:8px 10px;text-align:center}
 .pillbox b{display:block;font-size:1.3rem}
@@ -106,7 +119,7 @@ details[open] summary{margin-bottom:8px}
 <div id="app"></div>
 <div class="toast hide" id="toast"></div>
 <script>
-const VERSION='v5', VERSION_DATE='5 Dec 2026';
+const VERSION='v6', VERSION_DATE='5 Dec 2026';
 const LIVE_URL='https://zoople.github.io/WebApps/JustOneAfterDark/index.html';
 const APK_URL='https://zoople.github.io/WebApps/JustOneAfterDark/after-dark.apk';
 const DECKS={
@@ -461,14 +474,21 @@ let mine=lsGet('ad.mine',[]);          // [{t,on}]
 let seen=new Set(lsGet('ad.seen',[])); // words already drawn, so games stay fresh
 const saveS=()=>lsSet('ad.s',S), saveMine=()=>lsSet('ad.mine',mine), saveSeen=()=>lsSet('ad.seen',[...seen]);
 const parsed={};for(const k in DECKS)parsed[k]=DECKS[k].words.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const[a,h]=x.split('|');const r=a.endsWith('*');return{t:r?a.slice(0,-1):a,r:r?1:0,h:(h||'').split(',').filter(Boolean)}});
-const hintMap={};for(const k in parsed)parsed[k].forEach(w=>{hintMap[w.t]=w.h});
+let removed=new Set(lsGet('ad.removed',[]));const saveRemoved=()=>lsSet('ad.removed',[...removed]);
+let hintMap={};
+function rebuildHints(){hintMap={};for(const k in parsed)parsed[k].forEach(w=>{hintMap[w.t]=w.h});mine.forEach(m=>{if(m.h&&m.h.length)hintMap[m.t]=m.h})}
+rebuildHints();
+const deckOf=m=>m.d&&DECKS[m.d]?m.d:'mine';
 function pool(){
   const p=[];
-  for(const k in DECKS)if(S[k])parsed[k].forEach(w=>{if(S.rude||!w.r)p.push(w.t)});
-  if(S.mine)mine.forEach(m=>{if(m.on!==false)p.push(m.t)});
+  for(const k in DECKS)if(S[k]){
+    parsed[k].forEach(w=>{if(!removed.has(w.t)&&(S.rude||!w.r))p.push(w.t)});
+    mine.forEach(m=>{if(deckOf(m)===k)p.push(m.t)});
+  }
+  if(S.mine)mine.forEach(m=>{if(deckOf(m)==='mine')p.push(m.t)});
   return [...new Set(p)];
 }
-const poolCount=k=>parsed[k].filter(w=>S.rude||!w.r).length;
+const poolCount=k=>parsed[k].filter(w=>!removed.has(w.t)&&(S.rude||!w.r)).length+mine.filter(m=>deckOf(m)===k).length;
 function draw(n,avoid){
   const p=pool();let out=[];
   for(let i=0;i<n;i++){
@@ -492,7 +512,7 @@ function header(title,sub,right){
 function home(){
   const n=pool().length;
   const dk=Object.keys(DECKS).map(k=>`<button class="deck ${S[k]?'on':''}" data-a="deck" data-k="${k}"><span class="em">${DECKS[k].emoji}</span><span class="tx"><div class="nm">${DECKS[k].name}</div><div class="ds">${DECKS[k].blurb} · ${poolCount(k)} words</div></span><span class="ck">${S[k]?'✓':''}</span></button>`).join('');
-  const mn=mine.filter(m=>m.on!==false).length;
+  const mn=mine.filter(m=>deckOf(m)==='mine').length;
   app.innerHTML=`<div class="scroll">
     ${header('After Dark','Extra words for Just One · 18+',`<button class="ib" data-a="menu" aria-label="Menu">☰</button>`)}
     <div class="ver">Version ${VERSION} · ${VERSION_DATE}</div>
@@ -505,7 +525,7 @@ function home(){
     <button class="deck ${S.mine?'on':''}" data-a="deck" data-k="mine"><span class="em">✏️</span><span class="tx"><div class="nm">My words</div><div class="ds">${mn} of your own</div></span><span class="ck">${S.mine?'✓':''}</span></button>
     <button class="tog ${S.rude?'on':''}" data-a="rude"><span><b>Include the rude ones</b><div class="note">A few vulgar words</div></span><span class="sw"></span></button>
     <button class="tog ${S.hints?'on':''}" data-a="hints"><span><b>Hint icons</b><div class="note">💡 on each word with 5 clue ideas</div></span><span class="sw"></span></button>
-    <button class="btn" data-a="mywords">✏️ Add my own words</button>
+    <button class="btn" data-a="edit">✏️ Edit cards</button>
     <div class="note" style="text-align:center">${n} words in play</div>
     <details><summary>How it works</summary><ul class="b">
       <li>Each card has 5 numbered words. The guesser picks a number, 1–5.</li>
@@ -514,7 +534,7 @@ function home(){
       <li>Not allowed: spelling it out, made-up words, sound-alikes, same word family.</li>
       <li>Hide the card to pass the phone round.</li>
       <li>Words you've seen won't return until the decks run out.</li>
-      <li>Everything is saved on this phone. No internet needed.</li></ul></details>
+      <li>Edit cards: remove any word, restore it later, or add your own.</li><li>Everything is saved on this phone. No internet needed.</li></ul></details>
   </div>`;
   updUI();iosUI();
 }
@@ -527,14 +547,36 @@ function cardsView(){
     <div class="row"><button class="btn" data-a="hidecard">${hidden?'Show':'Hide'}</button><button class="btn main" data-a="newcard">New card</button></div>
   </div>`;
 }
-function mywordsView(){
+let editTab='adult',editQ='',confirmDel=null;
+const tabName=k=>k==='mine'?'My words':DECKS[k].name;
+function editRows(){
+  const q=editQ.trim().toLowerCase();let items=[];
+  mine.forEach((m,i)=>{if(deckOf(m)===editTab)items.push({t:m.t,h:m.h||[],i,b:0})});
+  if(editTab!=='mine')parsed[editTab].forEach(w=>{if(!removed.has(w.t))items.push({t:w.t,r:w.r,h:w.h,b:1})});
+  if(q)items=items.filter(x=>x.t.toLowerCase().includes(q));
+  const rows=items.map(x=>{const key=x.b?'b:'+x.t:'m:'+x.i;const sure=confirmDel===key;
+    return `<div class="er"><div class="et"><div class="ew">${esc(x.t)}${x.r?' <span class="tag">rude</span>':''}${x.b?'':' <span class="tag mn">yours</span>'}</div>${x.h&&x.h.length?`<div class="eh">${x.h.map(esc).join(' · ')}</div>`:''}</div><button class="xb ${sure?'sure':''}" data-a="${x.b?'rm':'mdel'}" ${x.b?`data-t="${esc(x.t)}"`:`data-i="${x.i}"`} data-key="${key}" aria-label="Remove">${sure?'Sure?':'×'}</button></div>`}).join('');
+  return rows||`<div class="note" style="padding:6px 2px">${q?'No cards match.':'No cards here yet.'}</div>`;
+}
+function editView(){
+  const rem=editTab==='mine'?[]:parsed[editTab].filter(w=>removed.has(w.t));
   app.innerHTML=`<div class="scroll">
-    ${header('My words','Added to the draw',`<button class="ib" data-a="home" aria-label="Back">←</button>`)}
-    <div class="row"><input type="text" id="addw" maxlength="40" placeholder="Add a word or name" autocomplete="off"><button class="btn small" style="width:90px;flex:none;min-height:50px" data-a="addw">Add</button></div>
-    <div class="chips">${mine.length?mine.map((m,i)=>`<div class="mw"><button data-a="mtog" data-i="${i}" aria-label="Toggle">${m.on===false?'☐':'☑'}</button><span style="${m.on===false?'opacity:.45':''}">${esc(m.t)}</span><button data-a="mdel" data-i="${i}" aria-label="Delete">×</button></div>`).join(''):'<div class="note">None yet. Add your own inside jokes, friends and places.</div>'}</div>
+    ${header('Edit cards','Remove or add words',`<button class="ib" data-a="home" aria-label="Back">←</button>`)}
+    <div class="tabs">${['adult','gay','mine'].map(k=>`<button class="${editTab===k?'on':''}" data-a="etab" data-k="${k}">${k==='mine'?'My words':DECKS[k].emoji+' '+DECKS[k].name.split(' ')[0]}</button>`).join('')}</div>
+    <div class="card"><div class="lbl">Add to ${esc(tabName(editTab))}</div>
+      <input type="text" id="addw" maxlength="40" placeholder="Word, name or phrase" autocomplete="off">
+      <input type="text" id="addh" maxlength="160" placeholder="Hints (optional, separate with commas)" autocomplete="off">
+      <button class="btn small" data-a="addw" style="width:100%">+ Add card</button></div>
+    <input type="text" id="eq" placeholder="Search ${esc(tabName(editTab))}" value="${esc(editQ)}" autocomplete="off">
+    <div class="note" id="ecount"></div>
+    <div id="elist" class="elist">${editRows()}</div>
+    ${rem.length?`<details><summary>Removed (${rem.length})</summary><div class="elist">${rem.map(w=>`<div class="er"><div class="et"><div class="ew" style="opacity:.6">${esc(w.t)}</div></div><button class="rb" data-a="restore" data-t="${esc(w.t)}">Restore</button></div>`).join('')}</div><button class="btn small" data-a="restoreall" style="margin-top:10px">Restore all</button></details>`:''}
   </div>`;
+  updCount();
+  $('#eq').addEventListener('input',e=>{editQ=e.target.value;$('#elist').innerHTML=editRows();updCount()});
   $('#addw').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();act('addw')}});
 }
+function updCount(){const n=editTab==='mine'?mine.filter(m=>deckOf(m)==='mine').length:parsed[editTab].filter(w=>!removed.has(w.t)).length+mine.filter(m=>deckOf(m)===editTab).length;const el=$('#ecount');if(el)el.textContent=n+' cards';}
 function menuView(){
   const fs=!native&&(document.fullscreenEnabled||document.webkitFullscreenEnabled);
   app.innerHTML=`<div class="scroll">
@@ -551,7 +593,7 @@ function menuView(){
 }
 function render(){
   if(view==='home')home();
-  else if(view==='cards')cardsView();else if(view==='mywords')mywordsView();else if(view==='menu')menuView();
+  else if(view==='cards')cardsView();else if(view==='edit')editView();else if(view==='menu')menuView();
 }
 
 /* ---------- actions ---------- */
@@ -566,10 +608,20 @@ function act(a,b){
     case'newcard':card=draw(5);cardHidden=false;openHint=-1;render();break;
     case'hidecard':cardHidden=!cardHidden;openHint=-1;render();break;
     case'hint':{const i=+b.dataset.i;openHint=openHint===i?-1:i;render();break}
-    case'mywords':view='mywords';render();break;
-    case'addw':{const el=$('#addw');const t=el.value.trim();if(!t)break;if(mine.some(m=>m.t.toLowerCase()===t.toLowerCase())){toast('Already added');break}mine.unshift({t,on:true});saveMine();S.mine=true;saveS();render();$('#addw').focus();break}
-    case'mtog':{const m=mine[+b.dataset.i];m.on=m.on===false;saveMine();render();break}
-    case'mdel':mine.splice(+b.dataset.i,1);saveMine();render();break;
+    case'edit':editQ='';confirmDel=null;view='edit';render();break;
+    case'etab':editTab=b.dataset.k;editQ='';confirmDel=null;render();break;
+    case'rm':{const key=b.dataset.key;removed.add(b.dataset.t);saveRemoved();confirmDel=null;render();toast('Removed. You can restore it below.');break}
+    case'restore':removed.delete(b.dataset.t);saveRemoved();render();break;
+    case'restoreall':parsed[editTab].forEach(w=>removed.delete(w.t));saveRemoved();render();break;
+    case'addw':{const el=$('#addw');const t=el.value.trim();if(!t)break;
+      const lc=t.toLowerCase();const dup=mine.some(m=>m.t.toLowerCase()===lc)||Object.keys(DECKS).some(k=>parsed[k].some(w=>w.t.toLowerCase()===lc&&!removed.has(w.t)));
+      if(dup){toast('Already in a deck');break}
+      const hs=($('#addh').value||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,5);
+      const m={t,d:editTab,on:true};if(hs.length)m.h=hs;mine.unshift(m);saveMine();rebuildHints();
+      if(editTab==='mine'){S.mine=true;saveS()}
+      render();toast('Added to '+tabName(editTab));$('#addw').focus();break}
+    case'mdel':{const key=b.dataset.key;if(confirmDel!==key){confirmDel=key;const el=$('#elist');if(el)el.innerHTML=editRows();break}
+      mine.splice(+b.dataset.i,1);saveMine();rebuildHints();confirmDel=null;render();break}
     case'fs':toggleFS();break;
     case'resetseen':seen.clear();saveSeen();toast('All words are back in');render();break;
   }
