@@ -122,7 +122,7 @@ details[open] summary{margin-bottom:8px}
 <div id="app"></div>
 <div class="toast hide" id="toast"></div>
 <script>
-const VERSION='v8', VERSION_DATE='5 Dec 2026';
+const VERSION='v9', VERSION_DATE='5 Dec 2026';
 const LIVE_URL='https://zoople.github.io/WebApps/JustOneAfterDark/index.html';
 const APK_URL='https://zoople.github.io/WebApps/JustOneAfterDark/after-dark.apk';
 const DECKS={
@@ -134,8 +134,6 @@ Threesome*|Trio,Company,Triple,Menage a trois,Third wheel
 Lingerie|Lace,Underwear,Victoria's Secret,Bra,Silk
 Massage|Oil,Spa,Rub,Happy ending,Therapist
 Foreplay|Before,Warm-up,Teasing,Kissing,Build-up
-Tequila|Shots,Mexico,Lime,Salt,Worm
-Jägerbomb|Shot,Energy,German,Red Bull,Student
 Beer pong|Cups,Frat,Table,Ball,Throw
 Spanking*|Bottom,Slap,Naughty,Paddle,Smack
 Blindfold|Eyes,Mask,Dark,Pin the tail,Cover
@@ -148,27 +146,21 @@ Viagra|Pill,Blue,Erection,Pfizer,Old men
 Condom|Rubber,Protection,Wrapper,Johnny,Durex
 Lube*|Slippery,Gel,Slick,KY Jelly,Oil
 Vibrator*|Buzz,Toy,Battery,Rabbit,Charlotte
-Fifty Shades|Grey,Book,Christian,Red room,Anastasia
 Kama Sutra|Positions,Indian,Book,Ancient,Sex manual
 Skinny dipping|Naked,Swim,Midnight,Lake,Moonlight
 Nude beach|Naked,Sand,Sunbathe,Nudist,Tan lines
 Orgasm*|Climax,Finish,Moan,Big O,Peak
 Pole dancing|Stripper,Spin,Climb,Exotic,Gym class
-Swingers|Keys,Couples,Swap,Bowl,Party
 Fetish|Kink,Feet,Obsession,Latex,Turn-on
 Role play|Costume,Pretend,Bedroom,Teacher,Dress up
 Hickey|Neck,Bite,Teenager,Love bite,Scarf
 Spin the bottle|Kiss,Circle,Teen,Party game,Glass
 Strip poker|Cards,Clothes,Lose,Naked,Game
 Red-light district|Amsterdam,Windows,Neon,De Wallen,Soho
-Wet T-shirt contest|Spring,Soaked,Bar,Water,Cancun
-Bachelor party|Stag,Groom,Vegas,Hangover,Strippers
-Hen night|Bride,Sash,L-plates,Pink,Penis straws
 Magic Mike|Channing Tatum,Movie,Strippers,XXL,Dancing
 Playboy|Bunny,Magazine,Mansion,Hugh Hefner,Centrefold
 Dirty talk|Whisper,Filthy,Bedroom,Naughty,Words
 Pick-up line|Cheesy,Bar,Flirt,Chat-up,Smooth
-Beer goggles|Drunk,Ugly,Bar,Vision,Pub
 Blackout|Memory,Drunk,Lights,Forgot,Dark
 Body shots|Tequila,Belly,Lick,Salt,Lime
 Karaoke|Mic,Sing,Lyrics,Machine,Bar
@@ -189,23 +181,18 @@ Doggy style*|Behind,Position,Rear,Hands and knees,Canine
 Bar crawl|Pubs,Drinking,Night,Wristband,Many
 Afterparty|Late,Next,Continuing,Kitchen,Taxi
 Drunk text|Ex,Regret,Midnight,Phone,Morning
-Morning breath|Stinky,Wake,Minty,Toothbrush,Kiss
 Wardrobe malfunction|Janet,Superbowl,Exposed,Jackson,Accident
 Nip slip|Exposed,Accident,Oops,Top,Paparazzi
 Booze cruise|Boat,Drunk,Party,Calais,Duty-free
 Sambuca|Aniseed,Flaming,Italian,Coffee beans,Shot
-Beer belly|Pot,Gut,Pub,Stomach,Dad
 Twerking|Miley,Bum,Dance,Shake,Wrecking Ball
 Pervert|Creep,Dirty,Peeping,Raincoat,Sicko
 Dad bod|Gut,Soft,Father,Belly,No abs
-Nudist camp|Naked,Colony,Sunbathe,Clothes-free,Towel
 Wolf whistle|Builders,Catcall,Whoo,Flirt,Scaffolding
 Fishnets|Tights,Legs,Holes,Stockings,Burlesque
-Chastity belt|Medieval,Lock,Virgin,Key,Knight
 Fake orgasm*|Faking,Diner,Harry,Meg Ryan,Sally
 Striptease|Slowly,Clothes,Music,Gypsy,Peel
 Mankini|Borat,Swimsuit,Green,Kazakhstan,Elephant
-Cheeky Nando's|Date,Chicken,Peri,Peri-peri,Restaurant
 Bridget Jones|Diary,Knickers,Singleton,Mark Darcy,Big pants
 Ann Summers party|Toys,Hen,Catalogue,Sex toy,Home
 Mr Darcy|Austen,Shirt,Lake,Colin Firth,Pride and Prejudice
@@ -227,10 +214,8 @@ Camel toe*|Tight,Yoga,Leggings,Hump,Pants
 Ibiza|Clubbing,Spain,Island,Balearic,Rave
 Magaluf|Majorca,Holiday,Drunk,Shagaluf,Brits
 Spring break|Cancun,College,Beach,Students,Florida
-Jerry Springer|Chair,Chant,Trashy,Talk show,Fights
 Naked Attraction|Channel 4,Reveal,Dating,Nudity,Pods
 Married at First Sight|Wedding,Strangers,Experts,Reality,Altar
-First Dates|Restaurant,Fred,Awkward,Channel 4,Waiter
 Phone sex*|Line,Moan,Call,Whisper,Hotline
 Strap-on*|Belt,Toy,Lesbian,Harness,Pegging
 Blow-up doll*|Inflatable,Lonely,Pump,Plastic,Rubber
@@ -241,7 +226,6 @@ Whipped cream|Squirty,Dessert,Topping,Aerosol,Sundae
 One-night stand|Stranger,Fling,Hookup,Morning after,Casual
 Strip club|Pole,Dollars,Bouncer,Dancers,Spearmint Rhino
 Handcuffs|Police,Arrest,Kinky,Wrists,Lock
-Safe word|Stop,Kinky,Pineapple,Red,Bedroom
 Cougar|Older,Prowl,Predator,Mrs Robinson,Courteney Cox
 Sugar daddy|Rich,Allowance,Spoil,Older,Gifts
 Aphrodisiac|Oysters,Love,Mood,Chocolate,Libido
@@ -254,30 +238,21 @@ Thong|Flip-flop,Underwear,Butt,Wedgie,Sisqó
 Porn star*|Adult,Film,Naked,Jenna Jameson,Stormy Daniels
 Pillow talk|Bed,Whisper,Cuddle,Afterwards,Intimate
 Nipple clamps*|Pinch,Kinky,Chest,Chain,Pain
-Dildo*|Toy,Rubber,Phallic,Strap,Sex shop
 Toy boy|Younger,Cougar,Lover,Boyfriend,Gym
 Silver fox|Grey,Handsome,Older,George Clooney,Distinguished
-Six-pack|Abs,Beer,Gym,Cans,Stomach
 Edging*|Delay,Tease,Almost,Hold,Control
 Peep show|Booth,Coins,Sitcom,Mitchell and Webb,Soho
 Pasties|Nipples,Stickers,Burlesque,Tassels,Cover
-Thigh-high boots|Pretty Woman,Leather,Long,Stripper,Heels
-Wingman|Friend,Pull,Top Gun,Bar,Sidekick
-Sexy nurse|Costume,Uniform,Halloween,Naughty,Hospital
-Candlelit dinner|Romantic,Flame,Two,Valentine's,Restaurant
-Wet dream*|Night,Sleep,Teenage,Bed,Sheets
 Sex on the Beach|Cocktail,Peach,Schnapps,Vodka,Orange juice
 Sex swing*|Ceiling,Hang,Kinky,Hook,Chains
 Ice cube|Nipple,Freezer,Cold,Drink,Melt
 Hot tub|Bubbles,Jacuzzi,Steam,Garden,Jets
 Sexy Santa|Christmas,Costume,Mrs Claus,Bikini,Office party
 Fanny pack|Bum bag,Tourist,Waist,Belt,Festival
-Landing strip|Trim,Brazilian,Airport,Hair,Wax
 Happy ending|Massage,Parlour,Finish,Extra,Thai
 Dogging|Car park,Lay-by,Watching,Headlights,British
 OnlyFans|Subscription,Content,Creators,Pay,Feet
 Sexual tension|Will they,Chemistry,Spark,Office,Slow burn
-Lipstick on the collar|Cheating,Shirt,Evidence,Red,Wife
 Shag*|British,Slang,Carpet,Austin Powers,Bonk
 Whip|Leather,Crack,Indiana Jones,Horse,Kinky
 Naked chef|Jamie Oliver,Cooking,Apron,TV,Pukka
@@ -287,13 +262,10 @@ Hair of the dog|Hangover,Cure,Morning,Drink,Bloody Mary
 Espresso martini|Coffee,Vodka,Cocktail,Kahlua,Pick me up
 Prosecco|Italian,Fizz,Bubbles,Brunch,Hen
 Midlife crisis|Sports car,Divorce,Forty,Hair plugs,Ponytail
-Pubic hair|Bush,Trim,Razor,Brazilian,Down there
-Fuckboy*|Tinder,Ghost,Player,Cheater,Slimy
 `},
 gay:{name:'Gay & queer',emoji:'🌈',blurb:'Pop culture, Pride, cruising, the lot',words:`
 Drag Race|Queens,Ru,Lipsync,Reality,Snatch Game
 Sashay away|Shante,Eliminated,Walk,Catwalk,Ru
-Lip sync|Mime,Fake,Battle,Microphone,Singing
 Kylie Minogue|Australian,Neighbours,Pop,Spinning Around,Dannii
 Cher|Believe,Sonny,Autotune,Moonstruck,Turn Back Time
 Madonna|Material,Vogue,Pop,Like a Prayer,Queen of Pop
@@ -304,7 +276,6 @@ Freddie Mercury|Queen,Moustache,Bohemian,Live Aid,Wembley
 George Michael|Wham,Faith,Last Christmas,Freedom,Singer
 Liza Minnelli|Cabaret,Judy,Daughter,Arthur,Sequins
 Dolly Parton|Jolene,Nashville,Nine to Five,Country,Wigs
-Beyoncé|Queen,Jay-Z,Lemonade,Single Ladies,Destiny's Child
 Lil Nas X|Cowboy,Road,Montero,Old Town Road,Satan shoes
 Village People|Construction,Cowboy,Disco,Biker,Policeman
 ABBA|Swedish,Waterloo,Dancing,Mamma Mia,Fernando
@@ -322,7 +293,6 @@ Glee|Choir,Rachel,Musical,Lea Michele,Fox
 The L Word|Lesbians,Showtime,Shane,Bette,Tina
 Brokeback Mountain|Cowboys,Heath,Sheep,Jake,Ang Lee
 Call Me by Your Name|Peach,Italy,Timothée,Summer,Armie
-Rocky Horror|Frank,Fishnets,Transylvania,Time Warp,Tim Curry
 Sex and the City|Carrie,Manolo,Cosmopolitan,Samantha,New York
 Golden Girls|Miami,Blanche,Cheesecake,Betty White,Rose
 Ellen DeGeneres|Dory,Daytime,Dance,Talk show,Portia
@@ -350,7 +320,6 @@ Fire Island|Ferry,Pines,Summer,New York,Cherry Grove
 Provincetown|Cape,Massachusetts,Summer,P-Town,Whales
 Circuit party|Abs,Techno,Weekend,Shirtless,Glow sticks
 Drag brunch|Mimosa,Queens,Sunday,Eggs,Show
-Drag bingo|Numbers,Queens,Dabber,Hall,House
 Glitter|Sparkle,Craft,Everywhere,Shiny,Vacuum
 Jockstrap*|Athletic,Underwear,Cup,Gym,Cheeks
 Bear|Hairy,Big,Cuddly,Stubble,Burly
@@ -365,20 +334,13 @@ Glory hole*|Wall,Anonymous,Booth,Toilet,Cubicle
 Poppers|Sniff,Bottle,Amyl,Nitrate,Club
 Rimming*|Tongue,Bum,Oral,Rim job,Lick
 Slay|Kill,Queen,Yas,Werk,Nailed it
-Throwing shade|Insult,Sunglasses,Diss,Read,Dig
-Spilling tea|Gossip,Reveal,Brew,Cup,Drama
 Gay icon|Judy,Cher,Diva,Madonna,Idol
 Camp|Flamboyant,Theatrical,Tent,Over the top,Kitsch
 Gay best friend|Shopping,Sassy,Sidekick,Brunch,Confidant
-Bottomless brunch|Mimosas,Unlimited,Hungover,Prosecco,Sunday
 Thirst trap|Selfie,Instagram,Shirtless,Likes,Flex
-Eggplant emoji|Aubergine,Phone,Phallic,Purple,Text
-Man bun|Hipster,Hair,Topknot,Ponytail,Lumberjack
-Straight boy crush|Unrequited,Hetero,Hopeless,Friend,Pining
 Bromance|Buddies,Friends,Mates,Brothers,Pals
 Tea dance|Sunday,Disco,Afternoon,Pub,Sunset
 Fake tan|Orange,Streaky,Bottle,Spray,Tango'd
-Cowboy hat|Stetson,Rodeo,Yeehaw,Texas,Western
 Pride parade|Floats,Rainbow,Marching,Glitter,Street
 Sugar baby|Allowance,Daddy,Young,Spoiled,Gifts
 Cuffing season|Winter,Couples,Relationship,Cold,Valentine's
@@ -397,46 +359,28 @@ Wicked|Green,Defying Gravity,Broadway,Witch,Oz
 Barbie|Pink,Ken,Margot,Doll,Dreamhouse
 Priscilla Queen of the Desert|Bus,Australian,Dresses,Drag,Alice Springs
 Pose|Ballroom,Vogue,FX,Houses,Billy Porter
-Trans flag|Pink,Blue,White,Stripes,Equality
 Mimosa|Brunch,Orange,Champagne,Juice,Bubbles
-Aperol Spritz|Orange,Summer,Italy,Fizz,Venice
 Diva|Singer,Demanding,Opera,Beyoncé,Dramatic
 Speedo|Swimming,Tiny,Trunks,Budgie smugglers,Pool
 Moulin Rouge|Paris,Windmill,Nicole,Can-can,Elephant
 Chicago|Roxie,Cell Block Tango,Musical,Razzle Dazzle,Windy
 Cabaret|Liza,Berlin,Kit Kat,Willkommen,Sally Bowles
 The Birdcage|Robin Williams,Drag,Nathan Lane,Miami,Comedy
-Cone bra|Pointy,Gaultier,Madonna,Blond Ambition,Corset
 Meat dress|Raw,Steak,Gaga,VMAs,Butcher
 Queer as Folk|Manchester,Russell,Davies,Canal Street,Stuart
-Drag Race UK|Baga,Queens,British,Michelle Visage,Ru
 RuPaul|Drag,Race,Sashay,Supermodel,Charisma
-Chappell Roan|Pink,Pony,Princess,Midwest,Femininomenon
 Y.M.C.A.|Song,Letters,Dance,Village People,Arms
-Jennifer Coolidge|Lotus,Stifler,Blonde,Legally,Mom
-Billy Porter|Pose,Tuxedo,Gown,Oscars,Broadway
-Adam Lambert|Idol,Queen,Glam,Singer,Eyeliner
 Lizzo|Juice,Flute,Truth Hurts,Big Grrrls,Singer
 Mykonos|Greece,Island,Party,Whitewashed,Windmills
 Palm Springs|Desert,Pool,California,Coachella,Golf
-Gay bar|Drinks,Dance,Rainbow,Drag,Club
 Harness|Leather,Straps,Horse,Chest,Club
-Leather daddy|Biker,Moustache,Cap,Chaps,Bar
-Pegging*|Strap-on,Reverse,Tent,Toy,Bum
-Gym selfie|Mirror,Flex,Sweaty,Instagram,Lift
-Dancing on tables|Drunk,Party,Chairs,Bar,Coyote Ugly
-Naked firefighter calendar|Hose,Charity,Months,Hunks,Fireman
-Vodka soda|Skinny,Gay,Lime,Drink,Barman
 Nipple piercing|Bar,Chest,Ouch,Barbell,Stud
-Rainbow crossing|Road,Stripes,Zebra,Pedestrian,Pride
-Sex dungeon*|Chains,Basement,Whips,Leather,Kinky
 Leather bar|Biker,Jackets,Moustache,Drinks,Harness
 Rent boy|Hustler,Paid,Escort,Soho,Street
 David Bowie|Ziggy,Starman,Stardust,Heroes,Lightning bolt
 Skincare|Serum,Moisturiser,Routine,Face,Glow
 Kinky Boots|Drag,Cyndi Lauper,Shoes,Musical,Northampton
 Sam Smith|Unholy,Stay With Me,Kraken,Singer,Brit
-Olly Alexander|Years & Years,Eurovision,It's a Sin,Singer,Pop
 Laverne Cox|Netflix,Trans,Actress,Emmy,Sophia
 Divine|Pink Flamingos,John Waters,Baltimore,Drag,Dog
 Hairspray|Baltimore,Edna,Musical,Travolta,Corny Collins
@@ -446,13 +390,10 @@ Legally Blonde|Elle Woods,Pink,Harvard,Bend and Snap,Chihuahua
 The Devil Wears Prada|Meryl,Cerulean,Miranda,Fashion,Anne Hathaway
 Absolutely Fabulous|Patsy,Edina,Champagne,Sweetie darling,Bolly
 Strictly Come Dancing|Glitterball,Sequins,BBC,Craig,Waltz
-Gold hot pants|Kylie,Spinning Around,Shorts,Bum,Sparkly
-Cyndi Lauper|Girls Just Wanna,Time After Time,Orange hair,Ally,Singer
 Soho|London,Old Compton Street,Gay village,Theatre,Neon
 Canal Street|Manchester,Gay village,Rainbow,Queer as Folk,Bars
 Brighton|Pier,Seaside,Gay capital,Pavilion,Pride
 Sitges|Spain,Beach,Barcelona,Carnival,Gay resort
-Gran Canaria|Maspalomas,Canary,Dunes,Holiday,Spain
 Berlin|Berghain,Techno,Wall,Cabaret,Kreuzberg
 Fisting*|Glove,Elbow,Lube,Wrist,Knuckles
 Dick pic*|Unsolicited,Grindr,Inbox,Camera,Aubergine
@@ -463,21 +404,14 @@ Gay tribes|Twink,Bear,Otter,Jock,Daddy
 Friend of Dorothy|Gay,Oz,Code,Judy,Secret
 Confirmed bachelor|Euphemism,Gay,Uncle,Single,Obituary
 Death drop|Drag,Dip,Backwards,Splits,Collapse
-Voguing|Dance,Madonna,Hands,Strike a pose,Ballroom
 Snatch Game|Impersonation,Ru,Celebrity,Quiz,Characters
 Gay agenda|Conspiracy,Frogs,Rainbow,Meeting,Recruitment
 Calvin Klein|Underwear,Briefs,Mark Wahlberg,Billboard,Perfume
-Gym showers|Towel,Naked,Steam,Soap,Awkward
-Gym crush|Treadmill,Secret,Staring,Sweaty,Mirror
-Lesbian haircut|Undercut,Mullet,Short,Shaved,Stereotype
 Showgirls|Elizabeth Berkley,Las Vegas,Camp classic,Stripper,Pool
 Mommie Dearest|Wire hangers,Joan Crawford,Camp,No,Daughter
-Bad Romance|Ra ra,Gaga,Mama,Hospital,Song
 Conchita Wurst|Bearded lady,Austria,Phoenix,Drag,Winner
 Ruby slippers|Oz,Dorothy,Red,Click,Heels
 Over the Rainbow|Judy,Oz,Song,Somewhere,Bluebirds
-Katya Zamolodchikova|Russian,Trixie,Drag Race,Comedy,Eccentric
-Antoni Porowski|Avocado,Queer Eye,Food,Guacamole,Netflix
 Ricky Martin|Vida Loca,Latin,Pop,Hips,Singer
 George Takei|Star Trek,Oh my,Sulu,Actor,Gay
 Nathan Lane|The Birdcage,Musical,Producers,Actor,Broadway
@@ -493,6 +427,8 @@ Little Shop of Horrors|Audrey,Plant,Musical,Feed me,Florist
 Caitlyn Jenner|Vanity Fair,Kardashian,Olympian,Decathlon,Reality TV
 The Danish Girl|Eddie Redmayne,Film,Painter,Copenhagen,Trans
 Portia de Rossi|Ally McBeal,Arrested Development,Ellen,Actress,Australian
+Jennifer Coolidge|Lotus,Stifler,Blonde,Legally,Mom
+Leather daddy|Biker,Moustache,Cap,Chaps,Bar
 `}
 };
 const $=s=>document.querySelector(s);
