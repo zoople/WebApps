@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>After Dark – extra words for Just One</title>
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="after-dark.webmanifest">
+<meta name="theme-color" content="#14102b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="After Dark">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{background:linear-gradient(160deg,#14102b,#241446 60%,#120d28);color:#fff;font-family:system-ui,'Segoe UI',Roboto,sans-serif;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+input,textarea{user-select:text;-webkit-user-select:text}
+.hide{display:none!important}
+button{font-family:inherit;color:#fff;border:none;cursor:pointer}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 16px 30px;display:flex;flex-direction:column;gap:14px;max-width:560px;width:100%;margin:0 auto}
+.head{display:flex;align-items:center;gap:10px}
+.head .t{flex:1;min-width:0}
+h1{font-size:2rem;font-weight:900;line-height:1.05;background:linear-gradient(135deg,#ff5fa2,#ffb347,#7be0ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+h2{font-size:1.25rem;font-weight:900}
+.sub{font-size:.85rem;color:rgba(255,255,255,.65);margin-top:3px}
+.ver{font-size:.72rem;color:rgba(255,255,255,.5);letter-spacing:1px;margin-top:3px}
+.ib{width:46px;height:46px;border-radius:14px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.12);font-size:1.25rem;flex:none}
+.ib:active{background:rgba(255,255,255,.2)}
+.banner{background:rgba(255,179,71,.14);border:1px solid rgba(255,179,71,.45);border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:10px;font-size:.88rem}
+.banner span{flex:1}
+.btn{border-radius:16px;padding:0 18px;min-height:54px;font-weight:800;font-size:1.02rem;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);width:100%}
+.btn:active{transform:scale(.98)}
+.btn.main{background:linear-gradient(135deg,#ff5fa2,#b44fe0);border:none;min-height:62px;font-size:1.15rem}
+.btn.alt{background:linear-gradient(135deg,#ffb347,#ff7a59);color:#2a1300;border:none}
+.btn.good{background:linear-gradient(135deg,#43e97b,#2bb673);color:#04361a;border:none}
+.btn.bad{background:linear-gradient(135deg,#ff6b6b,#d93a5c);border:none}
+.btn.small{min-height:40px;font-size:.88rem;border-radius:12px;width:auto;padding:0 14px}
+.btn[disabled]{opacity:.4}
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+.card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.lbl{font-size:.72rem;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,.55);font-weight:700}
+.note{font-size:.82rem;color:rgba(255,255,255,.62);line-height:1.45}
+ul.b{padding-left:18px;display:flex;flex-direction:column;gap:5px;font-size:.88rem;color:rgba(255,255,255,.75);line-height:1.4}
+.deck{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.05);border:2px solid rgba(255,255,255,.1);width:100%;text-align:left}
+.deck.on{border-color:#ff5fa2;background:rgba(255,95,162,.12)}
+.deck .em{font-size:1.9rem}
+.deck .tx{flex:1;min-width:0}
+.deck .nm{font-weight:900}
+.deck .ds{font-size:.78rem;color:rgba(255,255,255,.6)}
+.deck .ck{width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;font-weight:900;flex:none}
+.deck.on .ck{background:#ff5fa2}
+.tog{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;background:none;text-align:left;padding:4px 0}
+.sw{width:54px;height:32px;border-radius:32px;background:rgba(255,255,255,.2);position:relative;flex:none;transition:background .15s}
+.sw::after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}
+.tog.on .sw{background:#ff5fa2}.tog.on .sw::after{transform:translateX(22px)}
+input[type=text]{width:100%;min-height:50px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.28);color:#fff;padding:0 14px;font-size:17px;font-family:inherit}
+input[type=text]::placeholder{color:rgba(255,255,255,.4)}
+.plist{display:flex;flex-direction:column;gap:8px}
+.prow{display:flex;gap:8px;align-items:center}
+.prow i{width:14px;height:14px;border-radius:50%;flex:none}
+.prow .x{width:46px;height:46px;border-radius:12px;background:rgba(255,255,255,.08);font-size:1.2rem;flex:none}
+.step{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.step .ctl{display:flex;align-items:center;gap:6px}
+.step .ctl button{width:46px;height:46px;border-radius:12px;background:rgba(255,255,255,.1);font-size:1.4rem;font-weight:800}
+.step .ctl span{min-width:38px;text-align:center;font-weight:900;font-size:1.1rem}
+details{background:rgba(255,255,255,.04);border-radius:14px;padding:10px 14px}
+summary{font-weight:800;font-size:.92rem;cursor:pointer;min-height:30px;display:flex;align-items:center}
+details[open] summary{margin-bottom:8px}
+.pass{flex:1;display:flex;flex-direction:column;justify-content:center;gap:18px;text-align:center;padding:20px 22px;max-width:560px;width:100%;margin:0 auto}
+.big{font-size:2.2rem;font-weight:900;line-height:1.08}
+.word{font-size:2.6rem;font-weight:900;line-height:1.1;text-align:center;padding:26px 14px;border-radius:22px;background:linear-gradient(135deg,rgba(255,95,162,.25),rgba(123,224,255,.18));border:2px solid rgba(255,255,255,.2);overflow-wrap:anywhere}
+.chips{display:flex;flex-direction:column;gap:8px}
+.chip{display:flex;align-items:center;gap:10px;text-align:left;width:100%;min-height:58px;padding:8px 14px;border-radius:16px;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.18);font-size:1.3rem;font-weight:800}
+.chip small{font-size:.72rem;font-weight:600;color:rgba(255,255,255,.65);display:block}
+.chip .w{flex:1;min-width:0;overflow-wrap:anywhere}
+.chip.bad{opacity:.5;text-decoration:line-through;border-color:#ff6b6b;background:rgba(255,107,107,.1)}
+.chip.bad small{text-decoration:none;display:block}
+.chip .by{font-size:.74rem;font-weight:700;color:rgba(255,255,255,.55);flex:none}
+.cardbox{display:flex;flex-direction:column;gap:8px}
+.cw{display:flex;align-items:center;gap:12px;min-height:66px;padding:8px 14px;border-radius:16px;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.16);font-size:1.45rem;font-weight:800;width:100%;text-align:left}
+.cw b{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#ff5fa2,#b44fe0);display:flex;align-items:center;justify-content:center;font-size:1rem;flex:none}
+.cw span{flex:1;min-width:0;overflow-wrap:anywhere}
+.cw.hid span{filter:blur(10px)}
+.score{display:flex;gap:8px}
+.pillbox{flex:1;background:rgba(255,255,255,.08);border-radius:12px;padding:8px 10px;text-align:center}
+.pillbox b{display:block;font-size:1.3rem}
+.pillbox span{font-size:.68rem;letter-spacing:1px;text-transform:uppercase;color:rgba(255,255,255,.55)}
+.mw{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:rgba(0,0,0,.25)}
+.mw span{flex:1;min-width:0;overflow-wrap:anywhere}
+.mw button{width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,.1)}
+.toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#fff;color:#14102b;font-weight:800;padding:10px 16px;border-radius:12px;z-index:9;max-width:90%}
+.rainbow{height:5px;border-radius:5px;background:linear-gradient(90deg,#e40303,#ff8c00,#ffed00,#008026,#24408e,#732982)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast hide" id="toast"></div>
+<script>
+const VERSION='v1', VERSION_DATE='5 Dec 2026';
+const LIVE_URL='https://zoople.github.io/WebApps/JustOneAfterDark/index.html';
+const APK_URL='https://zoople.github.io/WebApps/JustOneAfterDark/after-dark.apk';
+const DECKS={
+adult:{name:'Adults only',emoji:'🍑',blurb:'Cheeky, boozy, bedroom-adjacent',words:`
+Hangover|Tinder|One-night stand|Walk of shame|Threesome*|Strip club|Lingerie|Handcuffs|Massage|Foreplay|Nightcap|Tequila|Jägerbomb|Beer pong|Spanking*|Blindfold|Safe word|Sexting|Nudes|Mile high club|Friends with benefits|Booty call*|Cougar|Sugar daddy|Viagra|Condom|Lube*|Vibrator*|Fifty Shades|Kama Sutra|Aphrodisiac|Oysters|Skinny dipping|Nude beach|Orgasm*|The affair|Prenup|Midlife crisis|Botox|Burlesque|Pole dancing|Swingers|Fetish|Role play|Hickey|Spin the bottle|Truth or dare|Strip poker|Hot tub|Mistress|Escort|Red-light district|Wet T-shirt contest|Cleavage|Thong|Push-up bra|Whipped cream|Chocolate sauce|Silk sheets|Candlelit bath|Honeymoon suite|Bachelor party|Hen night|Stripper|Magic Mike|Chippendales|Playboy|Hugh Hefner|Porn star*|Erotica|Smut|Naughty list|Dirty talk|Pillow talk|Pick-up line|Last orders|Beer goggles|Blackout|Body shots|Karaoke|Lap dance|Regret|Rebound|Ghosting|Catfish|Dominatrix|Latex|Feather duster|Riding crop|Nipple clamps*|Butt plug*|Dildo*|Orgy*|Horny*|Boobs*|Bonk*|Sex tape|Streaking|Headboard|Bedroom eyes|Holiday fling|Spring break|Cheating|Divorce lawyer|Dating app|Swipe right|Situationship|Love Island|Naked Attraction|Bridgerton|Daddy issues|Toy boy|Silver fox|Hot mess|Making out|Cold shower|STI test|Morning-after pill|Netflix and chill|Brazilian wax|Manscaping|Tan lines|Speedo|Six-pack|Underwear model|Calvin Klein|Ann Summers|Sex shop|Mini-bar|Do Not Disturb|Hotel room|Love bite|Tantric|Edging*|Quickie*|Missionary*|Doggy style*|Naughty nurse|French maid|Whip|Leather|Bar crawl|Afterparty|Shots|Wingman|Thirsty|Kinky|Ménage à trois|Sleepover|Smooch
+`},
+gay:{name:'Gay & queer',emoji:'🌈',blurb:'Pop culture, Pride, cruising, the lot',words:`
+RuPaul|Drag Race|Sashay away|Lip sync|Kylie Minogue|Cher|Madonna|Lady Gaga|Judy Garland|Elton John|Freddie Mercury|George Michael|Liza Minnelli|Dolly Parton|Beyoncé|Chappell Roan|Sam Smith|Troye Sivan|Lil Nas X|Years & Years|Pet Shop Boys|Village People|Y.M.C.A.|ABBA|Mamma Mia|Eurovision|Dancing Queen|I Will Survive|Vogue|Padam Padam|Born This Way|Queer Eye|Fab Five|Will & Grace|Schitt's Creek|Heartstopper|Pose|Glee|The L Word|Brokeback Mountain|Call Me by Your Name|Moonlight|Rocky Horror|Priscilla|La Cage aux Folles|Paris Is Burning|Hedwig|Kinky Boots|Hairspray|Wicked|Sex and the City|Golden Girls|Oscar Wilde|Alan Turing|Harvey Milk|Stonewall|Ellen|Tegan and Sara|k.d. lang|Lesbian|U-Haul|Flannel|Subaru|Birkenstocks|Cat lady|Gold star|Scissoring*|Carol|Portrait of a Lady on Fire|Bisexual lighting|Bi|Pansexual|Asexual|Non-binary|Trans|Pronouns|Drag king|Drag queen|Butch|Femme|Chosen family|Coming out|The closet|Gaydar|Ally|Pride|Rainbow flag|Mardi Gras|Folsom Street|Fire Island|Mykonos|Provincetown|Sitges|Palm Springs|Gran Canaria|Soho|The Castro|Circuit party|Gay bar|Drag brunch|Drag bingo|Glitter|Sequins|Mesh top|Crop top|Harness|Jockstrap*|Daisy Dukes|Leather daddy|Chaps|Bear|Twink|Otter|Cub|Silver fox|Daddy|Muscle Mary|Gym bunny|Circuit boy|Top|Bottom|Vers|Power bottom|Grindr|Scruff|Sniffies|Headless torso|Looking for fun|Cruising|Cruising ground|Sauna|Steam room|Bathhouse|Dark room*|Glory hole*|Poppers|Hanky code|Hooking up|Sling*|Rimming*|Pegging*|PrEP|Rainbow condoms|Zesty|Slay|Yas queen|Werk|Serving|Throwing shade|Reading|Spilling tea|Mother|Gay icon|Camp|Gagged|Gay uncle|Gay best friend|Wedding planner|Interior designer|Bottomless brunch|Spritz|Iced oat latte|Dyson Airwrap|Pilates|Fleabag|Sapphic|Tom of Finland|Bette Midler|Barbra Streisand|Diana Ross|Whitney Houston|Gloria Gaynor|Donna Summer|Bronski Beat|Frankie Goes to Hollywood|Britney Spears|Charli XCX|Sabrina Carpenter|Boy George|Divine|Pedro Almodóvar|Mean Girls|Clueless|Jennifer Coolidge|Naked Sushi
+`}
+};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const native=typeof window.AfterDarkApp!=='undefined';
+const COLORS=['#ff5fa2','#7be0ff','#ffb347','#43e97b','#b44fe0','#ff6b6b','#ffe14d','#5b8cff'];
+const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.remove('hide');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add('hide'),2200)}
+
+/* ---------- settings + words ---------- */
+let S=Object.assign({adult:true,gay:true,mine:true,rude:true,players:['Player 1','Player 2','Player 3','Player 4'],cards:13},lsGet('ad.s',{}));
+let mine=lsGet('ad.mine',[]);          // [{t,on}]
+let seen=new Set(lsGet('ad.seen',[])); // words already drawn, so games stay fresh
+const saveS=()=>lsSet('ad.s',S), saveMine=()=>lsSet('ad.mine',mine), saveSeen=()=>lsSet('ad.seen',[...seen]);
+const parsed={};for(const k in DECKS)parsed[k]=DECKS[k].words.split('|').map(x=>x.trim()).filter(Boolean).map(x=>x.endsWith('*')?{t:x.slice(0,-1),r:1}:{t:x,r:0});
+function pool(){
+  const p=[];
+  for(const k in DECKS)if(S[k])parsed[k].forEach(w=>{if(S.rude||!w.r)p.push(w.t)});
+  if(S.mine)mine.forEach(m=>{if(m.on!==false)p.push(m.t)});
+  return [...new Set(p)];
+}
+const poolCount=k=>parsed[k].filter(w=>S.rude||!w.r).length;
+function draw(n,avoid){
+  const p=pool();let out=[];
+  for(let i=0;i<n;i++){
+    let c=p.filter(w=>!seen.has(w)&&!out.includes(w)&&!(avoid||[]).includes(w));
+    if(!c.length){p.forEach(w=>{if(!out.includes(w))seen.delete(w)});c=p.filter(w=>!out.includes(w)&&!(avoid||[]).includes(w))}
+    if(!c.length)break;
+    const w=c[Math.floor(Math.random()*c.length)];out.push(w);seen.add(w);
+  }
+  saveSeen();return out;
+}
+
+/* ---------- clue matching ---------- */
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+function stem(s){let w=norm(s).replace(/ /g,'');for(const suf of['ing','ers','er','es','ed','s']){if(w.length>suf.length+2&&w.endsWith(suf)){w=w.slice(0,-suf.length);break}}return w}
+function judge(g){
+  const wt=norm(g.word).split(' ').filter(x=>x.length>=3).map(stem);const full=stem(g.word);
+  g.clues.forEach((c,i)=>{
+    if(c.manual)return;
+    c.bad=false;c.why='';
+    const s=stem(c.text);
+    if(!s){c.bad=true;c.why='Blank';return}
+    if(s===full||wt.includes(s)||(s.length>=4&&full.includes(s))||(full.length>=4&&s.includes(full))){c.bad=true;c.why='Too close to the word';return}
+    const dup=g.clues.findIndex((o,j)=>j!==i&&stem(o.text)===s);
+    if(dup>=0){c.bad=true;c.why='Same as '+g.clues[dup].by}
+  });
+}
+
+/* ---------- state ---------- */
+let view='home',menuFrom='home',game=lsGet('ad.game',null),card=null,cardHidden=false,addOpen=false;
+if(game&&game.phase&&game.phase!=='over')view='home';
+const saveGame=()=>game?lsSet('ad.game',game):localStorage.removeItem('ad.game');
+const clueGivers=g=>g.players.map((_,i)=>i).filter(i=>i!==g.guesser);
+
+function startGame(){
+  const names=S.players.map((n,i)=>n.trim()||('Player '+(i+1)));
+  const w=draw(S.cards);if(w.length<S.cards){toast('Not enough words. Turn on more decks.');return}
+  game={players:names,words:w,total:S.cards,left:S.cards,idx:0,round:0,ok:0,bad:0,skip:0,log:[]};
+  nextRound(true);
+}
+function nextRound(first){
+  const g=game;
+  if(g.idx>=g.words.length||g.left<=0){g.phase='over';saveGame();render();return}
+  g.guesser=(g.round)%g.players.length;g.round++;
+  g.word=g.words[g.idx++];g.clues=[];g.wi=0;g.phase='ready';saveGame();view='game';render();
+}
+function finishRound(res){
+  const g=game;let extra=0;
+  g.left-=1;
+  if(res==='ok')g.ok++;
+  else if(res==='bad'){g.bad++;if(g.left>0){g.left-=1;extra=1}}
+  else g.skip++;
+  g.log.push({w:g.word,r:res});g.last={res,extra};g.phase='result';saveGame();render();
+}
+
+/* ---------- views ---------- */
+const app=$('#app');
+function header(title,sub,right){
+  return `<div class="head"><div class="t"><h1>${title}</h1>${sub?`<div class="sub">${sub}</div>`:''}</div>${right||''}</div>`;
+}
+function home(){
+  const n=pool().length,live=game&&game.phase&&game.phase!=='over';
+  const dk=Object.keys(DECKS).map(k=>`<button class="deck ${S[k]?'on':''}" data-a="deck" data-k="${k}"><span class="em">${DECKS[k].emoji}</span><span class="tx"><div class="nm">${DECKS[k].name}</div><div class="ds">${DECKS[k].blurb} · ${poolCount(k)} words</div></span><span class="ck">${S[k]?'✓':''}</span></button>`).join('');
+  const mn=mine.filter(m=>m.on!==false).length;
+  app.innerHTML=`<div class="scroll">
+    ${header('After Dark','Extra words for Just One · 18+',`<button class="ib" data-a="menu" aria-label="Menu">☰</button>`)}
+    <div class="ver">Version ${VERSION} · ${VERSION_DATE}</div>
+    <div class="rainbow"></div>
+    <div class="banner hide" id="updBanner"><span id="updTxt"></span><button class="btn small alt" id="updBtn">Update now</button></div>
+    <div class="banner hide" id="iosHint"><span>On iPhone: Share → Add to Home Screen for full screen.</span></div>
+    ${live?`<div class="banner"><span><b>Game in progress</b><br><small>Card ${Math.min(game.round,game.total)} of ${game.total}</small></span><button class="btn small alt" data-a="resume">Resume</button></div>`:''}
+    <div class="lbl">Pick your decks</div>
+    ${dk}
+    <button class="deck ${S.mine?'on':''}" data-a="deck" data-k="mine"><span class="em">✏️</span><span class="tx"><div class="nm">My words</div><div class="ds">${mn} of your own</div></span><span class="ck">${S.mine?'✓':''}</span></button>
+    <button class="tog ${S.rude?'on':''}" data-a="rude"><span><b>Include the rude ones</b><div class="note">A few vulgar words (about 1 in 10)</div></span><span class="sw"></span></button>
+    <button class="btn main" data-a="play" ${n<S.cards?'disabled':''}>🎲 Play the game</button>
+    <button class="btn alt" data-a="cards" ${n<5?'disabled':''}>🃏 Draw cards for the board</button>
+    <button class="btn" data-a="mywords">✏️ Add my own words</button>
+    <div class="note" style="text-align:center">${n} words in play</div>
+    <details><summary>How it works</summary><ul class="b">
+      <li><b>Play the game:</b> pass-the-phone Just One. One guesser, everyone else writes a one-word clue.</li>
+      <li>Matching or too-close clues are struck out. Tap a clue to override.</li>
+      <li><b>Draw cards:</b> a card of 5 numbered words for your real board. The guesser says 1–5.</li>
+      <li>Words you've seen won't come back until the decks run out.</li>
+      <li>Everything is saved on this phone. No internet needed.</li></ul></details>
+  </div>`;
+  updUI();iosUI();
+}
+function setup(){
+  const pl=S.players.map((p,i)=>`<div class="prow"><i style="background:${COLORS[i%8]}"></i><input type="text" id="p${i}" maxlength="14" value="${esc(p)}" aria-label="Player ${i+1}"><button class="x" data-a="pdel" data-i="${i}" ${S.players.length<=3?'disabled':''}>×</button></div>`).join('');
+  app.innerHTML=`<div class="scroll">
+    ${header('Players','Pass the phone around',`<button class="ib" data-a="home" aria-label="Back">←</button>`)}
+    <div class="card"><div class="plist">${pl}</div>
+      <button class="btn small" data-a="padd" ${S.players.length>=10?'disabled':''}>+ Add player</button>
+      <div class="step"><span><b>Cards</b><div class="note">13 is the normal game</div></span><div class="ctl"><button data-a="cstep" data-d="-1">−</button><span>${S.cards}</span><button data-a="cstep" data-d="1">+</button></div></div></div>
+    <ul class="b"><li>3 or more players. The guesser rotates each card.</li><li>Guesser looks away while the word shows.</li></ul>
+    <button class="btn main" data-a="start">Deal the first card</button>
+  </div>`;
+  S.players.forEach((_,i)=>{const el=$('#p'+i);el.addEventListener('input',()=>{S.players[i]=el.value;saveS()})});
+}
+const topBar=g=>`<div class="score" style="padding:12px 16px 0;max-width:560px;margin:0 auto;width:100%"><div class="pillbox"><b>${Math.min(g.round,g.total)}</b><span>Card</span></div><div class="pillbox"><b>${g.ok}</b><span>Won</span></div><div class="pillbox"><b>${g.left}</b><span>Left</span></div><button class="ib" data-a="home" aria-label="Menu" style="height:auto">☰</button></div>`;
+function gameView(){
+  const g=game,gn=g.players[g.guesser],gs=clueGivers(g);let b='';
+  if(g.phase==='ready')b=`<div class="pass"><div class="lbl">Card ${g.round}</div><div class="big">${esc(gn)} is guessing</div><ul class="b" style="text-align:left"><li>${esc(gn)}: look away now.</li><li>Everyone else: gather round the phone.</li></ul><button class="btn main" data-a="togo">Pass to the clue writers</button></div>`;
+  else if(g.phase==='pass'){const i=gs[g.wi];b=`<div class="pass"><div class="lbl">Clue ${g.wi+1} of ${gs.length}</div><div class="big" style="color:${COLORS[i%8]}">Pass to ${esc(g.players[i])}</div><div class="note">${esc(gn)} must not look.</div><button class="btn main" data-a="towrite">I'm ${esc(g.players[i])}</button></div>`}
+  else if(g.phase==='write'){const i=gs[g.wi];b=`<div class="scroll"><div class="lbl" style="color:${COLORS[i%8]}">${esc(g.players[i])} · clue ${g.wi+1} of ${gs.length}</div><div class="word">${esc(g.word)}</div><input type="text" id="clue" maxlength="30" placeholder="One word clue" autocomplete="off" autocapitalize="none"><ul class="b"><li>One word only. No spelling it out.</li><li>No same-sounding or foreign copies.</li></ul><button class="btn main" data-a="lock">Lock it in</button></div>`}
+  else if(g.phase==='review'){b=`<div class="scroll"><h2>Check the clues</h2><div class="note">Clue writers only. ${esc(gn)} still looks away.</div><div class="word" style="font-size:1.6rem;padding:12px">${esc(g.word)}</div><div class="chips">${g.clues.map((c,i)=>`<button class="chip ${c.bad?'bad':''}" data-a="flip" data-i="${i}"><span class="w">${esc(c.text||'—')}${c.why&&c.bad?`<small>${esc(c.why)}</small>`:''}</span><span class="by">${esc(c.by)}</span></button>`).join('')}</div><div class="note">Tap a clue to strike or restore it.</div><button class="btn main" data-a="toguess">Hand to ${esc(gn)}</button></div>`}
+  else if(g.phase==='guess'){const v=g.clues.filter(c=>!c.bad);b=`<div class="scroll"><div class="lbl">${esc(gn)} guesses</div><h2>What's the word?</h2><div class="chips">${v.length?v.map(c=>`<div class="chip"><span class="w">${esc(c.text)}</span></div>`).join(''):`<div class="card note">Every clue was cancelled. ${esc(gn)} can pass.</div>`}</div><div class="note">Say your guess out loud, then tell the phone.</div><div class="row"><button class="btn good" data-a="res" data-r="ok">✓ Right</button><button class="btn bad" data-a="res" data-r="bad">✗ Wrong</button></div><button class="btn" data-a="res" data-r="skip">Pass</button></div>`}
+  else if(g.phase==='result'){const r=g.last;const t=r.res==='ok'?['Nailed it!','You win this card.']:r.res==='bad'?['Not quite','The card is lost'+(r.extra?', plus one more from the deck.':'.')]:['Passed','The card is set aside.'];
+    b=`<div class="pass"><div class="lbl">The word was</div><div class="word">${esc(g.word)}</div><div class="big">${r.res==='ok'?'🎉 ':''}${t[0]}</div><div class="note">${t[1]}</div><button class="btn main" data-a="next">${g.left>0&&g.idx<g.words.length?'Next card':'See the score'}</button></div>`}
+  else if(g.phase==='over'){const r=g.ok;const m=r>=13?'Perfect score. Slightly suspicious.':r>=12?'Incredible. Legendary.':r>=11?'Wow. Fabulous.':r>=9?'Great. Very impressive.':r>=7?'Good. Not bad at all.':r>=5?'Average. Have another drink.':'Rough. Blame the drinks.';
+    b=`<div class="pass"><div class="lbl">Final score</div><div class="big">${r} of ${g.total}</div><div class="note">${m}</div><div class="chips" style="text-align:left">${g.log.map(l=>`<div class="chip" style="min-height:44px;font-size:1rem"><span class="w">${esc(l.w)}</span><span>${l.r==='ok'?'✅':l.r==='bad'?'❌':'⏭'}</span></div>`).join('')}</div><button class="btn main" data-a="play">Play again</button><button class="btn" data-a="home">Home</button></div>`}
+  app.innerHTML=(g.phase==="over"?"":topBar(g))+b;
+  if(g.phase==='write'){const el=$('#clue');setTimeout(()=>el&&el.focus(),60);el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();act('lock')}})}
+}
+function cardsView(){
+  const hidden=cardHidden;
+  app.innerHTML=`<div class="scroll">
+    ${header('Card','Guesser says 1–5',`<button class="ib" data-a="home" aria-label="Back">←</button>`)}
+    <div class="cardbox">${card.map((w,i)=>`<button class="cw ${hidden?'hid':''}" data-a="swap" data-i="${i}"><b>${i+1}</b><span>${esc(w)}</span></button>`).join('')}</div>
+    <ul class="b"><li>Tap a word to swap it for a new one.</li></ul>
+    <div class="row"><button class="btn" data-a="hidecard">${hidden?'Show':'Hide'}</button><button class="btn main" data-a="newcard">New card</button></div>
+  </div>`;
+}
+function mywordsView(){
+  app.innerHTML=`<div class="scroll">
+    ${header('My words','Added to the draw',`<button class="ib" data-a="home" aria-label="Back">←</button>`)}
+    <div class="row"><input type="text" id="addw" maxlength="40" placeholder="Add a word or name" autocomplete="off"><button class="btn small" style="width:90px;flex:none;min-height:50px" data-a="addw">Add</button></div>
+    <div class="chips">${mine.length?mine.map((m,i)=>`<div class="mw"><button data-a="mtog" data-i="${i}" aria-label="Toggle">${m.on===false?'☐':'☑'}</button><span style="${m.on===false?'opacity:.45':''}">${esc(m.t)}</span><button data-a="mdel" data-i="${i}" aria-label="Delete">×</button></div>`).join(''):'<div class="note">None yet. Add your own inside jokes, friends and places.</div>'}</div>
+  </div>`;
+  $('#addw').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();act('addw')}});
+}
+function menuView(){
+  const fs=!native&&(document.fullscreenEnabled||document.webkitFullscreenEnabled);
+  app.innerHTML=`<div class="scroll">
+    ${header('Menu','',`<button class="ib" data-a="home" aria-label="Close">×</button>`)}
+    <div class="card"><div class="lbl">Version</div><div style="font-weight:900;font-size:1.1rem">${VERSION} · ${VERSION_DATE}</div>
+      <div class="banner hide" id="updBanner"><span id="updTxt"></span><button class="btn small alt" id="updBtn">Update now</button></div>
+      <div class="note hide" id="uStatus"></div>
+      <button class="btn small" id="chkUpd" style="width:100%">Check for updates</button></div>
+    ${fs?`<button class="btn" data-a="fs">⛶ Toggle full screen</button>`:''}
+    <button class="btn" data-a="resetseen">Bring back words I've seen</button>
+    <div class="note">${seen.size} words seen so far.</div>
+  </div>`;
+  $('#chkUpd').onclick=()=>checkUpdate(true);updUI();
+}
+function render(){
+  if(view==='home')home();else if(view==='setup')setup();else if(view==='game')gameView();
+  else if(view==='cards')cardsView();else if(view==='mywords')mywordsView();else if(view==='menu')menuView();
+}
+
+/* ---------- actions ---------- */
+function act(a,b){
+  const g=game;
+  switch(a){
+    case'deck':{const k=b.dataset.k;S[k]=!S[k];saveS();render();break}
+    case'rude':S.rude=!S.rude;saveS();render();break;
+    case'menu':view='menu';render();break;
+    case'home':view='home';render();break;
+    case'resume':view='game';render();break;
+    case'play':tryFS();view='setup';render();break;
+    case'padd':S.players.push('Player '+(S.players.length+1));saveS();render();break;
+    case'pdel':if(S.players.length>3){S.players.splice(+b.dataset.i,1);saveS();render()}break;
+    case'cstep':S.cards=clamp(S.cards+(+b.dataset.d),5,30);saveS();render();break;
+    case'start':startGame();break;
+    case'togo':g.phase='pass';g.wi=0;saveGame();render();break;
+    case'towrite':g.phase='write';saveGame();render();break;
+    case'lock':{const el=$('#clue');const t=el?el.value.trim():'';const i=clueGivers(g)[g.wi];
+      if(!t){toast('Type a clue first');break}
+      g.clues.push({by:g.players[i],text:t,bad:false});g.wi++;
+      if(g.wi>=clueGivers(g).length){judge(g);g.phase='review'}else g.phase='pass';
+      saveGame();render();break}
+    case'flip':{const c=g.clues[+b.dataset.i];c.bad=!c.bad;c.manual=true;c.why=c.bad?'Cancelled':'';saveGame();render();break}
+    case'toguess':g.phase='guess';saveGame();render();break;
+    case'res':finishRound(b.dataset.r);break;
+    case'next':nextRound();break;
+    case'cards':tryFS();card=draw(5);cardHidden=false;view='cards';render();break;
+    case'newcard':card=draw(5);cardHidden=false;render();break;
+    case'hidecard':cardHidden=!cardHidden;render();break;
+    case'swap':{const i=+b.dataset.i;const n=draw(1,card);if(n.length){card[i]=n[0];render()}break}
+    case'mywords':view='mywords';render();break;
+    case'addw':{const el=$('#addw');const t=el.value.trim();if(!t)break;if(mine.some(m=>m.t.toLowerCase()===t.toLowerCase())){toast('Already added');break}mine.unshift({t,on:true});saveMine();S.mine=true;saveS();render();$('#addw').focus();break}
+    case'mtog':{const m=mine[+b.dataset.i];m.on=m.on===false;saveMine();render();break}
+    case'mdel':mine.splice(+b.dataset.i,1);saveMine();render();break;
+    case'fs':toggleFS();break;
+    case'resetseen':seen.clear();saveSeen();toast('All words are back in');render();break;
+  }
+}
+app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)act(b.dataset.a,b)});
+window.joBack=()=>{if(view==='home')return false;view='home';render();return true};
+
+/* ---------- full screen ---------- */
+const canFS=!!(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen);
+const isFS=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+function toggleFS(){const d=document,e=d.documentElement;
+  if(isFS()){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}
+  else{try{const p=(e.requestFullscreen?e.requestFullscreen({navigationUI:'hide'}):e.webkitRequestFullscreen());p&&p.catch&&p.catch(()=>{})}catch(x){}}}
+function tryFS(){if(!native&&canFS&&!isFS())toggleFS()}
+const isiOS=/iP(hone|ad|od)/.test(navigator.userAgent)&&!canFS;
+function iosUI(){if(!native&&isiOS&&!navigator.standalone){const e=$('#iosHint');e&&e.classList.remove('hide')}}
+
+/* ---------- self-update ---------- */
+let newVer=null;
+const vnum=v=>parseInt(String(v).replace(/\D/g,''),10)||0;
+function updUI(){
+  const bn=$('#updBanner'),bt=$('#updBtn');if(!bn)return;
+  if(newVer){$('#updTxt').textContent='New version '+newVer+' available.';bt.textContent=native?'Get new APK':'Update now';bn.classList.remove('hide');
+    bt.onclick=()=>{if(native){try{AfterDarkApp.openUrl(APK_URL)}catch(e){}}else location.href=location.pathname+'?v='+encodeURIComponent(newVer)}}
+}
+async function checkUpdate(manual){
+  const us=$('#uStatus');
+  try{
+    const url=(native?LIVE_URL:location.pathname)+'?_='+Date.now();
+    const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),8000);
+    const r=await fetch(url,{cache:'no-store',signal:ctl.signal});clearTimeout(to);
+    const t=await r.text();const m=t.match(/const VERSION='([^']+)'/);
+    if(m&&vnum(m[1])>vnum(VERSION)){newVer=m[1];updUI();if(manual&&us){us.textContent='New version '+newVer+' available.';us.classList.remove('hide')}}
+    else if(manual&&us){us.textContent='You’re up to date ('+VERSION+').';us.classList.remove('hide')}
+  }catch(e){if(manual&&us){us.textContent='Couldn’t reach the update server.';us.classList.remove('hide')}}
+}
+setTimeout(checkUpdate,1500);setInterval(checkUpdate,5*60*1000);
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();
+</script>
+</body>
+</html>
