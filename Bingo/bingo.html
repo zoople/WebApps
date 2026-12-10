@@ -32,14 +32,14 @@
   body {
     background: var(--bg); color: var(--text);
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    height: 100dvh;
+    height: 100vh; height: 100dvh;
     padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
              max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
     display: flex; flex-direction: column; align-items: center;
     touch-action: manipulation;
     -webkit-user-select: none; user-select: none;
   }
-  main { width: 100%; max-width: 700px; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+  main { width: 100%; max-width: 700px; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 
   .topbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: var(--muted); font-size: .95rem; }
   .topbar strong { color: var(--text); }
@@ -55,22 +55,25 @@
     background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
     padding: 14px;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    text-align: center; gap: 12px; overflow: hidden;
+    text-align: center; gap: 10px; overflow-y: auto; overflow-x: hidden;
   }
+  .stage > :first-child { margin-top: auto; }
+  .stage > :last-child { margin-bottom: auto; }
+  .text { max-width: 100%; }
   .ball {
     flex: none;
-    width: min(55vw, 34dvh); height: min(55vw, 34dvh);
+    width: min(44vw, 22dvh); height: min(44vw, 22dvh);
     border-radius: 50%; background: var(--latest); color: var(--latest-text);
     display: flex; align-items: center; justify-content: center;
-    font-size: min(24vw, 15dvh); font-weight: 800; line-height: 1;
+    font-size: min(19vw, 10dvh); font-weight: 800; line-height: 1;
     box-shadow: inset 0 -10px 20px rgba(0,0,0,.15), 0 6px 18px rgba(0,0,0,.18);
   }
   .ball.pop { animation: pop .28s ease-out; }
   @keyframes pop { from { transform: scale(.7); opacity: .3; } to { transform: scale(1); opacity: 1; } }
   .text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-  .call { font-size: clamp(1.5rem, 7vw, 2.6rem); font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+  .call { font-size: clamp(1.25rem, 6vw, 2.2rem); font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
   .call.empty { font-weight: 400; color: var(--muted); font-size: 1.1rem; }
-  .fallback { font-size: clamp(1.1rem, 4.8vw, 1.6rem); font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
+  .fallback { font-size: clamp(1rem, 4.2vw, 1.4rem); font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
   .placeholder { color: var(--muted); font-size: 1.2rem; }
   .gameover { font-size: 1.4rem; font-weight: 700; }
 
@@ -90,7 +93,7 @@
   button:focus-visible { outline: 3px solid var(--latest); outline-offset: 2px; }
   button.primary {
     background: var(--accent); color: var(--accent-text); border-color: var(--accent);
-    font-size: 1.4rem; font-weight: 700; padding: 20px;
+    font-size: 1.25rem; font-weight: 700; padding: 14px;
   }
   button.danger { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; }
   button:disabled { opacity: .45; cursor: not-allowed; }
@@ -320,7 +323,7 @@ const BINGO_CALLS = {
 
 <script>
 (function () {
-  const VERSION = 'v1 · 10 Dec 2026';
+  const VERSION = 'v2 · 10 Dec 2026';
   const TOTAL = 90;
   const LOCAL_KEY = "bingoCallerState_v2";
   const RELAY = "https://ntfy.sh/";
