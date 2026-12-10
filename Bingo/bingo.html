@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bingo Caller">
+<meta name="theme-color" content="#c0392b">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="bingo.webmanifest">
+<title>Bingo Caller</title>
+<style>
+  :root {
+    --bg: #f6f4ef; --surface: #ffffff; --text: #1d1d1f; --muted: #6b6b70;
+    --border: #d9d6cd; --accent: #c0392b; --accent-text: #ffffff;
+    --called: #c0392b; --called-text: #ffffff; --latest: #f1b92b; --latest-text: #1d1d1f;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17171a; --surface: #232328; --text: #f2f2f4; --muted: #9a9aa2;
+      --border: #3a3a42; --accent: #e5604f; --accent-text: #17171a;
+      --called: #e5604f; --called-text: #17171a;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; overscroll-behavior: none; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    height: 100dvh;
+    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+             max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    display: flex; flex-direction: column; align-items: center;
+    touch-action: manipulation;
+    -webkit-user-select: none; user-select: none;
+  }
+  main { width: 100%; max-width: 700px; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+
+  .topbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: var(--muted); font-size: .95rem; }
+  .topbar strong { color: var(--text); }
+  .counts { display: flex; gap: 14px; flex-wrap: wrap; }
+  .icon-btn { padding: 8px 12px; font-size: .9rem; border-radius: 10px; white-space: nowrap; }
+
+  .status { flex: none; font-size: .85rem; color: var(--muted); text-align: center; min-height: 1.2em; margin-top: -4px; }
+  .session { flex: none; align-self: center; font-size: .95rem; color: var(--muted); border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 4px 14px; margin-top: -4px; }
+  .session strong { color: var(--text); font-size: 1.15rem; letter-spacing: .12em; font-variant-numeric: tabular-nums; margin-left: 4px; }
+  .status.flash { color: var(--text); font-weight: 600; }
+  .stage {
+    flex: 1; min-height: 0;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+    padding: 14px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; gap: 12px; overflow: hidden;
+  }
+  .ball {
+    flex: none;
+    width: min(55vw, 34dvh); height: min(55vw, 34dvh);
+    border-radius: 50%; background: var(--latest); color: var(--latest-text);
+    display: flex; align-items: center; justify-content: center;
+    font-size: min(24vw, 15dvh); font-weight: 800; line-height: 1;
+    box-shadow: inset 0 -10px 20px rgba(0,0,0,.15), 0 6px 18px rgba(0,0,0,.18);
+  }
+  .ball.pop { animation: pop .28s ease-out; }
+  @keyframes pop { from { transform: scale(.7); opacity: .3; } to { transform: scale(1); opacity: 1; } }
+  .text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .call { font-size: clamp(1.5rem, 7vw, 2.6rem); font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+  .call.empty { font-weight: 400; color: var(--muted); font-size: 1.1rem; }
+  .fallback { font-size: clamp(1.1rem, 4.8vw, 1.6rem); font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
+  .placeholder { color: var(--muted); font-size: 1.2rem; }
+  .gameover { font-size: 1.4rem; font-weight: 700; }
+
+  @media (orientation: landscape) and (max-height: 520px) {
+    .stage { flex-direction: row; gap: 24px; }
+    .ball { width: min(40vh, 30vw); height: min(40vh, 30vw); font-size: min(18vh, 14vw); }
+    .text { text-align: left; }
+    .gameover { display: none; }
+  }
+
+  .actions { display: flex; flex-direction: column; gap: 10px; flex: none; }
+  button {
+    font: inherit; border-radius: 14px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text); padding: 14px 18px; cursor: pointer;
+    min-height: 48px;
+  }
+  button:focus-visible { outline: 3px solid var(--latest); outline-offset: 2px; }
+  button.primary {
+    background: var(--accent); color: var(--accent-text); border-color: var(--accent);
+    font-size: 1.4rem; font-weight: 700; padding: 20px;
+  }
+  button.danger { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .row { display: flex; gap: 10px; }
+  .row button { flex: 1; }
+  @media (orientation: landscape) and (max-height: 520px) {
+    button.primary { padding: 12px; font-size: 1.15rem; }
+    button { padding: 10px 14px; min-height: 42px; }
+    .actions { flex-direction: row; }
+    .actions .primary { flex: 2; }
+    .actions .row { flex: 2; }
+  }
+
+  dialog {
+    border: 1px solid var(--border); border-radius: 18px; background: var(--surface); color: var(--text);
+    padding: 0; width: min(94vw, 640px); max-height: 90dvh;
+  }
+  dialog.small { width: min(90vw, 380px); }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  .dlg-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--border); gap: 10px; }
+  .dlg-head h2 { margin: 0; font-size: 1.05rem; }
+  .tabs { display: flex; gap: 6px; }
+  .tabs button { padding: 8px 12px; min-height: 40px; border-radius: 10px; }
+  .tabs button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .dlg-body { padding: 14px; overflow: auto; max-height: calc(90dvh - 130px); -webkit-user-select: text; user-select: text; }
+  .dlg-body p { margin: 0 0 8px; line-height: 1.4; }
+  .dlg-foot { padding: 12px 14px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
+
+  .grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+  .cell { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 7px; border: 1px solid var(--border); font-size: clamp(.65rem, 3vw, 1rem); color: var(--muted); }
+  .cell.called { background: var(--called); color: var(--called-text); border-color: var(--called); font-weight: 700; }
+  .cell.latest { background: var(--latest); color: var(--latest-text); border-color: var(--latest); font-weight: 800; }
+
+  ol.list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+  ol.list li { display: grid; grid-template-columns: 2.4rem 2.6rem 1fr; gap: 8px; align-items: baseline; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; }
+  ol.list .idx { color: var(--muted); font-size: .8rem; }
+  ol.list .num { font-weight: 800; font-size: 1.15rem; }
+  ol.list .txt b { font-weight: 800; }
+  ol.list .txt span { color: var(--muted); }
+  .empty-note { color: var(--muted); text-align: center; padding: 24px 0; }
+  .update { flex: none; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: .9rem; background: var(--surface); border: 1px solid var(--accent); border-radius: 12px; padding: 6px 10px; }
+  .update button { padding: 6px 12px; min-height: 36px; }
+  .update[hidden], .hint[hidden] { display: none; }
+  .foot { flex: none; text-align: center; color: var(--muted); font-size: .8rem; display: flex; flex-direction: column; gap: 4px; }
+  .foot .hint { font-size: .8rem; }
+  .how { text-align: left; }
+  .how summary { cursor: pointer; text-align: center; }
+  .how ul { margin: 6px 0 0; padding-left: 1.2rem; }
+  @media (orientation: landscape) and (max-height: 520px) { .foot { display: none; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="topbar">
+    <div class="counts">
+      <span>Called: <strong id="calledCount">0</strong>/90</span>
+      <span>Left: <strong id="remainingCount">90</strong></span>
+    </div>
+    <button class="icon-btn" id="fsBtn" aria-label="Toggle fullscreen">⛶ Fullscreen</button>
+  </div>
+
+  <div class="update" id="updateBar" hidden>New version <span id="updateVer"></span> <button id="updateBtn" class="danger">Update now</button></div>
+  <div class="status" id="status" role="status" aria-live="polite"></div>
+  <div class="session" id="session" hidden>Game <strong id="sessionId">----</strong></div>
+
+  <section class="stage" id="stage" aria-live="polite" aria-atomic="true">
+    <div class="placeholder">Tap the button to call the first ball</div>
+  </section>
+
+  <div class="actions">
+    <button class="primary" id="nextBtn">Call next ball</button>
+    <div class="row">
+      <button id="viewBtn">View called numbers</button>
+      <button id="newBtn">New game</button>
+    </div>
+  </div>
+
+  <div class="foot">
+    <div class="ver">Version <span class="verText"></span></div>
+    <div class="hint" id="iosHint" hidden>iPhone: Share → Add to Home Screen for full screen</div>
+    <details class="how">
+      <summary>How it works</summary>
+      <ul>
+        <li>Everyone on this link shares one game, live.</li>
+        <li>Anyone can call the next ball; all screens update.</li>
+        <li>The 4-digit game number changes on New game.</li>
+        <li>Add <b>#name</b> to the link for a private game.</li>
+        <li>Needs internet to sync; works on its own offline.</li>
+        <li>Version <span class="verText"></span></li>
+      </ul>
+    </details>
+  </div>
+</main>
+
+<dialog id="viewDialog" aria-labelledby="viewTitle">
+  <div class="dlg-head">
+    <h2 id="viewTitle">Called numbers</h2>
+    <div class="tabs" role="group" aria-label="View mode">
+      <button id="tabGrid" aria-pressed="true">Grid</button>
+      <button id="tabList" aria-pressed="false">Order</button>
+    </div>
+  </div>
+  <div class="dlg-body" id="viewBody"></div>
+  <div class="dlg-foot"><button id="closeBtn">Close</button></div>
+</dialog>
+
+<dialog id="confirmDialog" class="small" aria-labelledby="confirmTitle">
+  <div class="dlg-head"><h2 id="confirmTitle">Start a new game?</h2></div>
+  <div class="dlg-body"><p>This clears all called balls and puts all 90 back in play.</p></div>
+  <div class="dlg-foot">
+    <button id="confirmNo">Cancel</button>
+    <button id="confirmYes" class="danger">Yes, new game</button>
+  </div>
+</dialog>
+
+<dialog id="fsHelpDialog" class="small" aria-labelledby="fsHelpTitle">
+  <div class="dlg-head"><h2 id="fsHelpTitle">Fullscreen on iPhone</h2></div>
+  <div class="dlg-body">
+    <p>Safari on iPhone doesn't allow fullscreen from a web page.</p>
+    <p>Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>, and open the game from the new icon. It will run fullscreen and work offline.</p>
+  </div>
+  <div class="dlg-foot"><button id="fsHelpClose">OK</button></div>
+</dialog>
+
+<!-- ============================================================
+     BINGO CALLS CONFIG  -  edit this block to change the calls.
+       call     = main call (shown in bold)
+       fallback = backup call (shown underneath)
+     Leave a value as "" if there isn't one. Keep the quotes and
+     commas exactly as they are.
+     ============================================================ -->
+<script id="bingo-config">
+const BINGO_CALLS = {
+  1: { call: "YOLO (you only live once)", fallback: "Kelly's Eye" },
+  2: { call: "Merry Christmas to you", fallback: "One little duck" },
+  3: { call: "Threes a Crowd", fallback: "Cup of tea" },
+  4: { call: "How many more?", fallback: "Knock at the door" },
+  5: { call: "5 of a kind", fallback: "Man alive" },
+  6: { call: "", fallback: "Half a dozen" },
+  7: { call: "Lucky 7", fallback: "God's in heaven" },
+  8: { call: "", fallback: "Garden gate" },
+  9: { call: "Glass of Wine", fallback: "Doctor's orders" },
+  10: { call: "PMs Home", fallback: "Downing Street" },
+  11: { call: "Legs 11", fallback: "Goalposts" },
+  12: { call: "Days of Christmas", fallback: "One dozen" },
+  13: { call: "Unlucky for some", fallback: "Baker's dozen" },
+  14: { call: "", fallback: "Valentine's Day" },
+  15: { call: "Yass Queen", fallback: "Young and keen" },
+  16: { call: "Sweet Sixteen", fallback: "Never been kissed" },
+  17: { call: "Dancing Queen", fallback: "Often been kissed" },
+  18: { call: "", fallback: "Coming of age" },
+  19: { call: "", fallback: "Goodbye teens" },
+  20: { call: "Getting Plenty", fallback: "One score" },
+  21: { call: "Blackjack!", fallback: "Key of the door" },
+  22: { call: "Merry Christmas to you", fallback: "Two little ducks" },
+  23: { call: "Cuppa Tea", fallback: "Thee and me" },
+  24: { call: "Santa's at the door", fallback: "Two dozen" },
+  25: { call: "Santa's arrived", fallback: "Duck and dive" },
+  26: { call: "Year of Our lord 2026", fallback: "Pick and mix" },
+  27: { call: "Stairway to Heaven", fallback: "Gateway to heaven" },
+  28: { call: "In a right state", fallback: "In a state" },
+  29: { call: "Ready for Wine", fallback: "Rise and shine" },
+  30: { call: "Dirty Thirties", fallback: "Dirty Gertie" },
+  31: { call: "", fallback: "Get up and run" },
+  32: { call: "Merry Christmas to you", fallback: "Buckle my shoe" },
+  33: { call: "", fallback: "Dirty knee" },
+  34: { call: "How many more?", fallback: "Ask for more" },
+  35: { call: "", fallback: "Jump and jive" },
+  36: { call: "Roulette", fallback: "Three dozen" },
+  37: { call: "", fallback: "More than eleven" },
+  38: { call: "", fallback: "Christmas cake" },
+  39: { call: "", fallback: "Those famous steps" },
+  40: { call: "Naughty", fallback: "Life begins at forty" },
+  41: { call: "", fallback: "Time for fun" },
+  42: { call: "Merry Christmas to you", fallback: "Quick march" },
+  43: { call: "", fallback: "Down on your knees" },
+  44: { call: "How many more?", fallback: "Droopy drawers" },
+  45: { call: "", fallback: "Halfway there" },
+  46: { call: "Pulling Tricks", fallback: "Up to tricks" },
+  47: { call: "", fallback: "Four and seven" },
+  48: { call: "Hug your mate", fallback: "Four dozen" },
+  49: { call: "", fallback: "PC" },
+  50: { call: "", fallback: "Half a century" },
+  51: { call: "", fallback: "Tweak of the thumb" },
+  52: { call: "Merry Christmas to you", fallback: "Weeks in a year" },
+  53: { call: "", fallback: "Stuck in the tree" },
+  54: { call: "How many more?", fallback: "Clean the floor" },
+  55: { call: "", fallback: "Snakes alive" },
+  56: { call: "Pick N Mix", fallback: "Was she worth it?" },
+  57: { call: "", fallback: "Five and seven" },
+  58: { call: "", fallback: "Make them wait" },
+  59: { call: "", fallback: "Brighton line" },
+  60: { call: "", fallback: "Five dozen" },
+  61: { call: "", fallback: "Baker's bun" },
+  62: { call: "Merry Christmas to you", fallback: "Tickety-boo" },
+  63: { call: "", fallback: "Tickle me" },
+  64: { call: "How many more?", fallback: "Red raw" },
+  65: { call: "", fallback: "Old age pension" },
+  66: { call: "Get your kicks", fallback: "Clickety click" },
+  67: { call: "Prepare your hands, its 6 7", fallback: "Made in heaven" },
+  68: { call: "", fallback: "Saving grace" },
+  69: { call: "Dinner for 2", fallback: "Either way up" },
+  70: { call: "", fallback: "Three score and ten" },
+  71: { call: "", fallback: "Bang on the drum" },
+  72: { call: "Merry Christmas to you", fallback: "Six dozen" },
+  73: { call: "", fallback: "Queen bee" },
+  74: { call: "How many more?", fallback: "Hit the floor" },
+  75: { call: "", fallback: "Strive and strive" },
+  76: { call: "", fallback: "Trombones" },
+  77: { call: "", fallback: "Two little crutches" },
+  78: { call: "", fallback: "Heaven's gate" },
+  79: { call: "", fallback: "One more time" },
+  80: { call: "8 0 he ate 0, Ghandis Breakfast", fallback: "Eight and blank" },
+  81: { call: "", fallback: "Stop and run" },
+  82: { call: "Merry Christmas to you", fallback: "Straight on through" },
+  83: { call: "", fallback: "Time for tea" },
+  84: { call: "How many more?", fallback: "Seven dozen" },
+  85: { call: "Staying Alive", fallback: "Eighty-five" },
+  86: { call: "", fallback: "Between the sticks" },
+  87: { call: "", fallback: "Torquay in Devon" },
+  88: { call: "Two fat snowmen", fallback: "Two fat ladies" },
+  89: { call: "", fallback: "Nearly there" },
+  90: { call: "", fallback: "Top of the shop" },
+};
+</script>
+<!-- ============================ END CONFIG ============================ -->
+
+<script>
+(function () {
+  const VERSION = 'v1 · 10 Dec 2026';
+  const TOTAL = 90;
+  const LOCAL_KEY = "bingoCallerState_v2";
+  const RELAY = "https://ntfy.sh/";
+  const CALLS = (typeof BINGO_CALLS !== "undefined") ? BINGO_CALLS : {};
+  // Everyone opening the plain link shares one game. A link ending in #name gets its own private game.
+  const ROOM = (location.hash.slice(1).replace(/[^A-Za-z0-9]/g, "").slice(0, 24).toLowerCase()) || "main";
+  const TOPIC = "zoople-bingo-v1-" + ROOM;
+
+  const $ = (id) => document.getElementById(id);
+  const stage = $("stage"), nextBtn = $("nextBtn"), viewBtn = $("viewBtn"), newBtn = $("newBtn");
+  const viewDialog = $("viewDialog"), viewBody = $("viewBody");
+  const confirmDialog = $("confirmDialog"), fsHelpDialog = $("fsHelpDialog");
+  const tabGrid = $("tabGrid"), tabList = $("tabList"), fsBtn = $("fsBtn"), statusEl = $("status");
+
+  // state = { gen, session, called:[...] }  (gen = when this game started; newer game wins, then longer list wins)
+  let state = { gen: 0, session: null, called: [] };
+  let called = [];
+  let viewMode = "grid";
+  let synced = false;        // have we read the shared history yet?
+  let live = false;          // is the live feed connected?
+  let busy = false;
+  let lastLen = null;
+  let baseStatus = "Connecting…";
+  let flashTimer = null;
+
+  // ---- helpers ----
+  function info(n) { const c = CALLS[n] || {}; return { call: (c.call || "").trim(), fallback: (c.fallback || "").trim() }; }
+  function randInt(max) {
+    if (window.crypto && crypto.getRandomValues) {
+      const buf = new Uint32Array(1), limit = Math.floor(0x100000000 / max) * max;
+      do { crypto.getRandomValues(buf); } while (buf[0] >= limit);
+      return buf[0] % max;
+    }
+    return Math.floor(Math.random() * max);
+  }
+  function remainingOf(list) { const s = new Set(list), r = []; for (let i = 1; i <= TOTAL; i++) if (!s.has(i)) r.push(i); return r; }
+  function validList(arr) {
+    return Array.isArray(arr) && arr.every(n => Number.isInteger(n) && n >= 1 && n <= TOTAL) && new Set(arr).size === arr.length;
+  }
+  function validSession(v) { return typeof v === "string" && /^\d{4}$/.test(v); }
+  function validState(s) { return s && typeof s === "object" && Number.isFinite(s.gen) && validSession(s.session) && validList(s.called); }
+  function esc(s) { return s.replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch])); }
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  function newSessionId() { return String(randInt(10000)).padStart(4, "0"); }
+  // is a newer than b?
+  function newer(a, b) {
+    if (a.gen !== b.gen) return a.gen > b.gen;
+    if (a.called.length !== b.called.length) return a.called.length > b.called.length;
+    return JSON.stringify(a.called) > JSON.stringify(b.called);   // same length: everyone picks the same winner
+  }
+  function setStatus(text) { baseStatus = text; statusEl.textContent = text; statusEl.classList.remove("flash"); }
+  function flash(text) {
+    statusEl.textContent = text; statusEl.classList.add("flash");
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => { statusEl.textContent = baseStatus; statusEl.classList.remove("flash"); }, 3200);
+  }
+  function updateStatus() {
+    if (!synced) setStatus("Connecting to the shared game…");
+    else if (live) setStatus("Live – shared with everyone on this link");
+    else setStatus("Offline – showing the last known calls. Reconnecting…");
+  }
+
+  // ---- rendering ----
+  function renderSession() {
+    const el = $("session");
+    el.hidden = !state.session;
+    $("sessionId").textContent = state.session || "----";
+  }
+  function renderCounts() {
+    $("calledCount").textContent = called.length;
+    $("remainingCount").textContent = TOTAL - called.length;
+    const full = called.length >= TOTAL;
+    nextBtn.disabled = !synced || full;
+    newBtn.disabled = !synced;
+    nextBtn.textContent = !synced ? "Connecting…" : full ? "All balls called" : "Call next ball";
+  }
+  function renderStage(animate) {
+    if (!called.length) { stage.innerHTML = '<div class="placeholder">' + (synced ? "Tap the button to call the first ball" : "Connecting…") + '</div>'; return; }
+    const n = called[called.length - 1], { call, fallback } = info(n);
+    let t = "";
+    if (call) { t += '<div class="call"><b>' + esc(call) + '</b></div>'; if (fallback) t += '<div class="fallback">' + esc(fallback) + '</div>'; }
+    else if (fallback) t += '<div class="fallback">' + esc(fallback) + '</div>';
+    else t += '<div class="call empty">No call set</div>';
+    if (called.length >= TOTAL) t += '<div class="gameover">That’s all 90 balls!</div>';
+    stage.innerHTML = '<div class="ball' + (animate ? " pop" : "") + '" aria-label="Ball ' + n + '">' + n + '</div><div class="text">' + t + '</div>';
+  }
+  function renderView() {
+    tabGrid.setAttribute("aria-pressed", viewMode === "grid");
+    tabList.setAttribute("aria-pressed", viewMode === "list");
+    const latest = called[called.length - 1];
+    if (viewMode === "grid") {
+      const s = new Set(called);
+      let html = '<div class="grid">';
+      for (let i = 1; i <= TOTAL; i++) {
+        const cls = i === latest ? "cell latest" : s.has(i) ? "cell called" : "cell";
+        html += '<div class="' + cls + '" aria-label="' + i + (s.has(i) ? " called" : " not called") + '">' + i + '</div>';
+      }
+      viewBody.innerHTML = html + '</div>';
+    } else {
+      if (!called.length) { viewBody.innerHTML = '<div class="empty-note">No balls called yet.</div>'; return; }
+      let html = '<ol class="list">';
+      called.forEach((n, idx) => {
+        const { call, fallback } = info(n);
+        let txt = call ? "<b>" + esc(call) + "</b>" + (fallback ? " <span>/ " + esc(fallback) + "</span>" : "") : (fallback ? "<span>" + esc(fallback) + "</span>" : "");
+        html += '<li><span class="idx">#' + (idx + 1) + '</span><span class="num">' + n + '</span><span class="txt">' + txt + '</span></li>';
+      });
+      viewBody.innerHTML = html + '</ol>';
+    }
+  }
+  function show(next) {
+    const prev = state;
+    state = next;
+    const prevLatest = called[called.length - 1];
+    const animate = lastLen !== null && next.called.length > lastLen && next.called[next.called.length - 1] !== prevLatest;
+    if (prev.session && next.session && prev.session !== next.session && lastLen !== null) flash("New game started – game " + next.session);
+    called = next.called; lastLen = called.length;
+    renderSession(); renderCounts(); renderStage(animate);
+    if (viewDialog.open) renderView();
+    try { localStorage.setItem(LOCAL_KEY + ROOM, JSON.stringify(state)); } catch (e) {}
+  }
+  // take a state from anywhere (local call, relay message, cache) if it is newer than ours
+  function offer(s) { if (validState(s) && newer(s, state)) { show(s); return true; } return false; }
+
+  // ---- screen wake lock ----
+  let wakeLock = null;
+  async function requestWake() {
+    try { if ("wakeLock" in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; }); } } catch (e) {}
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { requestWake(); if (synced && !live) connect(); } });
+
+  // ---- relay (ntfy.sh): publish the whole state, everyone keeps the newest ----
+  let pushing = false, dirty = false;
+  async function push() {
+    if (pushing) { dirty = true; return; }
+    pushing = true;
+    try {
+      do {
+        dirty = false;
+        const r = await fetch(RELAY + TOPIC, { method: "POST", body: JSON.stringify(state) });
+        if (!r.ok) throw new Error("push " + r.status);
+      } while (dirty);
+    } catch (e) { dirty = false; pendingPush = true; if (synced) flash("Couldn’t send that – will retry when online."); }
+    finally { pushing = false; }
+  }
+  let pendingPush = false;
+  window.addEventListener("online", () => { if (pendingPush) { pendingPush = false; push(); } connect(); });
+
+  async function loadHistory() {
+    const r = await fetch(RELAY + TOPIC + "/json?poll=1&since=all", { cache: "no-store" });
+    if (!r.ok) throw new Error("history " + r.status);
+    const lines = (await r.text()).split("\n");
+    for (const ln of lines) {
+      if (!ln.trim()) continue;
+      try { const ev = JSON.parse(ln); if (ev.event === "message") offer(JSON.parse(ev.message)); } catch (e) {}
+    }
+  }
+  let es = null, connecting = false, retry = 0;
+  async function connect() {
+    if (connecting || live) return;
+    connecting = true;
+    try {
+      await loadHistory();
+      if (!synced) { synced = true; renderCounts(); renderStage(false); }
+      if (pendingPush) { pendingPush = false; push(); }
+      openFeed();
+    } catch (e) {
+      live = false;
+      if (!synced && state.session) { synced = true; renderCounts(); renderStage(false); }   // offline with a saved game: still usable on this device
+      updateStatus();
+      retry = Math.min(retry + 1, 6);
+      setTimeout(connect, 2000 * retry);
+    } finally { connecting = false; }
+  }
+  function openFeed() {
+    if (es) { try { es.close(); } catch (e) {} }
+    es = new EventSource(RELAY + TOPIC + "/sse");
+    es.onopen = () => { live = true; retry = 0; updateStatus(); };
+    es.onmessage = (ev) => { try { const m = JSON.parse(ev.data); if (m.event === "message") offer(JSON.parse(m.message)); } catch (e) {} };
+    es.onerror = () => {
+      live = false; updateStatus();
+      try { es.close(); } catch (e) {}
+      setTimeout(connect, 3000);      // history is re-read, so nothing is missed
+    };
+  }
+
+  // ---- actions ----
+  async function callNext() {
+    if (busy || nextBtn.disabled) return;
+    busy = true;
+    try {
+      const pool = remainingOf(called);
+      if (pool.length) {
+        const n = pool[randInt(pool.length)];
+        const s = { gen: state.gen || Date.now(), session: state.session || newSessionId(), called: called.concat([n]) };
+        show(s); push();
+      }
+      requestWake();
+    } finally { busy = false; }
+  }
+  function resetGame() {
+    show({ gen: Math.max(Date.now(), state.gen + 1), session: newSessionId(), called: [] });
+    push();
+  }
+
+  async function init() {
+    renderCounts(); renderStage(false);
+    try { const c = JSON.parse(localStorage.getItem(LOCAL_KEY + ROOM) || "null"); if (validState(c)) { show(c); lastLen = null; } } catch (e) {}
+    updateStatus();
+    connect();
+  }
+
+  // ---- UI wiring ----
+  nextBtn.addEventListener("click", () => { firstTapFullscreen(); callNext(); });
+  newBtn.addEventListener("click", () => {
+    if (newBtn.disabled) return;
+    if (!called.length) return;
+    confirmDialog.showModal();
+  });
+  $("confirmNo").addEventListener("click", () => confirmDialog.close());
+  $("confirmYes").addEventListener("click", () => { confirmDialog.close(); resetGame(); });
+  viewBtn.addEventListener("click", () => { renderView(); viewDialog.showModal(); });
+  $("closeBtn").addEventListener("click", () => viewDialog.close());
+  viewDialog.addEventListener("click", (e) => { if (e.target === viewDialog) viewDialog.close(); });
+  tabGrid.addEventListener("click", () => { viewMode = "grid"; renderView(); });
+  tabList.addEventListener("click", () => { viewMode = "list"; renderView(); });
+
+  // ---- fullscreen ----
+  const root = document.documentElement;
+  const canFS = !!(root.requestFullscreen || root.webkitRequestFullscreen);
+  const isStandalone = window.navigator.standalone === true ||
+    (window.matchMedia && (matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches));
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement;
+  function updateFsBtn() { fsBtn.textContent = fsElement() ? "✕ Exit fullscreen" : "⛶ Fullscreen"; }
+  if (isStandalone) fsBtn.hidden = true;
+  if (isIOS && !isStandalone) $("iosHint").hidden = false;
+  let triedFS = false;
+  function firstTapFullscreen() {
+    if (triedFS) return; triedFS = true;
+    if (!canFS || isStandalone || fsElement()) return;
+    try {
+      const p = (root.requestFullscreen || root.webkitRequestFullscreen).call(root, { navigationUI: "hide" });
+      if (p && p.catch) p.catch(() => {});
+    } catch (e) {}
+  }
+  fsBtn.addEventListener("click", async () => {
+    if (!canFS) { fsHelpDialog.showModal(); return; }
+    try {
+      if (fsElement()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
+      else { await (root.requestFullscreen || root.webkitRequestFullscreen).call(root, { navigationUI: "hide" }); }
+    } catch (e) { fsHelpDialog.showModal(); }
+  });
+  $("fsHelpClose").addEventListener("click", () => fsHelpDialog.close());
+  document.addEventListener("fullscreenchange", updateFsBtn);
+  document.addEventListener("webkitfullscreenchange", updateFsBtn);
+
+  document.addEventListener("keydown", (e) => {
+    if (viewDialog.open || confirmDialog.open || fsHelpDialog.open) return;
+    if ((e.key === " " || e.key === "Enter") && document.activeElement === document.body) { e.preventDefault(); callNext(); }
+  });
+
+  // ---- version + self-update ----
+  document.querySelectorAll(".verText").forEach(el => { el.textContent = VERSION; });
+  let newVersion = null;
+  async function checkUpdate() {
+    try {
+      const r = await fetch(location.pathname + "?_=" + Date.now(), { cache: "no-store" });
+      if (!r.ok) return;
+      const m = (await r.text()).match(/const VERSION = '([^']+)'/);
+      if (m && m[1] !== VERSION) { newVersion = m[1]; $("updateBar").hidden = false; $("updateVer").textContent = newVersion; }
+    } catch (e) {}
+  }
+  $("updateBtn").addEventListener("click", () => { location.href = location.pathname + "?v=" + encodeURIComponent(newVersion || Date.now()) + location.hash; });
+  setTimeout(checkUpdate, 3000); setInterval(checkUpdate, 4 * 60 * 1000);
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+  updateFsBtn();
+  init();
+})();
+</script>
+</body>
+</html>
