@@ -74,6 +74,7 @@
   .call { font-size: clamp(1.25rem, 6vw, 2.2rem); font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
   .call.empty { font-weight: 400; color: var(--muted); font-size: 1.1rem; }
   .fallback { font-size: clamp(1rem, 4.2vw, 1.4rem); font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
+  .remind { font-size: clamp(.95rem, 4vw, 1.2rem); font-weight: 700; color: var(--accent); }
   .placeholder { color: var(--muted); font-size: 1.2rem; }
   .gameover { font-size: 1.4rem; font-weight: 700; }
 
@@ -323,7 +324,7 @@ const BINGO_CALLS = {
 
 <script>
 (function () {
-  const VERSION = 'v3 · 10 Dec 2026';
+  const VERSION = 'v4 · 10 Dec 2026';
   const TOTAL = 90;
   const LOCAL_KEY = "bingoCallerState_v2";
   const RELAY = "https://ntfy.sh/";
@@ -351,6 +352,10 @@ const BINGO_CALLS = {
 
   // ---- helpers ----
   function info(n) { const c = CALLS[n] || {}; return { call: (c.call || "").trim(), fallback: (c.fallback || "").trim() }; }
+  // calls used for more than one number get a * and a "Remind audience" line
+  const callCount = {};
+  for (let i = 1; i <= TOTAL; i++) { const k = info(i).call.toLowerCase(); if (k) callCount[k] = (callCount[k] || 0) + 1; }
+  function isRepeat(n) { const k = info(n).call.toLowerCase(); return !!k && callCount[k] > 1; }
   function randInt(max) {
     if (window.crypto && crypto.getRandomValues) {
       const buf = new Uint32Array(1), limit = Math.floor(0x100000000 / max) * max;
@@ -404,7 +409,7 @@ const BINGO_CALLS = {
     if (!called.length) { stage.innerHTML = '<div class="placeholder">' + (synced ? "Tap the button to call the first ball" : "Connecting…") + '</div>'; return; }
     const n = called[called.length - 1], { call, fallback } = info(n);
     let t = "";
-    if (call) { t += '<div class="call"><b>' + esc(call) + '</b></div>'; if (fallback) t += '<div class="fallback">' + esc(fallback) + '</div>'; }
+    if (call) { t += '<div class="call"><b>' + esc(call) + (isRepeat(n) ? ' *' : '') + '</b></div>'; if (fallback) t += '<div class="fallback">' + esc(fallback) + '</div>'; if (isRepeat(n)) t += '<div class="remind">Remind audience</div>'; }
     else if (fallback) t += '<div class="fallback">' + esc(fallback) + '</div>';
     else t += '<div class="call empty">No call set</div>';
     if (called.length >= TOTAL) t += '<div class="gameover">That’s all 90 balls!</div>';
@@ -427,7 +432,7 @@ const BINGO_CALLS = {
       let html = '<ol class="list">';
       called.forEach((n, idx) => {
         const { call, fallback } = info(n);
-        let txt = call ? "<b>" + esc(call) + "</b>" + (fallback ? " <span>/ " + esc(fallback) + "</span>" : "") : (fallback ? "<span>" + esc(fallback) + "</span>" : "");
+        let txt = call ? "<b>" + esc(call) + (isRepeat(n) ? " *" : "") + "</b>" + (fallback ? " <span>/ " + esc(fallback) + "</span>" : "") : (fallback ? "<span>" + esc(fallback) + "</span>" : "");
         html += '<li><span class="idx">#' + (idx + 1) + '</span><span class="num">' + n + '</span><span class="txt">' + txt + '</span></li>';
       });
       viewBody.innerHTML = html + '</ol>';
