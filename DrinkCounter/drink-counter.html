@@ -135,6 +135,11 @@ details ul{margin:0 0 14px;padding-left:20px;font-size:15px;line-height:1.5;colo
       <input type="range" id="pace" min="0.5" max="4" step="0.1">
       <div class="rl"><span>Slower</span><span>Faster</span></div>
       <p class="muted" id="paceNote"></p></div>
+    <div class="paceset"><div class="set"><label>💧 Water buys</label><b id="wV"></b></div>
+      <input type="range" id="waterMin" min="10" max="30" step="1"></div>
+    <div class="paceset"><div class="set"><label>🥤 Non-alcoholic buys</label><b id="nV"></b></div>
+      <input type="range" id="nonalcMin" min="10" max="30" step="1">
+      <p class="muted">Minutes taken off your pace for each one (up to 2 hours in total)</p></div>
     <div class="set"><label>Big-night guide (units)</label><input type="number" id="limit" step="0.5" min="1" inputmode="decimal"></div>
     <div class="row2"><button id="resetSet">Reset to defaults</button></div>
     <p class="muted" style="margin-top:12px">Everything is stored on this phone only.</p>
@@ -143,9 +148,10 @@ details ul{margin:0 0 14px;padding-left:20px;font-size:15px;line-height:1.5;colo
   <details><summary>How it works</summary>
     <ul>
       <li>Tap a big button to log a drink</li>
-      <li>Units: pint of beer 2.3 · glass of wine 2.1 · cocktail 2.0 · single spirit 1.0</li>
+      <li>Units: pint of beer 2.3 · glass of wine 2.1 · cocktail 3.0 · single spirit 1.0</li>
       <li>Soft drinks and water count as 0 units</li>
       <li>Units per hour = units ÷ hours since your first drink (minimum 1 hour)</li>
+      <li>Water and non-alcoholic drinks buy you time (10 to 30 minutes each, set in Settings, up to 2 hours), which lowers the speedometer</li>
       <li>Speedometer: green is on pace, amber is fast, red is racing</li>
       <li>Next drink timer: wait until your pace is back at target</li>
       <li>Alcoholic, soft, alcoholic, soft keeps the pace down</li>
@@ -157,24 +163,26 @@ details ul{margin:0 0 14px;padding-left:20px;font-size:15px;line-height:1.5;colo
 </div>
 <div class="toast" id="toast"></div>
 <script>
-const VERSION='v3 · 10 Dec 2026';
+const VERSION='v7 · 10 Dec 2026';
 const TYPES=[
  {id:'beer',name:'Beer',e:'🍺',u:2.3,sub:'pint',alc:1},
  {id:'wine',name:'Wine',e:'🍷',u:2.1,sub:'175 ml glass',alc:1},
- {id:'cocktail',name:'Cocktail',e:'🍹',u:2.0,sub:'average',alc:1},
+ {id:'cocktail',name:'Cocktail',e:'🍹',u:3.0,sub:'average',alc:1},
  {id:'spirit',name:'Spirit',e:'🥃',u:1.0,sub:'single 25 ml',alc:1},
  {id:'nonalc',name:'Non-alcoholic',e:'🥤',u:0,sub:'0 units',alc:0},
  {id:'water',name:'Water',e:'💧',u:0,sub:'0 units',alc:0}
 ];
 const T=Object.fromEntries(TYPES.map(t=>[t.id,t]));
+const CREDIT={water:15*60000,nonalc:20*60000}; // time a soft drink buys you (set in Settings), capped at 2 h
 const KEY='drinkcounter.v1', H=3600000;
 const $=id=>document.getElementById(id);
 let S;
 function load(){
   try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-  if(!S||!Array.isArray(S.drinks))S={drinks:[],start:0,units:{},limit:8,pace:1.5};
-  S.units=S.units||{};S.limit=S.limit||8;S.pace=S.pace||1.5;
+  if(!S||!Array.isArray(S.drinks))S={drinks:[],start:0,units:{},limit:8,pace:1.5,waterMin:15,nonalcMin:20};
+  S.units=S.units||{};S.limit=S.limit||8;S.pace=S.pace||1.5;S.waterMin=S.waterMin||15;S.nonalcMin=S.nonalcMin||20;applyCredit();
 }
+function applyCredit(){CREDIT.water=S.waterMin*60000;CREDIT.nonalc=S.nonalcMin*60000}
 function save(){
   const cut=Date.now()-60*24*H;S.drinks=S.drinks.filter(d=>d.t>cut);
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
@@ -206,12 +214,13 @@ function render(){
   $('barR').textContent='guide: '+fmt(S.limit)+' units for a big night';
   // pace
   const first=alcs.length?alcs[0].t:now;
-  const hrs=Math.max(1,(now-first)/H);
+  const credit=Math.min(2*H,n.filter(d=>d.t>first&&CREDIT[d.type]).reduce((a,d)=>a+CREDIT[d.type],0));
+  const hrs=Math.max(1,(now-first)/H)+credit/H;
   const rate=tot/hrs;
   $('perHr').textContent=fmt(rate);
   const pace=S.pace,frac=Math.min(1,rate/(pace*3));
   $('needle').style.transform='rotate('+(-90+frac*180)+'deg)';
-  window.PACE={tot,first,pace,has:alcs.length>0,last:alcs.length?alcs[alcs.length-1].t:0,rate};
+  window.PACE={tot,first,credit,pace,has:alcs.length>0,last:alcs.length?alcs[alcs.length-1].t:0,rate};
   tick();
   $('drinks').textContent=alcs.length;
   $('softs').textContent=n.length-alcs.length;
@@ -264,7 +273,7 @@ function tick(){
   const P=window.PACE;if(!P)return;const now=Date.now(),v=$('nxtV');
   $('clock').textContent=hhmm(now);
   if(!P.has){v.className='v go';v.textContent='Go';$('nxtK').textContent='Next drink';$('nxtS').textContent='No drinks yet';return}
-  const el=Math.max(1,(now-P.first)/H),ready=P.tot<=P.pace*el?0:P.first+P.tot/P.pace*H-now;
+  const el=Math.max(1,(now-P.first)/H)+P.credit/H,ready=P.tot<=P.pace*el?0:P.first+P.tot/P.pace*H-P.credit-now;
   $('nxtS').textContent='Last drink '+mmss(now-P.last)+' ago';
   if(ready<=0){v.className='v go';v.textContent='Go';$('nxtK').textContent='Next drink: on pace'}
   else{v.className='v '+(P.rate>P.pace*2?'slow':'wait');v.textContent=mmss(ready);$('nxtK').textContent='Next drink in'}
@@ -285,15 +294,17 @@ setInterval(tick,1000);
     }
   });
 })();
-function fillSettings(){TYPES.forEach(t=>{if(t.alc)$('u_'+t.id).value=unitsFor(t.id)});$('limit').value=S.limit;$('pace').value=S.pace;paceLbl()}
+function fillSettings(){TYPES.forEach(t=>{if(t.alc)$('u_'+t.id).value=unitsFor(t.id)});$('limit').value=S.limit;$('pace').value=S.pace;paceLbl();$('waterMin').value=S.waterMin;$('nonalcMin').value=S.nonalcMin;creditLbl()}
 TYPES.forEach(t=>{if(t.alc)$('u_'+t.id).onchange=e=>{const v=parseFloat(e.target.value);if(v>=0){S.units[t.id]=v;save();render()}else fillSettings()}});
 function paceLbl(){const v=parseFloat($('pace').value),m=Math.round(T.beer.u/v*60);
   $('paceV').textContent=v.toFixed(1)+' units/hr';
   $('paceNote').textContent='Green up to '+v.toFixed(1)+' units an hour. About a pint every '+(m>=60?Math.floor(m/60)+'h ':'')+(m%60)+'m.'}
+function creditLbl(){$('wV').textContent=S.waterMin+' min';$('nV').textContent=S.nonalcMin+' min'}
+[['waterMin'],['nonalcMin']].forEach(([k])=>$(k).oninput=e=>{S[k]=parseInt(e.target.value);applyCredit();creditLbl();save();render()});
 $('pace').oninput=e=>{S.pace=parseFloat(e.target.value);paceLbl();save();render()};
 document.querySelector('.gauge').onclick=()=>{const d=$('pace').closest('details');d.open=true;d.scrollIntoView({behavior:'smooth'})};
 $('limit').onchange=e=>{const v=parseFloat(e.target.value);if(v>0){S.limit=v;save();render()}else fillSettings()};
-$('resetSet').onclick=()=>{S.units={};S.limit=8;S.pace=1.5;save();fillSettings();render();toast('Defaults restored')};
+$('resetSet').onclick=()=>{S.units={};S.limit=8;S.pace=1.5;S.waterMin=15;S.nonalcMin=20;applyCredit();save();fillSettings();render();toast('Defaults restored')};
 $('undo').onclick=()=>{const n=night();if(!n.length)return toast('Nothing to undo');S.drinks.splice(S.drinks.lastIndexOf(n[n.length-1]),1);save();render();toast('Last drink removed')};
 let nnArm=0;
 $('newNight').onclick=()=>{
