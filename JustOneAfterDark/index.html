@@ -126,7 +126,7 @@ details[open] summary{margin-bottom:8px}
 <div id="app"></div>
 <div class="toast hide" id="toast"></div>
 <script>
-const VERSION='v10', VERSION_DATE='5 Dec 2026';
+const VERSION='v11', VERSION_DATE='5 Dec 2026';
 const LIVE_URL='https://zoople.github.io/WebApps/JustOneAfterDark/index.html';
 const APK_URL='https://zoople.github.io/WebApps/JustOneAfterDark/after-dark.apk';
 const DECKS={
@@ -473,19 +473,14 @@ const pickN=w=>picks[w]||0;
 function wpick(list,wt){let tot=0;const ws=list.map(w=>{const x=wt(w);tot+=x;return x});let r=Math.random()*tot;for(let i=0;i<list.length;i++){r-=ws[i];if(r<=0)return list[i]}return list[list.length-1]}
 function draw(n,avoid){
   const p=pool(),ms=mineSet(),av=avoid||[];let out=[];
-  const fresh=w=>ms.has(w)&&!pickN(w);              // your own word that hasn't been chosen yet
-  const weight=w=>(fresh(w)?4:1)/(1+2*pickN(w));    // yours x4; chosen words less likely
-  // at least one of your unchosen words on every card, until they've all been used
-  const mc=p.filter(w=>fresh(w)&&!av.includes(w));
-  if(mc.length&&n>0)out.push(wpick(mc,weight));
+  const weight=w=>(ms.has(w)?3:1)/(1+2*pickN(w));       // yours x3; chosen words less likely
   while(out.length<n){
-    let c=p.filter(w=>(!seen.has(w)||fresh(w))&&!out.includes(w)&&!av.includes(w));
+    let c=p.filter(w=>!seen.has(w)&&!out.includes(w)&&!av.includes(w));
     if(!c.length){p.forEach(w=>{if(!out.includes(w))seen.delete(w)});c=p.filter(w=>!out.includes(w)&&!av.includes(w))}
     if(!c.length)break;
     out.push(wpick(c,weight));
   }
-  out.sort(()=>Math.random()-.5);                    // don't always put your word first
-  out.forEach(w=>{if(!fresh(w))seen.add(w)});
+  out.forEach(w=>seen.add(w));
   saveSeen();return out;
 }
 
@@ -522,7 +517,7 @@ function home(){
       <li><b>One word per clue.</b> A title or name (up to 3 words) is fine too, like King Kong.</li>
       <li>Not allowed: spelling it out, made-up words, sound-alikes, same word family.</li>
       <li>Tap the word the guesser picks. It lights up and the rest dim. Tap again to undo.</li>
-      <li>Picked words come up less often. Words you added come up first, until each has been picked.</li>
+      <li>Picked words come up less often. Words you added are 3x as likely to show.</li>
       <li>Hide the card to pass the phone round.</li>
       <li>Words you've seen won't return until the decks run out.</li>
       <li>Edit cards: remove any word, restore it later, or add your own.</li><li>Everything is saved on this phone. No internet needed.</li></ul></details>
