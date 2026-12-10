@@ -146,6 +146,7 @@ details ul{margin:0 0 14px;padding-left:20px;font-size:15px;line-height:1.5;colo
       <li>Units: pint of beer 2.3 · glass of wine 2.1 · cocktail 2.0 · single spirit 1.0</li>
       <li>Soft drinks and water count as 0 units</li>
       <li>Units per hour = units ÷ hours since your first drink (minimum 1 hour)</li>
+      <li>Water buys you 15 minutes, a non-alcoholic 20 (up to 2 hours), which lowers the speedometer</li>
       <li>Speedometer: green is on pace, amber is fast, red is racing</li>
       <li>Next drink timer: wait until your pace is back at target</li>
       <li>Alcoholic, soft, alcoholic, soft keeps the pace down</li>
@@ -157,7 +158,7 @@ details ul{margin:0 0 14px;padding-left:20px;font-size:15px;line-height:1.5;colo
 </div>
 <div class="toast" id="toast"></div>
 <script>
-const VERSION='v3 · 10 Dec 2026';
+const VERSION='v4 · 10 Dec 2026';
 const TYPES=[
  {id:'beer',name:'Beer',e:'🍺',u:2.3,sub:'pint',alc:1},
  {id:'wine',name:'Wine',e:'🍷',u:2.1,sub:'175 ml glass',alc:1},
@@ -167,6 +168,7 @@ const TYPES=[
  {id:'water',name:'Water',e:'💧',u:0,sub:'0 units',alc:0}
 ];
 const T=Object.fromEntries(TYPES.map(t=>[t.id,t]));
+const CREDIT={water:15*60000,nonalc:20*60000}; // time a soft drink buys you, capped at 2 h
 const KEY='drinkcounter.v1', H=3600000;
 const $=id=>document.getElementById(id);
 let S;
@@ -206,12 +208,13 @@ function render(){
   $('barR').textContent='guide: '+fmt(S.limit)+' units for a big night';
   // pace
   const first=alcs.length?alcs[0].t:now;
-  const hrs=Math.max(1,(now-first)/H);
+  const credit=Math.min(2*H,n.filter(d=>d.t>first&&CREDIT[d.type]).reduce((a,d)=>a+CREDIT[d.type],0));
+  const hrs=Math.max(1,(now-first)/H)+credit/H;
   const rate=tot/hrs;
   $('perHr').textContent=fmt(rate);
   const pace=S.pace,frac=Math.min(1,rate/(pace*3));
   $('needle').style.transform='rotate('+(-90+frac*180)+'deg)';
-  window.PACE={tot,first,pace,has:alcs.length>0,last:alcs.length?alcs[alcs.length-1].t:0,rate};
+  window.PACE={tot,first,credit,pace,has:alcs.length>0,last:alcs.length?alcs[alcs.length-1].t:0,rate};
   tick();
   $('drinks').textContent=alcs.length;
   $('softs').textContent=n.length-alcs.length;
@@ -264,7 +267,7 @@ function tick(){
   const P=window.PACE;if(!P)return;const now=Date.now(),v=$('nxtV');
   $('clock').textContent=hhmm(now);
   if(!P.has){v.className='v go';v.textContent='Go';$('nxtK').textContent='Next drink';$('nxtS').textContent='No drinks yet';return}
-  const el=Math.max(1,(now-P.first)/H),ready=P.tot<=P.pace*el?0:P.first+P.tot/P.pace*H-now;
+  const el=Math.max(1,(now-P.first)/H)+P.credit/H,ready=P.tot<=P.pace*el?0:P.first+P.tot/P.pace*H-P.credit-now;
   $('nxtS').textContent='Last drink '+mmss(now-P.last)+' ago';
   if(ready<=0){v.className='v go';v.textContent='Go';$('nxtK').textContent='Next drink: on pace'}
   else{v.className='v '+(P.rate>P.pace*2?'slow':'wait');v.textContent=mmss(ready);$('nxtK').textContent='Next drink in'}
