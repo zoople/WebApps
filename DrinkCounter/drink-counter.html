@@ -148,7 +148,7 @@ details ul{margin:0 0 14px;padding-left:20px;font-size:15px;line-height:1.5;colo
   <details><summary>How it works</summary>
     <ul>
       <li>Tap a big button to log a drink</li>
-      <li>Units: pint of beer 2.3 · glass of wine 2.1 · cocktail 2.0 · single spirit 1.0</li>
+      <li>Units: pint of beer 2.3 · glass of wine 2.1 · cocktail 2.5 · single spirit 1.0</li>
       <li>Soft drinks and water count as 0 units</li>
       <li>Units per hour = units ÷ hours since your first drink (minimum 1 hour)</li>
       <li>Water and non-alcoholic drinks buy you time (10 to 30 minutes each, set in Settings, up to 2 hours), which lowers the speedometer</li>
@@ -163,11 +163,11 @@ details ul{margin:0 0 14px;padding-left:20px;font-size:15px;line-height:1.5;colo
 </div>
 <div class="toast" id="toast"></div>
 <script>
-const VERSION='v5 · 10 Dec 2026';
+const VERSION='v6 · 10 Dec 2026';
 const TYPES=[
  {id:'beer',name:'Beer',e:'🍺',u:2.3,sub:'pint',alc:1},
  {id:'wine',name:'Wine',e:'🍷',u:2.1,sub:'175 ml glass',alc:1},
- {id:'cocktail',name:'Cocktail',e:'🍹',u:2.0,sub:'average',alc:1},
+ {id:'cocktail',name:'Cocktail',e:'🍹',u:2.5,sub:'average',alc:1},
  {id:'spirit',name:'Spirit',e:'🥃',u:1.0,sub:'single 25 ml',alc:1},
  {id:'nonalc',name:'Non-alcoholic',e:'🥤',u:0,sub:'0 units',alc:0},
  {id:'water',name:'Water',e:'💧',u:0,sub:'0 units',alc:0}
