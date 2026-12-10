@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Drink Counter</title>
+<link rel="manifest" href="drink-counter.webmanifest">
+<meta name="theme-color" content="#14181f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;background:#14181f;color:#f1f3f7;font-family:system-ui,-apple-system,Roboto,Arial,sans-serif;overscroll-behavior:none}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#app{max-width:560px;margin:0 auto;padding:4px 12px 20px}
+.top{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#8d97a8;min-height:30px}
+.top button{background:#232a36;border:0;color:#cfd6e2;border-radius:10px;padding:4px 10px;font-size:16px;min-width:44px;min-height:34px}
+.ver{font-size:12px}
+.total{text-align:center;padding:0}
+.total .n{font-size:clamp(52px,8.4vh,76px);font-weight:800;line-height:1;letter-spacing:-2px}
+.total .l{font-size:14px;color:#8d97a8;margin-top:0}
+.bar{height:12px;background:#232a36;border-radius:8px;overflow:hidden;margin:6px 4px 2px}
+.bar i{display:block;height:100%;width:0;background:#4cc38a;border-radius:8px;transition:width .3s,background .3s}
+.barl{display:flex;justify-content:space-between;font-size:12px;color:#8d97a8;margin:0 4px 6px}
+.pace{display:flex;align-items:center;gap:6px;background:#1d2330;border-radius:14px;padding:6px 10px;margin-bottom:6px}
+.gauge{flex:0 0 46%;text-align:center}
+.gauge svg{width:100%;display:block}
+.gauge .r{font-size:12px;color:#8d97a8;margin-top:-2px}
+.gauge .r b{font-size:15px;color:#f1f3f7}
+#needle{transition:transform .5s cubic-bezier(.3,1.4,.5,1);transform-origin:100px 100px}
+.nxt{flex:1;text-align:center}
+.nxt .k{font-size:12px;color:#8d97a8}
+.nxt .v{font-size:clamp(26px,4.2vh,34px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.nxt .v.go{color:#4cc38a}.nxt .v.wait{color:#f5b942}.nxt .v.slow{color:#ef5b5b}
+.nxt .s{font-size:12px;color:#8d97a8;margin-top:2px}
+.hint{border-radius:12px;padding:8px 12px;font-size:15px;font-weight:600;margin-bottom:0;background:#1d2330;border-left:6px solid #4cc38a}
+.hint.warn{border-color:#f5b942}.hint.bad{border-color:#ef5b5b}
+.pad{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.pad button{position:relative;border:0;border-radius:18px;color:#fff;font-weight:800;font-size:21px;height:clamp(66px,11.2vh,100px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;box-shadow:0 4px 0 rgba(0,0,0,.35);transition:transform .06s,box-shadow .06s}
+.pad button:active{transform:translateY(4px);box-shadow:0 1px 0 rgba(0,0,0,.35)}
+.pad .e{font-size:clamp(28px,4.6vh,40px);line-height:1.05}
+.pad small{font-size:12px;font-weight:600;opacity:.85}
+.pad .c{position:absolute;top:8px;right:10px;background:rgba(0,0,0,.35);border-radius:12px;min-width:28px;padding:2px 8px;font-size:16px}
+.beer{background:#d9921b}.wine{background:#a8294f}.cocktail{background:#d2569b}.spirit{background:#7a5230}.nonalc{background:#2f8f6b}.water{background:#2d7fd0}
+h3{font-size:12px;color:#8d97a8;margin:6px 4px 4px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.recent{display:flex;gap:8px}
+.chip{flex:1;background:#1d2330;border-radius:12px;padding:5px 2px;text-align:center;font-size:12px;color:#8d97a8;border-bottom:4px solid #4cc38a}
+.chip.alc{border-color:#f5b942}
+.chip .e{font-size:22px;display:block;line-height:1.15}
+.chip b{display:block;color:#f1f3f7;font-size:14px}
+.chip.empty{opacity:.35}
+.row2{display:flex;gap:8px;margin-top:8px}
+.row2 button{flex:1;min-height:52px;font-size:16px;font-weight:700;border:0;border-radius:14px;background:#232a36;color:#f1f3f7}
+.row2 .danger{color:#ff8a8a}
+details{background:#1d2330;border-radius:14px;margin-top:10px;padding:0 14px}
+summary{padding:14px 0;font-weight:700;font-size:16px;list-style:none;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"＋";float:right;color:#8d97a8}
+details[open] summary:after{content:"−"}
+details ul{margin:0 0 14px;padding-left:20px;font-size:15px;line-height:1.5;color:#cfd6e2}
+.log{margin:0 0 12px}
+.log div{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #2a3241;font-size:15px}
+.log div span:nth-child(2){flex:1}
+.log button{background:#2a3241;border:0;color:#ff8a8a;border-radius:10px;width:44px;height:40px;font-size:18px}
+.set{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:16px}
+.set label{flex:1}
+.set input{width:90px;font-size:20px;padding:8px;border-radius:10px;border:0;background:#2a3241;color:#fff;text-align:center;user-select:text;-webkit-user-select:text}
+.muted{color:#8d97a8;font-size:13px;margin:0 0 14px}
+.banner{display:none;background:#2f8f6b;border-radius:14px;padding:10px 12px;margin-bottom:8px;font-weight:700;align-items:center;gap:10px}
+.banner button{margin-left:auto;background:#fff;color:#14181f;border:0;border-radius:10px;padding:10px 14px;font-weight:800;font-size:15px}
+.ios{display:none;background:#1d2330;border-radius:12px;padding:8px 12px;margin-bottom:8px;font-size:13px;color:#cfd6e2}
+.toast{white-space:nowrap;position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#f1f3f7;color:#14181f;padding:10px 18px;border-radius:20px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="top"><span class="ver" id="verTop"></span><span id="clock"></span><button id="fsBtn" aria-label="Full screen">⛶</button></div>
+  <div class="ios" id="iosHint">Full screen: tap Share → Add to Home Screen</div>
+  <div class="banner" id="banner"><span>New version ready</span><button id="updBtn">Update now</button></div>
+
+  <div class="total"><div class="n" id="units">0.0</div><div class="l">UK units tonight · <span id="drinks">0</span> alcoholic · <span id="softs">0</span> soft</div></div>
+  <div class="bar"><i id="barFill"></i></div>
+  <div class="barl"><span id="barL">0%</span><span id="barR">guide: 8 units for a big night</span></div>
+
+  <div class="pace">
+    <div class="gauge">
+      <svg viewBox="0 0 200 112" aria-label="Pace speedometer">
+        <path id="gA" fill="none" stroke="#4cc38a" stroke-width="16"/>
+        <path id="gB" fill="none" stroke="#f5b942" stroke-width="16"/>
+        <path id="gC" fill="none" stroke="#ef5b5b" stroke-width="16"/>
+        <g id="needle"><line x1="100" y1="100" x2="100" y2="34" stroke="#f1f3f7" stroke-width="5" stroke-linecap="round"/></g>
+        <circle cx="100" cy="100" r="9" fill="#f1f3f7"/>
+      </svg>
+      <div class="r"><b id="perHr">0.0</b> units/hour</div>
+    </div>
+    <div class="nxt">
+      <div class="k" id="nxtK">Next drink</div>
+      <div class="v go" id="nxtV">Go</div>
+      <div class="s" id="nxtS">No drinks yet</div>
+    </div>
+  </div>
+
+  <div class="hint" id="hint"></div>
+
+  <div class="pad" id="pad"></div>
+
+  <h3>Last 4 drinks</h3>
+  <div class="recent" id="recent"></div>
+
+  <div class="row2"><button id="undo">↩ Undo last</button><button id="newNight" class="danger">New night</button></div>
+
+  <details><summary>Tonight's log</summary><div class="log" id="log"></div></details>
+
+  <details><summary>This week &amp; guide</summary>
+    <ul>
+      <li>This week: <b id="week">0</b> units (NHS limit: 14 a week)</li>
+      <li id="clearLi" style="display:none">Roughly clear by <b id="clearAt"></b> (about 1 unit an hour)</li>
+      <li>Big night guide: about 8 units (≈ 3½ pints)</li>
+      <li>Pace target: 1.5 units an hour (change in Settings)</li>
+    </ul>
+  </details>
+
+  <details><summary>Settings</summary>
+    <p class="muted">Units per drink (1 unit = 10 ml pure alcohol). Applies to new drinks.</p>
+    <div id="settings"></div>
+    <div class="set"><label>Pace target (units/hour)</label><input type="number" id="pace" step="0.1" min="0.2" inputmode="decimal"></div>
+    <div class="set"><label>Big-night guide (units)</label><input type="number" id="limit" step="0.5" min="1" inputmode="decimal"></div>
+    <div class="row2"><button id="resetSet">Reset to defaults</button></div>
+    <p class="muted" style="margin-top:12px">Everything is stored on this phone only.</p>
+  </details>
+
+  <details><summary>How it works</summary>
+    <ul>
+      <li>Tap a big button to log a drink</li>
+      <li>Units: pint of beer 2.3 · glass of wine 2.1 · cocktail 2.0 · single spirit 1.0</li>
+      <li>Soft drinks and water count as 0 units</li>
+      <li>Units per hour = units ÷ hours since your first drink (minimum 1 hour)</li>
+      <li>Speedometer: green is on pace, amber is fast, red is racing</li>
+      <li>Next drink timer: wait until your pace is back at target</li>
+      <li>Alcoholic, soft, alcoholic, soft keeps the pace down</li>
+      <li>A gap of over 12 hours starts a new night</li>
+      <li>Estimates only, not medical or driving advice</li>
+    </ul>
+  </details>
+  <p class="muted" style="text-align:center;margin-top:16px" id="verBottom"></p>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const VERSION='v2 · 10 Dec 2026';
+const TYPES=[
+ {id:'beer',name:'Beer',e:'🍺',u:2.3,sub:'pint',alc:1},
+ {id:'wine',name:'Wine',e:'🍷',u:2.1,sub:'175 ml glass',alc:1},
+ {id:'cocktail',name:'Cocktail',e:'🍹',u:2.0,sub:'average',alc:1},
+ {id:'spirit',name:'Spirit',e:'🥃',u:1.0,sub:'single 25 ml',alc:1},
+ {id:'nonalc',name:'Non-alcoholic',e:'🥤',u:0,sub:'0 units',alc:0},
+ {id:'water',name:'Water',e:'💧',u:0,sub:'0 units',alc:0}
+];
+const T=Object.fromEntries(TYPES.map(t=>[t.id,t]));
+const KEY='drinkcounter.v1', H=3600000;
+const $=id=>document.getElementById(id);
+let S;
+function load(){
+  try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+  if(!S||!Array.isArray(S.drinks))S={drinks:[],start:0,units:{},limit:8,pace:1.5};
+  S.units=S.units||{};S.limit=S.limit||8;S.pace=S.pace||1.5;
+}
+function save(){
+  const cut=Date.now()-60*24*H;S.drinks=S.drinks.filter(d=>d.t>cut);
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+}
+const unitsFor=id=>S.units[id]!=null?S.units[id]:T[id].u;
+const fmt=n=>(Math.round(n*10)/10).toFixed(1);
+const hhmm=t=>new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+const night=()=>S.drinks.filter(d=>d.t>=S.start);
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),1600)}
+
+function log(id){
+  const now=Date.now(),n=night();
+  if(n.length&&now-n[n.length-1].t>12*H)S.start=now-1;
+  S.drinks.push({t:now,type:id,u:unitsFor(id)});
+  save();render();
+  if(navigator.vibrate)navigator.vibrate(25);
+  toast(T[id].e+' '+T[id].name+' logged · '+hhmm(now));
+}
+
+function render(){
+  const n=night(),now=Date.now();
+  const tot=n.reduce((a,d)=>a+d.u,0);
+  const alcs=n.filter(d=>d.u>0||T[d.type].alc);
+  $('units').textContent=fmt(tot);
+  const pct=Math.min(100,tot/S.limit*100);
+  const f=$('barFill');f.style.width=pct+'%';
+  f.style.background=tot>S.limit?'#ef5b5b':tot>S.limit*0.75?'#f5b942':'#4cc38a';
+  $('barL').textContent=Math.round(tot/S.limit*100)+'% of guide';
+  $('barR').textContent='guide: '+fmt(S.limit)+' units for a big night';
+  // pace
+  const first=alcs.length?alcs[0].t:now;
+  const hrs=Math.max(1,(now-first)/H);
+  const rate=tot/hrs;
+  $('perHr').textContent=fmt(rate);
+  const pace=S.pace,frac=Math.min(1,rate/(pace*3));
+  $('needle').style.transform='rotate('+(-90+frac*180)+'deg)';
+  window.PACE={tot,first,pace,has:alcs.length>0,last:alcs.length?alcs[alcs.length-1].t:0,rate};
+  tick();
+  $('drinks').textContent=alcs.length;
+  $('softs').textContent=n.length-alcs.length;
+  // streak hint
+  let streak=0;for(let i=n.length-1;i>=0&&T[n[i].type].alc;i--)streak++;
+  const h=$('hint');let cls='hint',msg;
+  if(!n.length)msg='🍻 Tip: alcoholic, soft, alcoholic, soft';
+  else if(rate>pace*2&&T[n[n.length-1].type].alc){cls+=' bad';msg='🛑 Running hot ('+fmt(rate)+' units/hr). Slow down, have a soft one';}
+  else if(T[n[n.length-1].type].alc){
+    if(streak>=3){cls+=' bad';msg='🛑 '+streak+' alcoholic in a row. Water or a non-alcoholic next';}
+    else if(streak===2){cls+=' warn';msg='⚠️ 2 alcoholic in a row. Have a soft one next';}
+    else{msg='💧 Soft drink next keeps the pattern';}
+  }else msg='✅ Good swap. Your next drink can be alcoholic';
+  if(tot>S.limit){cls+=' bad';msg='🛑 Over your '+fmt(S.limit)+' unit guide. Time to switch to soft drinks';}
+  h.className=cls;h.textContent=msg;
+  // recent 4
+  const r=n.slice(-4).reverse(),box=$('recent');box.innerHTML='';
+  for(let i=0;i<4;i++){
+    const d=r[i],c=document.createElement('div');
+    if(d){c.className='chip'+(T[d.type].alc?' alc':'');c.innerHTML='<span class="e">'+T[d.type].e+'</span><b>'+hhmm(d.t)+'</b>'+fmt(d.u)+' u'}
+    else{c.className='chip empty';c.innerHTML='<span class="e">·</span><b>–</b>&nbsp;'}
+    box.appendChild(c);
+  }
+  // counts on buttons
+  const cnt={};n.forEach(d=>cnt[d.type]=(cnt[d.type]||0)+1);
+  TYPES.forEach(t=>{const c=document.querySelector('#pad .'+t.id+' .c');if(c){c.textContent=cnt[t.id]||0;c.style.display=cnt[t.id]?'':'none'}
+    const s=document.querySelector('#pad .'+t.id+' small');if(s)s.textContent=t.alc?fmt(unitsFor(t.id))+' units · '+t.sub:t.sub});
+  // log
+  const lg=$('log');lg.innerHTML=n.length?'':'<p class="muted">No drinks yet</p>';
+  n.slice().reverse().forEach(d=>{
+    const row=document.createElement('div');
+    row.innerHTML='<span>'+T[d.type].e+'</span><span>'+T[d.type].name+' · '+hhmm(d.t)+'</span><span>'+fmt(d.u)+' u</span>';
+    const b=document.createElement('button');b.textContent='✕';b.setAttribute('aria-label','Delete');
+    b.onclick=()=>{S.drinks=S.drinks.filter(x=>x!==S.drinks.find(y=>y.t===d.t&&y.type===d.type));save();render()};
+    row.appendChild(b);lg.appendChild(row);
+  });
+  // week & clear
+  const wk=S.drinks.filter(d=>d.t>now-7*24*H).reduce((a,d)=>a+d.u,0);
+  $('week').textContent=fmt(wk);
+  const rem=tot-(now-first)/H;
+  const li=$('clearLi');
+  if(alcs.length&&rem>0.1){li.style.display='';$('clearAt').textContent=hhmm(now+rem*H)}else li.style.display='none';
+  $('clock').textContent=hhmm(now);
+}
+
+function arc(f0,f1){const pt=f=>{const a=Math.PI*(1-f);return [100+80*Math.cos(a),100-80*Math.sin(a)]};const [x0,y0]=pt(f0),[x1,y1]=pt(f1);return 'M'+x0.toFixed(1)+' '+y0.toFixed(1)+' A80 80 0 0 1 '+x1.toFixed(1)+' '+y1.toFixed(1)}
+['gA','gB','gC'].forEach((id,i)=>$(id).setAttribute('d',arc(i/3+.006,(i+1)/3-.006)));
+const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),c=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(c).padStart(2,'0')};
+function tick(){
+  const P=window.PACE;if(!P)return;const now=Date.now(),v=$('nxtV');
+  $('clock').textContent=hhmm(now);
+  if(!P.has){v.className='v go';v.textContent='Go';$('nxtK').textContent='Next drink';$('nxtS').textContent='No drinks yet';return}
+  const el=Math.max(1,(now-P.first)/H),ready=P.tot<=P.pace*el?0:P.first+P.tot/P.pace*H-now;
+  $('nxtS').textContent='Last drink '+mmss(now-P.last)+' ago';
+  if(ready<=0){v.className='v go';v.textContent='Go';$('nxtK').textContent='Next drink: on pace'}
+  else{v.className='v '+(P.rate>P.pace*2?'slow':'wait');v.textContent=mmss(ready);$('nxtK').textContent='Next drink in'}
+}
+setInterval(tick,1000);
+
+// build buttons + settings
+(function(){
+  const pad=$('pad'),st=$('settings');
+  TYPES.forEach(t=>{
+    const b=document.createElement('button');b.className=t.id;
+    b.innerHTML='<span class="c"></span><span class="e">'+t.e+'</span>'+t.name+'<small></small>';
+    b.onclick=()=>log(t.id);pad.appendChild(b);
+    if(t.alc){
+      const r=document.createElement('div');r.className='set';
+      r.innerHTML='<label>'+t.e+' '+t.name+' ('+t.sub+')</label><input type="number" step="0.1" min="0" inputmode="decimal" id="u_'+t.id+'">';
+      st.appendChild(r);
+    }
+  });
+})();
+function fillSettings(){TYPES.forEach(t=>{if(t.alc)$('u_'+t.id).value=unitsFor(t.id)});$('limit').value=S.limit;$('pace').value=S.pace}
+TYPES.forEach(t=>{if(t.alc)$('u_'+t.id).onchange=e=>{const v=parseFloat(e.target.value);if(v>=0){S.units[t.id]=v;save();render()}else fillSettings()}});
+$('pace').onchange=e=>{const v=parseFloat(e.target.value);if(v>=0.2){S.pace=v;save();render()}else fillSettings()};
+$('limit').onchange=e=>{const v=parseFloat(e.target.value);if(v>0){S.limit=v;save();render()}else fillSettings()};
+$('resetSet').onclick=()=>{S.units={};S.limit=8;S.pace=1.5;save();fillSettings();render();toast('Defaults restored')};
+$('undo').onclick=()=>{const n=night();if(!n.length)return toast('Nothing to undo');S.drinks.splice(S.drinks.lastIndexOf(n[n.length-1]),1);save();render();toast('Last drink removed')};
+let nnArm=0;
+$('newNight').onclick=()=>{
+  if(Date.now()-nnArm<3000){S.start=Date.now();save();render();toast('New night started');nnArm=0;$('newNight').textContent='New night'}
+  else{nnArm=Date.now();$('newNight').textContent='Tap again to confirm';setTimeout(()=>{if(nnArm){nnArm=0;$('newNight').textContent='New night'}},3000)}
+};
+
+// versions, full screen, update
+$('verTop').textContent='Version '+VERSION;
+$('verBottom').textContent='Drink Counter · version '+VERSION;
+const root=document.documentElement,fsReq=root.requestFullscreen||root.webkitRequestFullscreen,fsExit=document.exitFullscreen||document.webkitExitFullscreen;
+const isFs=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+const standalone=matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+const native=/DrinkCounterApp/.test(navigator.userAgent);
+function goFs(){if(fsReq&&!isFs()&&!standalone&&!native)try{const p=fsReq.call(root,{navigationUI:'hide'});if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+$('fsBtn').onclick=()=>{if(isFs())fsExit&&fsExit.call(document);else goFs()};
+if(native||(!fsReq&&standalone))$('fsBtn').style.display='none';
+document.addEventListener('pointerdown',function f(){goFs();document.removeEventListener('pointerdown',f)},{once:true});
+if(/iPad|iPhone|iPod/.test(navigator.userAgent)&&!standalone&&!fsReq)$('iosHint').style.display='block';
+
+let newVer=null;
+async function check(){
+  if(!/^https?:$/.test(location.protocol))return;
+  try{
+    const r=await fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'});
+    const m=(await r.text()).match(/const VERSION='([^']+)'/);
+    if(m&&m[1]!==VERSION){newVer=m[1];$('banner').style.display='flex'}
+  }catch(e){}
+}
+$('updBtn').onclick=()=>{location.href=location.pathname+'?v='+encodeURIComponent(newVer||Date.now())};
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+load();fillSettings();render();check();
+setInterval(render,30000);setInterval(check,5*60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();check()}});
+</script>
+</body>
+</html>
