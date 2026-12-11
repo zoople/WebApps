@@ -3,7 +3,7 @@ const { chromium } = require('playwright'); const path = require('path');
 const W = +process.argv[2] || 390, H = +process.argv[3] || 844, tag = process.argv[4] || 'a';
 const out = '/tmp/claude-0/-home-user/3574b951-5182-50f1-8d91-b71245da2b80/scratchpad/shots/';
 (async () => {
-  const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args: ['--no-sandbox'] });
+  const b = await chromium.launch({ args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const page = await ctx.newPage(); const errs = []; page.on('pageerror', (e) => errs.push(e.message)); await ctx.route('https://**', (r) => r.abort());
   await page.goto('file://' + path.resolve(__dirname, '../web/index.html'));

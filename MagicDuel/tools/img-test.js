@@ -1,7 +1,7 @@
 const { chromium } = require('playwright'); const path = require('path');
 const svg = (n) => `<svg xmlns="http://www.w3.org/2000/svg" width="146" height="204"><rect width="146" height="204" fill="#357"/><text x="8" y="20" fill="#fff">${n}</text></svg>`;
 (async () => {
-  const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args: ['--no-sandbox'] });
+  const b = await chromium.launch({ args: ['--no-sandbox'] });
   for (const mode of ['json-fallback', 'all-fail']) {
     const ctx = await b.newContext(); const page = await ctx.newPage();
     await ctx.route('https://api.scryfall.com/**', (r) => { const u = new URL(r.request().url()); const isImg = u.searchParams.get('format') === 'image';

@@ -107,7 +107,7 @@ Brain.colorNeeds = function (g, p) {
   const have = { W: 0, U: 0, B: 0, R: 0, G: 0 };
   for (const l of g.lands(p.idx)) for (const k of (l.def.abilities.find((a) => a.mana) || { mana: { colors: [] } }).mana.colors) if (have[k] != null) have[k]++;
   const need = { W: 0, U: 0, B: 0, R: 0, G: 0 };
-  for (const c of p.hand) { const co = c.def.costObj; if (!co || g.isLand(c)) continue; for (const k of MTG.COLORS) if (co[k]) need[k] = Math.max(need[k], co[k]); }
+  for (const c of [...p.hand, ...(p.command || [])]) { const co = c.def.costObj; if (!co || g.isLand(c)) continue; for (const k of MTG.COLORS) if (co[k]) need[k] = Math.max(need[k], co[k]); }
   return { have, need };
 };
 Brain.landChoice = function (g, p) {
@@ -200,7 +200,7 @@ function costWith(co, x) { return Object.assign({}, co, { generic: co.generic + 
 function evalCast(g, p, card) {
   const d = card.def, me = p.idx, opp = g.players[1 - me];
   const myCs = g.creatures(me), oppCs = g.creatures(1 - me);
-  const o = mkOpt('cast', { card }); o.cost = costWith(d.costObj, 0);
+  const o = mkOpt('cast', { card }); const tax = g.cmdTax ? g.cmdTax(p, card) : 0; o.cost = costWith(d.costObj, tax);
   const nLands = g.lands(me).length;
   const th = Brain.removalThreshold(g, p);
   if (g.isCreature(card)) {
@@ -213,6 +213,7 @@ function evalCast(g, p, card) {
     else if (d.triggers.some((t) => t.ev === 'etb' && t.self)) o.reason += ' Its enters-the-battlefield effect gives immediate value.';
     if (d.triggers.some((t) => t.ev === 'etb' && t.self && t.targets && t.targets.length && !t.targets[0].optional) && !g.legalTargets(d.triggers[0].targets[0], { controller: me, source: card }).length) o.score *= 0.8;
     if (card.def.name === 'Rotting Regisaur' && p.hand.length <= 2) o.score -= 2;
+    if (card.isCommander) { o.score += 2; o.reason = `Cast your commander ${card.name} from the command zone${tax ? ` (commander tax: +${tax} mana)` : ''} — it is your best card and it comes back to the command zone if it dies, so it keeps coming back.`; o.principle = 'development'; }
     return o;
   }
   const fx = d.fx || {};
@@ -408,6 +409,10 @@ Brain.options = function (g, p) {
     if (!g.canCast(p, card).ok) continue;
     const o = evalCast(g, p, card);
     if (o && o.score > 0) { if (g.isCreature(card) && danger.near && !g.has(card, 'cantBlock')) { o.score += 2.5; o.reason += ' You are under pressure, so you need blockers.'; } opts.push(o); }
+  }
+  for (const card of p.command || []) {
+    if (!g.canCast(p, card).ok) continue;
+    const o = evalCast(g, p, card); if (o && o.score > 0) opts.push(o);
   }
   const pool = [...g.bf.filter((c) => c.controller === p.idx), ...p.graveyard];
   for (const perm of pool) {

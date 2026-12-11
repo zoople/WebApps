@@ -5,7 +5,7 @@ const out = process.argv[2] || '/tmp/shots';
 require('fs').mkdirSync(out, { recursive: true });
 const fakeArt = (name) => `<svg xmlns="http://www.w3.org/2000/svg" width="146" height="204"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#${(Math.abs([...name].reduce((a, c) => a * 31 + c.charCodeAt(0), 7)) % 0xffffff).toString(16).padStart(6, '0')}"/><stop offset="1" stop-color="#222"/></linearGradient></defs><rect width="146" height="204" rx="9" fill="url(#g)" stroke="#000" stroke-width="6"/><rect x="10" y="10" width="126" height="20" fill="#fff" opacity=".8"/><text x="14" y="25" font-size="12" font-family="sans-serif">${name.replace(/&/g, '&amp;')}</text><rect x="10" y="40" width="126" height="90" fill="#000" opacity=".25"/></svg>`;
 (async () => {
-  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args: ['--no-sandbox'] }).catch(() => chromium.launch({ args: ['--no-sandbox'] }));
+  const browser = await chromium.launch({ args: ['--no-sandbox'] });
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
   const errors = [];

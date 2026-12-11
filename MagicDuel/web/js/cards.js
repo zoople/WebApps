@@ -74,7 +74,7 @@ creature('Charming Prince', '1W', 'Human Noble', 2, 2, { text: 'When it enters, 
 creature('Pegasus Courser', '2W', 'Pegasus', 1, 3, { kw: ['flying'], text: 'Whenever it attacks, another target attacking creature gains flying until end of turn.',
   triggers: [{ ev: 'attacks', self: true, text: 'Another attacker gains flying.', targets: [{ kind: 'creature', who: 'you', optional: true, ai: 'help', label: 'another attacking creature', filter: (g, o, ctx) => o !== ctx.source && inCombat(g, o) }],
     do: (g, c) => g.grantTemp(c.t[0], ['flying']) }] });
-creature('Youthful Valkyrie', '2W', 'Angel', 2, 2, { kw: ['flying'], text: 'Whenever another Angel you control enters, put a +1/+1 counter on Youthful Valkyrie.',
+creature('Youthful Valkyrie', '1W', 'Angel', 1, 3, { kw: ['flying'], text: 'Whenever another Angel you control enters, put a +1/+1 counter on Youthful Valkyrie.',
   triggers: [{ ev: 'etb', text: '+1/+1 counter.', cond: (g, d, self) => d.card !== self && d.controller === self.controller && d.card.def.subtypes.includes('Angel'), do: (g, c) => g.addCounters(c.source, 'p1p1', 1) }] });
 creature('Pillarfield Ox', '3W', 'Ox', 2, 4, {});
 creature('Serra Angel', '3WW', 'Angel', 4, 4, { kw: ['flying', 'vigilance'], tag: 'bomb' });
@@ -94,7 +94,7 @@ spell("Gideon's Reproach", '1W', 'Instant', { tag: 'removal', text: 'Gideon\'s R
 
 /* ================= BLUE ================= */
 creature('Wind Drake', '2U', 'Drake', 2, 2, { kw: ['flying'] });
-creature('Cloudkin Seer', '2U', 'Elemental Bird', 2, 1, { kw: ['flying'], text: 'When it enters, draw a card.', triggers: [etb('Draw a card.', drawN(1))] });
+creature('Cloudkin Seer', '2U', 'Elemental Wizard', 2, 1, { kw: ['flying'], text: 'When it enters, draw a card.', triggers: [etb('Draw a card.', drawN(1))] });
 creature('Mulldrifter', '4U', 'Elemental', 2, 2, { kw: ['flying'], text: 'When it enters, draw two cards.', triggers: [etb('Draw two cards.', drawN(2))] });
 creature('Air Elemental', '3UU', 'Elemental', 4, 4, { kw: ['flying'] });
 creature('Giant Octopus', '3U', 'Octopus', 3, 3, {});
@@ -104,7 +104,7 @@ creature('Frost Lynx', '2U', 'Elemental Cat', 2, 2, { text: 'When it enters, tap
   triggers: [etb('Tap target creature; it doesn\'t untap next turn.', (g, c) => { const t = c.t[0]; if (!t) return; g.tap(t); t.flags.skipUntap = 1; }, { targets: [S.oppCreature] })] });
 creature('Prodigal Sorcerer', '2U', 'Human Wizard', 1, 1, { text: '{T}: Prodigal Sorcerer deals 1 damage to any target.', tag: 'pinger',
   abilities: [{ cost: { tap: true }, targets: [S.any], text: '{T}: 1 damage to any target.', do: (g, c) => g.dealDamage(c.src, c.t[0], 1) }] });
-creature('Tempest Djinn', 'UU', 'Djinn', 0, 4, { kw: ['flying'], text: 'Flying. Gets +1/+0 for each basic Island you control.', tag: 'bomb',
+creature('Tempest Djinn', 'UUU', 'Djinn', 0, 4, { kw: ['flying'], text: 'Flying. Gets +1/+0 for each basic Island you control.', tag: 'bomb',
   dyn: (g, c) => [g.bf.filter((x) => x.controller === c.controller && x.def.basic && x.def.subtypes.includes('Island')).length, 0] });
 spell('Opt', 'U', 'Instant', { text: 'Scry 1, then draw a card.', tag: 'cantrip', resolve: async (g, c) => { await g.scry(c.controller, 1); g.drawCards(c.controller, 1); } });
 spell('Essence Scatter', '1U', 'Instant', { text: 'Counter target creature spell.', tag: 'counter',
@@ -131,9 +131,9 @@ creature('Gravedigger', '3B', 'Zombie', 2, 2, { text: 'When it enters, you may r
     { targets: [{ kind: 'graveyard', who: 'you', optional: true, ai: 'help', label: 'creature card in your graveyard', filter: (g, o) => g.isCreature(o) }] })] });
 creature('Reassembling Skeleton', '1B', 'Skeleton Warrior', 1, 1, { text: '{1}{B}: Return Reassembling Skeleton from your graveyard to the battlefield tapped.', tag: 'recursive',
   abilities: [{ zone: 'graveyard', cost: { mana: '1B' }, text: '{1}{B}: Return from graveyard to the battlefield tapped.', do: (g, c) => { if (c.src.zone === 'graveyard') g.enter(c.src, c.controller, { tapped: true }); } }] });
-creature('Rotting Regisaur', '2B', 'Zombie Lizard', 7, 6, { text: 'At the beginning of your upkeep, discard a card.', tag: 'bomb',
+creature('Rotting Regisaur', '2B', 'Zombie Dinosaur', 7, 6, { text: 'At the beginning of your upkeep, discard a card.', tag: 'bomb',
   triggers: [{ ev: 'upkeep', mine: true, text: 'Discard a card.', do: (g, c) => g.discard(c.controller, 1) }] });
-creature('Vampire Sovereign', '3BB', 'Vampire', 3, 3, { kw: ['flying'], text: 'When it enters, target opponent loses 3 life and you gain 3 life.',
+creature('Vampire Sovereign', '3BB', 'Vampire Noble', 3, 4, { kw: ['flying'], text: 'When it enters, target opponent loses 3 life and you gain 3 life.',
   triggers: [etb('Opponent loses 3, you gain 3.', (g, c) => { g.loseLife(1 - c.controller, 3); g.gainLife(c.controller, 3); })] });
 spell('Disfigure', 'B', 'Instant', { text: 'Target creature gets -2/-2 until end of turn.', tag: 'removal', targets: [S.anyCreature], resolve: (g, c) => g.pump(c.t[0], -2, -2) });
 spell('Moment of Craving', '1B', 'Instant', { text: 'Target creature gets -2/-2 until end of turn. You gain 2 life.', tag: 'removal', targets: [S.anyCreature],
@@ -149,8 +149,8 @@ spell("Sovereign's Bite", '1B', 'Sorcery', { text: 'Target player loses 3 life a
 creature('Raging Goblin', 'R', 'Goblin Berserker', 1, 1, { kw: ['haste'], tag: 'aggro' });
 creature('Mogg Fanatic', 'R', 'Goblin', 1, 1, { text: 'Sacrifice Mogg Fanatic: It deals 1 damage to any target.',
   abilities: [{ cost: { sacSelf: true }, targets: [S.any], text: 'Sacrifice: 1 damage to any target.', do: (g, c) => g.dealDamage(c.src, c.t[0], 1) }] });
-creature('Goblin Instigator', '1R', 'Goblin', 1, 1, { text: 'When it enters, create a 1/1 red Goblin creature token.', triggers: [etb('Create a 1/1 Goblin.', (g, c) => g.createToken(c.controller, GOBLIN, 1))] });
-creature('Viashino Pyromancer', '1R', 'Viashino Wizard', 2, 1, { text: 'When it enters, it deals 2 damage to target player.',
+creature('Goblin Instigator', '1R', 'Goblin Rogue', 1, 1, { text: 'When it enters, create a 1/1 red Goblin creature token.', triggers: [etb('Create a 1/1 Goblin.', (g, c) => g.createToken(c.controller, GOBLIN, 1))] });
+creature('Viashino Pyromancer', '1R', 'Lizard Wizard', 2, 1, { text: 'When it enters, it deals 2 damage to target player.',
   triggers: [etb('2 damage to target player.', (g, c) => g.dealDamage(c.source, c.t[0], 2), { targets: [S.oppPlayer] })] });
 creature('Goblin Chainwhirler', 'RRR', 'Goblin Warrior', 3, 3, { kw: ['first strike'], text: 'First strike. When it enters, it deals 1 damage to each opponent and each creature they control.', tag: 'sweeper-lite',
   triggers: [etb('1 damage to each opponent and their creatures.', (g, c) => { const o = 1 - c.controller; g.dealDamage(c.source, g.P(o), 1); for (const x of g.creatures(o)) g.dealDamage(c.source, x, 1); })] });
@@ -181,7 +181,7 @@ creature('Kalonian Tusker', 'GG', 'Beast', 3, 3, {});
 creature('Centaur Courser', '2G', 'Centaur Warrior', 3, 3, {});
 creature('Giant Spider', '3G', 'Spider', 2, 4, { kw: ['reach'] });
 creature('Craw Wurm', '4GG', 'Wurm', 6, 4, {});
-creature('Pelakka Wurm', '4GG', 'Wurm', 7, 7, { kw: ['trample'], text: 'Trample. When it enters, you gain 7 life. When it dies, draw a card.', tag: 'bomb',
+creature('Pelakka Wurm', '4GGG', 'Wurm', 7, 7, { kw: ['trample'], text: 'Trample. When it enters, you gain 7 life. When it dies, draw a card.', tag: 'bomb',
   triggers: [etb('Gain 7 life.', (g, c) => g.gainLife(c.controller, 7)), { ev: 'dies', self: true, text: 'Draw a card.', do: (g, c) => g.drawCards(c.controller, 1) }] });
 creature('Wood Elves', '2G', 'Elf Scout', 1, 1, { text: 'When it enters, search your library for a Forest card, put it onto the battlefield, then shuffle.', tag: 'ramp',
   triggers: [etb('Fetch a Forest onto the battlefield.', (g, c) => fetchBasic(g, c, false, 'Forest'))] });
@@ -199,6 +199,21 @@ spell('Overrun', '2GGG', 'Sorcery', { text: 'Creatures you control get +3/+3 and
 spell('Rancor', 'G', 'Enchantment', { subtypes: ['Aura'], aura: S.helpCreature, grants: { pt: [2, 0], kw: ['trample'] }, tag: 'aura',
   text: 'Enchant creature. Enchanted creature gets +2/+0 and has trample. When Rancor is put into a graveyard from the battlefield, return Rancor to its owner\'s hand.',
   triggers: [{ ev: 'leave', self: true, cond: (g, d) => d.to === 'graveyard', text: 'Return Rancor to hand.', do: (g, c) => { if (c.source.zone === 'graveyard') g.moveTo(c.source, 'hand'); } }] });
+
+/* ================= COMMANDERS (legendary; used as the command-zone card in Commander mode) ================= */
+const DRAKE = { name: 'Drake', colors: ['U'], subtypes: ['Drake'], power: 2, toughness: 2, kw: ['flying'] };
+MTG.tokens.DRAKE = DRAKE;
+const legend = (name, cost, sub, p, t, o) => creature(name, cost, sub, p, t, Object.assign({ legendary: true, tag: 'bomb' }, o));
+legend('Akroma, Angel of Wrath', '5WWW', 'Angel', 6, 6, { kw: ['flying', 'first strike', 'vigilance', 'trample', 'haste', 'protection:B', 'protection:R'],
+  text: 'Flying, first strike, vigilance, trample, haste, protection from black and from red.' });
+legend('Talrand, Sky Summoner', '2UU', 'Merfolk Wizard', 2, 2, { text: 'Whenever you cast an instant or sorcery spell, create a 2/2 blue Drake creature token with flying.',
+  triggers: [{ ev: 'cast', mine: true, text: 'Create a 2/2 flying Drake.', cond: (g, d) => d.card.def.types.includes('Instant') || d.card.def.types.includes('Sorcery'), do: (g, c) => g.createToken(c.controller, DRAKE, 1) }] });
+legend('Sheoldred, the Apocalypse', '2BB', 'Phyrexian Praetor', 4, 5, { kw: ['deathtouch'], text: 'Deathtouch. Whenever you draw a card, you gain 2 life. Whenever an opponent draws a card, they lose 2 life.',
+  triggers: [{ ev: 'draw', mine: true, text: 'You gain 2 life.', do: (g, c) => g.gainLife(c.controller, 2 * ((c.data && c.data.n) || 1)) },
+    { ev: 'draw', theirs: true, text: 'Opponent loses 2 life.', do: (g, c) => g.loseLife(1 - c.controller, 2 * ((c.data && c.data.n) || 1)) }] });
+legend('Krenko, Mob Boss', '2RR', 'Goblin Warrior', 3, 3, { text: '{T}: Create X 1/1 red Goblin creature tokens, where X is the number of Goblins you control.',
+  abilities: [{ cost: { tap: true }, text: '{T}: Create X 1/1 Goblins (X = Goblins you control).', do: (g, c) => { const x = g.bf.filter((o) => o.controller === c.controller && o.def.subtypes.includes('Goblin')).length; if (x) g.createToken(c.controller, GOBLIN, x); } }] });
+legend('Mirri, Cat Warrior', '1GG', 'Cat Warrior', 2, 3, { kw: ['first strike', 'vigilance', 'forestwalk'], text: 'First strike, forestwalk, vigilance.' });
 
 /* ================= ARTIFACTS ================= */
 equipment('Short Sword', '1', { pt: [1, 1] }, '1', 'Equipped creature gets +1/+1.');
@@ -234,4 +249,5 @@ MTG.cardNames = () => Object.keys(cards);
   C['Valorous Stance'].modes[0].fx = { kind: 'protect' };
   C['Valorous Stance'].modes[1].fx = { kind: 'destroy' };
   C['Valorous Stance'].fx = { kind: 'modal' };
+  C['Akroma, Angel of Wrath'].commander = C['Talrand, Sky Summoner'].commander = C['Sheoldred, the Apocalypse'].commander = C['Krenko, Mob Boss'].commander = C['Mirri, Cat Warrior'].commander = true;
 })();

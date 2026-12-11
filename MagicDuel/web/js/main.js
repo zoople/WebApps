@@ -24,6 +24,7 @@ const App = (MTG.App = {
       <div class="mana-row">${['W', 'U', 'B', 'R', 'G'].map((c) => `<span class="mana-dot" style="background:var(--${c})"></span>`).join('')}</div>
       <div class="logo">MAGIC DUEL<small>Play · Learn · Win</small></div>
       <button class="btn primary" id="mQuick">⚡ Quick play</button>
+      <button class="btn" id="mCmd">👑 Commander</button>
       <button class="btn" id="mDecks">🃏 Choose decks</button>
       <button class="btn" id="mGuide">📘 Strategy guide</button>
       <button class="btn" id="mSet">⚙️ Settings</button>
@@ -33,6 +34,7 @@ const App = (MTG.App = {
     </div>`;
     $('#mQuick').onclick = () => App.quickPlay();
     $('#mDecks').onclick = () => App.showDecks();
+    $('#mCmd').onclick = () => App.showCommander();
     $('#mGuide').onclick = () => App.showGuide();
     $('#mSet').onclick = () => App.showSettings();
     const mf = $('#mFs'); if (mf) mf.onclick = () => UI.toggleFullscreen();
@@ -110,9 +112,42 @@ const App = (MTG.App = {
       r.onclick = () => UI.inspect({ id: -1, def, name: n, zone: null, counters: {}, attachments: [], controller: 0, owner: 0, damage: 0, tapped: false, flags: {} }, {});
       body.append(r);
     }
+    if (d.commander) body.prepend(el('div', 'logline', `<b>👑 1×</b> ${esc(d.commander)} <span style="float:right">${UI.manaHTML(MTG.cards[d.commander].cost)}</span> <span style="color:var(--muted)">(commander)</span>`));
     const prof = Coach.deckProfile(Decks.expand(d.list));
     body.prepend(el('div', 'lesson', `<h3>${prof.archetype}</h3><p>${esc(prof.plan)}</p><p style="color:var(--muted);margin-top:6px">${esc(prof.tips.join(' '))}</p>`));
     UI.modal({ title: d.name, body });
+  },
+
+  /* ---------- Commander ---------- */
+  commanderRulesHTML() {
+    return `<div class="lesson"><h3>What is Commander?</h3><p>Commander is the most popular casual way to play Magic. Each deck is built around one <b>legendary creature, your commander</b>, and every other card must be different (<b>singleton</b>) and match the commander's colours. Games use 40 life and are slower and bigger than normal duels.</p></div>
+      <div class="lesson"><h3>The command zone</h3><p>Your commander starts <b>next to the battlefield, not in your deck</b>. You can cast it any time you could cast a creature. If it would die or be exiled, it goes back to the command zone, so you can always cast it again.</p></div>
+      <div class="lesson"><h3>Commander tax</h3><p>Each time you recast your commander from the command zone it costs <b>{2} more</b> for every previous cast. Cast it once: normal cost. Cast it again: +2. A third time: +4. Protect it, because getting it killed over and over gets expensive.</p></div>
+      <div class="lesson"><h3>Commander damage</h3><p>If one commander deals <b>21 combat damage</b> to a player over the game, that player loses, even if they have plenty of life. Watch the 🗡️ counter next to each life total.</p></div>
+      <div class="lesson"><h3>How it works in this app</h3><p>This version is <b>1 vs 1</b> (the real format is usually 3–4 players), with <b>40-card singleton decks</b> instead of 100 because the card pool is small. Everything else follows the real rules: 40 life, command zone, tax and 21 commander damage. The coach explains the commander decisions as they come up.</p></div>`;
+  },
+  showCommander() {
+    const s = $('#screen-commander'); const S = App.cmdSel || (App.cmdSel = { mine: 'c-krenko', opp: 'random' }); s.innerHTML = '';
+    s.append(el('div', 'topbar', '<button class="back" id="cBack">←</button><h2>Commander</h2><button class="btn small ghost" id="cHow">How it works</button>'));
+    const sc = el('div', 'scroll pad cmdlist'); sc.style.flex = '1';
+    sc.append(el('p', 'menu-sub', 'Pick your commander. Its deck is built to match: 40 cards, singleton, only that commander\'s colours.'));
+    for (const d of Decks.commanders) {
+      const cd = MTG.cards[d.commander]; const prof = Coach.deckProfile(Decks.names(d));
+      const c = el('div', 'deckcard' + (S.mine === d.id ? ' sel' : ''), `<div class="row"><h3>👑 ${esc(d.commander.split(',')[0])}</h3>${pips(cd.colors)}<span class="tag">${prof.archetype}</span></div><p><b>${esc(d.commander)}</b> · ${esc(UI.emojiCost ? UI.emojiCost(cd.cost) : cd.cost)} · ${cd.power}/${cd.toughness}</p><p>${esc(cd.text)}</p><p><b>Plan:</b> ${esc(d.plan)}</p><div class="row"><button class="btn small ghost" data-view="${d.id}">View deck</button></div>`);
+      c.onclick = (e) => { if (e.target.dataset.view) { App.viewDeck(d); return; } S.mine = d.id; App.showCommander(); };
+      sc.append(c);
+    }
+    const bottom = el('div', 'bottombar');
+    bottom.innerHTML = `<div class="field-row"><span>Opponent</span><select id="cOpp"><option value="random">Random commander</option>${Decks.commanders.map((d) => `<option value="${d.id}">${esc(d.commander.split(',')[0])}</option>`).join('')}</select></div><button class="btn primary" id="cStart" style="max-width:none">Start Commander game</button>`;
+    s.append(sc, bottom); $('#cOpp', s).value = S.opp; $('#cOpp', s).onchange = (e) => { S.opp = e.target.value; };
+    $('#cBack', s).onclick = () => App.showMenu(); $('#cHow', s).onclick = () => UI.modal({ title: 'How Commander works', body: App.commanderRulesHTML() });
+    $('#cStart', s).onclick = () => {
+      const mine = Decks.commanders.find((d) => d.id === S.mine);
+      let opp = S.opp === 'random' ? null : Decks.commanders.find((d) => d.id === S.opp);
+      if (!opp) { const others = Decks.commanders.filter((d) => d !== mine); opp = others[Math.floor(Math.random() * others.length)]; }
+      App.startGame(mine, opp, { commander: true });
+    };
+    UI.showScreen('commander');
   },
 
   /* ---------- settings & guide ---------- */
@@ -151,6 +186,7 @@ const App = (MTG.App = {
   guideHTML() {
     let h = '<div class="lesson"><h3>Controls</h3><p><b>Tap</b> a card to see it and its actions (cast, play land, activate). <b>Press and hold</b> any card to inspect it. Cards with a green glow in your hand are castable. Mana is paid automatically from your lands. Press the gold button to move the game on: it always says what it will do next. When you attack, tap your creatures then confirm; when you block, tap your blocker, then the attacker. 💡 asks the coach, 📜 shows the log, tap a graveyard icon to see it.</p></div><p class="menu-sub" style="max-width:none">The Coach in this game uses the same planner as the computer opponent, so its advice is a real, working strategy — plus the reasoning behind it. These are the core ideas it keeps coming back to.</p>';
     for (const k of Object.keys(Coach.lessons)) { const L = Coach.lessons[k]; h += `<div class="lesson"><h3>${esc(L.title)}</h3><p>${esc(L.text)}</p></div>`; }
+    h += App.commanderRulesHTML() + ['commander', 'cmdtax'].map((k) => { const L = Coach.lessons[k]; return `<div class="lesson"><h3>${esc(L.title)}</h3><p>${esc(L.text)}</p></div>`; }).join('');
     h += `<div class="lesson"><h3>Turn checklist</h3><p>1) Check for lethal for both players. 2) Play a land. 3) Remove the biggest threat if the trade is good. 4) Attack if it is safe. 5) Spend the rest of your mana on the best development. 6) Keep instants for when they matter.</p></div>`;
     return h;
   },
@@ -163,17 +199,19 @@ const App = (MTG.App = {
   showGuideModal() { UI.modal({ title: 'Strategy guide', body: App.guideHTML() }); },
 
   /* ---------- game lifecycle ---------- */
-  startGame(myDeck, oppDeck) {
-    App.last = [myDeck, oppDeck]; Images.reset();
+  startGame(myDeck, oppDeck, opts) {
+    opts = opts || {}; const cmd = !!opts.commander;
+    App.last = [myDeck, oppDeck, opts]; Images.reset();
     if (Settings.fullscreen && !UI.isNative && !UI.fsElement()) UI.setFullscreen(true);
     const human = new MTG.HumanController(), ai = new MTG.AIController();
-    const g = new MTG.Game({ decks: [Decks.names(myDeck), Decks.names(oppDeck)], controllers: [human, ai], names: ['You', 'Opponent'], deckNames: [myDeck.name, oppDeck.name] });
+    const g = new MTG.Game({ decks: [Decks.names(myDeck), Decks.names(oppDeck)], controllers: [human, ai], names: ['You', 'Opponent'], deckNames: [myDeck.name, oppDeck.name], ...(cmd ? { commanders: [myDeck.commander, oppDeck.commander], startLife: 40 } : {}) });
     App.game = g; UI.bindGame(g); UI.showScreen('game'); UI.render();
     Images.preload([...Decks.names(myDeck), ...Decks.names(oppDeck)], 'small');
     const mp = Coach.deckProfile(Decks.names(myDeck)), op = Coach.deckProfile(Decks.names(oppDeck));
     const brief = el('div', 'coach');
     brief.innerHTML = `<div class="item"><b>You: ${esc(myDeck.name)} <span style="color:var(--muted)">(${mp.archetype})</span></b><span>${esc(mp.plan)}</span></div>
       <div class="item" style="border-left-color:#ff8f86"><b>Opponent: ${esc(oppDeck.name)} <span style="color:var(--muted)">(${op.archetype})</span></b><span>${esc(op.plan)}</span></div>` +
+      (cmd ? `<div class="item" style="border-left-color:var(--gold)"><b>👑 Commander game</b><span>Your commander <b>${esc(myDeck.commander)}</b> waits in the command zone (tap the 👑 chip in your bar to cast it). 40 life. 21 combat damage from one commander wins. Recasting costs {2} more each time.</span></div>` : '') +
       (Settings.hints ? `<div class="lessonbox"><b>Matchup tip.</b> ${esc(Coach.matchup(mp, op))}</div>` : '');
     const m = UI.modal({ title: 'Match start', body: brief, center: true, closable: false, buttons: [{ label: 'Let\'s play', cls: 'primary', value: true }] });
     m.promise.then(() => {
@@ -203,7 +241,7 @@ const App = (MTG.App = {
       `<div class="alts"><b>Mana used each of your turns</b>` + rv.turns.map((t) => `<div class="tr"><span>T${Math.ceil(t.turn / 2)}</span><div class="bar"><i style="width:${Math.min(100, 100 * t.spent / maxA)}%"></i></div><span style="width:56px">${t.spent}/${t.avail}</span></div>`).join('') + `</div>` +
       `<div class="lessonbox"><b>Strategy: ${esc(Coach.lessons[rv.lesson].title)}.</b> ${esc(Coach.lessons[rv.lesson].text)}</div>`;
     const m = UI.modal({ title: 'Game review', body, closable: false, buttons: [{ label: 'Menu', value: 'menu', cls: 'ghost' }, { label: 'Rematch', value: 'again', cls: 'primary' }] });
-    m.promise.then((v) => { if (v === 'again') App.startGame(App.last[0], App.last[1]); else App.showMenu(); });
+    m.promise.then((v) => { if (v === 'again') App.startGame(App.last[0], App.last[1], App.last[2]); else App.showMenu(); });
   },
   gameMenu() {
     const g = App.game; if (!g || g.over) { App.showMenu(); return; }

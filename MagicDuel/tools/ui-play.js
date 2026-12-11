@@ -5,7 +5,7 @@ const N = +process.argv[2] || 1, out = process.argv[3] || '/tmp/shots';
 require('fs').mkdirSync(out, { recursive: true });
 const svg = (name) => `<svg xmlns="http://www.w3.org/2000/svg" width="146" height="204"><rect width="146" height="204" rx="9" fill="#345" stroke="#000" stroke-width="6"/><text x="12" y="26" font-size="13" fill="#fff" font-family="sans-serif">${name.replace(/&/g, '&amp;')}</text></svg>`;
 (async () => {
-  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args: ['--no-sandbox'] }).catch(() => chromium.launch({ args: ['--no-sandbox'] }));
+  const browser = await chromium.launch({ args: ['--no-sandbox'] });
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const page = await ctx.newPage(); const errors = [];
   page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message + '\n' + (e.stack || '').split('\n').slice(0, 5).join('\n')));

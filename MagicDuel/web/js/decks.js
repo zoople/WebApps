@@ -51,22 +51,43 @@ const STARTERS = [
      ['Vampire Sovereign', 1], ['Pacifism', 1], ['Doom Blade', 2], ['Murder', 1], ['Moment of Craving', 1], ["Sovereign's Bite", 1], ['Banishing Light', 1], ['Short Sword', 1], ['Valorous Stance', 1], ['Gravedigger', 1], ['Glorious Anthem', 1]]),
 ];
 
+// ---- Commander (1v1, 40-card singleton: the commander + 39 cards in its colours) ----
+const ART6 = ['Short Sword', 'Bonesplitter', 'Juggernaut', 'Mind Stone', "Wayfarer's Bauble", 'Ornithopter'];
+const cmdDeck = (id, name, commander, blurb, plan, spells, basic, nBasic) => ({ id, name, kind: 'commander', commander, blurb, plan, list: [...spells.map((n) => [n, 1]), [basic, nBasic], ['Evolving Wilds', 1]] });
+const COMMANDERS = [
+  cmdDeck('c-akroma', "Akroma's Wrath", 'Akroma, Angel of Wrath', 'White angels and efficient creatures, with an enormous commander.', 'Ramp with Mind Stone and Bauble while you build a board, then bring Akroma down: first strike, flying, haste and protection from black and red.',
+    ['Savannah Lions', "Healer's Hawk", 'Knight of Grace', "Ajani's Pridemate", 'Charming Prince', 'Pegasus Courser', 'Youthful Valkyrie', 'Pillarfield Ox', 'Serra Angel', 'Raise the Alarm', 'Pacifism', 'Glorious Anthem', 'Banishing Light', 'Valorous Stance', "Gideon's Reproach", ...ART6], 'Plains', 17),
+  cmdDeck('c-talrand', "Talrand's Tempest", 'Talrand, Sky Summoner', 'Blue spells deck: every instant and sorcery makes a flying Drake.', 'Control the game with counters and draw, and let every spell you cast build an air force with Talrand.',
+    ['Wind Drake', 'Cloudkin Seer', 'Mulldrifter', 'Air Elemental', 'Giant Octopus', 'Spectral Sailor', 'Frost Lynx', 'Prodigal Sorcerer', 'Tempest Djinn', 'Opt', 'Essence Scatter', 'Negate', 'Cancel', 'Unsummon', 'Divination', 'Tidings', 'Sleep', 'Short Sword', 'Bonesplitter', 'Juggernaut', 'Mind Stone', "Wayfarer's Bauble"], 'Island', 16),
+  cmdDeck('c-sheoldred', "Sheoldred's Court", 'Sheoldred, the Apocalypse', 'Black removal and lifelink vampires around a deathtouch bomb.', 'Kill everything that matters and keep a clean board; Sheoldred drains the opponent each draw step and gains you life.',
+    ['Vampire Interloper', 'Vampire of the Dire Moon', 'Typhoid Rats', 'Walking Corpse', 'Gifted Aetherborn', 'Vampire Nighthawk', 'Gravedigger', 'Reassembling Skeleton', 'Rotting Regisaur', 'Vampire Sovereign', 'Disfigure', 'Moment of Craving', 'Murder', 'Doom Blade', 'Eviscerate', "Sovereign's Bite", ...ART6], 'Swamp', 16),
+  cmdDeck('c-krenko', "Krenko's Warband", 'Krenko, Mob Boss', 'Red goblins and burn: Krenko doubles your goblins every turn.', 'Go wide with goblin tokens, protect Krenko, and let him tap each turn to double the army, then finish with burn.',
+    ['Raging Goblin', 'Mogg Fanatic', 'Goblin Instigator', 'Viashino Pyromancer', 'Goblin Chainwhirler', 'Hill Giant', 'Furnace Whelp', 'Shivan Dragon', 'Siege-Gang Commander', 'Shock', 'Lightning Strike', 'Fireball', 'Pyroclasm', 'Brute Strength', 'Act of Treason', ...ART6], 'Mountain', 17),
+  cmdDeck('c-mirri', "Mirri's Pride", 'Mirri, Cat Warrior', 'Green stompy: mana elves into big beasts, led by a fast first-strike cat.', 'Accelerate with elves, deploy bigger creatures than the opponent, and use Mirri as an early beater that is hard to block.',
+    ['Llanowar Elves', 'Elvish Mystic', 'Grizzly Bears', "Garruk's Companion", 'Kalonian Tusker', 'Centaur Courser', 'Giant Spider', 'Craw Wurm', 'Pelakka Wurm', 'Wood Elves', 'Giant Growth', 'Blossoming Defense', 'Rampant Growth', 'Plummet', 'Hunt the Weak', 'Overrun', 'Rancor', 'Short Sword', 'Bonesplitter', 'Juggernaut', 'Mind Stone', "Wayfarer's Bauble"], 'Forest', 16),
+];
 const expand = (list) => { const out = []; for (const [n, q] of list) for (let i = 0; i < q; i++) out.push(n); return out; };
 const colorsOf = (names) => { const s = new Set(); for (const n of names) { const d = MTG.cards[n]; if (d) d.colors.forEach((c) => s.add(c)); } return ['W', 'U', 'B', 'R', 'G'].filter((c) => s.has(c)); };
 
 const Decks = {
-  packs: PACKS, starters: STARTERS, expand, colorsOf,
+  packs: PACKS, starters: STARTERS, commanders: COMMANDERS, expand, colorsOf,
   fromPacks(a, b) {
     const list = [...a.list, ...a.lands, ...b.list, ...b.lands];
     return { id: 'js-' + a.id + '+' + b.id, kind: 'jumpstart', name: a.name + ' + ' + b.name, blurb: a.blurb + ' ' + b.blurb, plan: a.plan + ' Plus: ' + b.plan, list: Decks.merge(list) };
   },
   merge(list) { const m = new Map(); for (const [n, q] of list) m.set(n, (m.get(n) || 0) + q); return [...m.entries()]; },
   names(deck) { return expand(deck.list); },
-  size(deck) { return deck.list.reduce((a, [, q]) => a + q, 0); },
+  size(deck) { return deck.list.reduce((a, [, q]) => a + q, 0) + (deck.commander ? 1 : 0); },
   validate(deck) {
     const errs = [];
     for (const [n] of deck.list) if (!MTG.cards[n]) errs.push('Unknown card ' + n);
     if (Decks.size(deck) < 40) errs.push('Deck has fewer than 40 cards');
+    if (deck.commander) {
+      const cd = MTG.cards[deck.commander]; if (!cd || !cd.commander) errs.push('Not a commander: ' + deck.commander);
+      else {
+        for (const [n, q] of deck.list) { const d = MTG.cards[n]; if (!d) continue; if (!d.basic && q > 1) errs.push('Singleton rule: ' + n + ' ×' + q); for (const col of d.colors) if (!cd.colors.includes(col)) errs.push(n + ' is outside the commander\'s colour identity'); const lc = d.dual ? d.dual.split('') : []; for (const col of lc) if (!cd.colors.includes(col)) errs.push(n + ' produces off-colour mana'); }
+      }
+    }
     return errs;
   },
   // ----- custom decks (deck-builder hook) -----

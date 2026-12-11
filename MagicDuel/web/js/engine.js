@@ -46,7 +46,7 @@ class Game {
     this.pace = opts.pace || 0;            // ms pause between visible AI actions (0 in tests)
     this.ctrls = opts.controllers;
     this.players = [0, 1].map((i) => ({
-      idx: i, isPlayer: true, name: opts.names[i], life: 20, library: [], hand: [], graveyard: [], exile: [],
+      idx: i, isPlayer: true, name: opts.names[i], life: opts.startLife || 20, library: [], hand: [], graveyard: [], exile: [], command: [], cmdCasts: {}, cmdDmg: {}, commanderCard: null,
       pool: emptyPool(), landDrops: 0, drewEmpty: false, deckName: (opts.deckNames || [])[i] || '',
       stats: { manaSpent: 0, manaAvail: 0, turns: [], missedLands: 0, cardsPlayed: 0, damageDealt: 0 },
     }));
@@ -55,12 +55,19 @@ class Game {
     this.combat = null; this.pending = []; this.firstPlayer = 0; this.lastTurn = [0, 0]; this.resultReason = '';
     this.onChange = null; this.onLog = null; this.onEvent = null;
     this.history = [];   // short summaries of turns, for the post-game review
+    this.startLife = opts.startLife || 20; this.commanderMode = !!opts.commanders;
     opts.decks.forEach((names, i) => {
       for (const n of names) {
         const def = MTG.cards[n];
         if (!def) throw new Error('Unknown card: ' + n);
         const c = this.newCard(def, i); c.zone = 'library'; this.players[i].library.push(c);
       }
+    });
+    // Commander: the commander starts in the command zone (not in the library)
+    (opts.commanders || []).forEach((name, i) => {
+      const def = name && MTG.cards[name]; if (!def) return;
+      const c = this.newCard(def, i); c.isCommander = true; c.zone = 'command';
+      this.players[i].command.push(c); this.players[i].commanderCard = c;
     });
   }
 
@@ -143,6 +150,10 @@ class Game {
   // Move a card between non-battlefield zones, or off the battlefield.
   moveTo(c, zone, opts = {}) {
     const from = c.zone;
+    if (c.isCommander && !c.token && ['graveyard', 'exile', 'hand', 'library'].includes(zone)) {
+      opts = Object.assign({}, opts, { evZone: opts.evZone || zone }); zone = 'command';
+      this.log(`${c.name} returns to the command zone.`);
+    }
     if (from === 'battlefield') return this.leaveBattlefield(c, zone, opts);
     this.removeFromZone(c);
     if (c.token) { c.zone = null; return c; }
@@ -164,8 +175,9 @@ class Game {
     if (c.def.onLeave) c.def.onLeave(this, c, lki);
     if (!c.token) { c.zone = zone; const l = this.players[c.owner][zone]; if (opts.bottom) l.unshift(c); else l.push(c); }
     this.touch();
-    this.emit('leave', { card: c, to: zone, lki, controller: wasController });
-    if (zone === 'graveyard' && lki.wasCreature) this.emit('dies', { card: c, lki, controller: wasController });
+    const evZone = opts.evZone || zone;
+    this.emit('leave', { card: c, to: evZone, lki, controller: wasController });
+    if (evZone === 'graveyard' && lki.wasCreature) this.emit('dies', { card: c, lki, controller: wasController });
     return c;
   }
   enter(c, controller, opts = {}) {
@@ -208,6 +220,7 @@ class Game {
     if (tgt.isPlayer) {
       tgt.life -= n; this.log(`${src ? src.name : 'Something'} deals ${n} damage to ${tgt.name}.`);
       if (src && src.controller !== tgt.idx) this.players[src.controller].stats.damageDealt += n;
+      if (opts.combat && src && src.isCommander) tgt.cmdDmg[src.id] = (tgt.cmdDmg[src.id] || 0) + n;
       this.fx('damage', { target: tgt, n });
     } else {
       if (tgt.zone !== 'battlefield') return 0;
@@ -375,14 +388,17 @@ class Game {
   hasFlash(c) { return c.def.types.includes('Instant') || (c.def.kw || []).includes('flash'); }
   landPlayable(p, c) { return this.isLand(c) && this.sorceryTiming(p.idx) && p.landDrops > 0; }
   // Can `p` cast card `c` right now? Returns {ok, reason}
+  cmdTax(p, c) { return c.zone === 'command' ? 2 * (p.cmdCasts[c.id] || 0) : 0; }
   canCast(p, c, zone = 'hand') {
     const d = c.def;
+    if (c.zone === 'command' && c.owner !== p.idx) return { ok: false, reason: 'Not your commander' };
     if (this.isLand(c)) return { ok: this.landPlayable(p, c), reason: p.landDrops <= 0 ? 'Already played a land this turn' : 'Only in your main phase' };
     if (!this.hasFlash(c) && !this.sorceryTiming(p.idx)) return { ok: false, reason: this.active !== p.idx ? "Only on your turn" : 'Sorcery speed: main phase, empty stack' };
     if (this.over) return { ok: false, reason: 'Game over' };
     const co = d.costObj;
     if (d.canCast && !d.canCast(this, p, c)) return { ok: false, reason: 'No valid choice' };
-    if (!this.canPay(p, co, 0)) return { ok: false, reason: 'Not enough mana' };
+    const tax = this.cmdTax(p, c);
+    if (!this.canPay(p, co, 0, tax ? { generic: tax } : undefined)) return { ok: false, reason: tax ? `Not enough mana (commander tax +${tax})` : 'Not enough mana' };
     // targets
     const specs = d.modes ? null : (d.aura ? [d.aura] : (d.targets || []));
     const ctx = { controller: p.idx, source: c };
@@ -470,6 +486,7 @@ class Game {
       again = false;
       for (const p of this.players) {
         if (p.life <= 0 || p.drewEmpty) { p.lost = true; }
+        if (Object.values(p.cmdDmg).some((v) => v >= 21)) { p.lost = true; p.lostBy = 'commander'; }
       }
       if (this.players.some((p) => p.lost)) { this.endGame(); return true; }
       for (const c of this.bf.slice()) {
@@ -499,7 +516,7 @@ class Game {
     else {
       this.winner = 1 - lost[0].idx;
       const nm = lost[0].name, be = nm === 'You' ? 'are' : 'is';
-      this.resultReason = lost[0].drewEmpty ? `${nm} tried to draw from an empty library.` : (lost[0].conceded ? `${nm} conceded.` : `${nm} ${be} at ${lost[0].life} life.`);
+      this.resultReason = lost[0].lostBy === 'commander' ? `${nm} took 21 combat damage from a single commander.` : lost[0].drewEmpty ? `${nm} tried to draw from an empty library.` : (lost[0].conceded ? `${nm} conceded.` : `${nm} ${be} at ${lost[0].life} life.`);
     }
     this.log('Game over: ' + (this.winner < 0 ? 'draw' : this.pn(this.winner) + (this.pn(this.winner) === 'You' ? ' win' : ' wins')) + '. ' + this.resultReason);
     this.changed();
@@ -542,10 +559,12 @@ class Game {
       x = await ctrl.chooseX(this, p, c, mx);
       if (x == null) return false;
     }
-    const plan = this.planPayment(p, d.costObj, x);
+    const tax = this.cmdTax(p, c), fromCmd = c.zone === 'command';
+    const plan = this.planPayment(p, d.costObj, x, tax ? { generic: tax } : undefined);
     if (!plan) return false;
     // all choices made — commit
     const hadFromHand = c.zone === 'hand';
+    if (fromCmd) { p.cmdCasts[c.id] = (p.cmdCasts[c.id] || 0) + 1; this.log(`${p.name} casts their commander from the command zone${tax ? ` (commander tax +${tax})` : ''}.`); }
     this.execPlan(p, plan);
     this.removeFromZone(c); c.zone = 'stack';
     const item = { id: ++this.ts, kind: 'spell', card: c, controller: p.idx, targets, specs, x, mode: modeIdx, countered: false };
@@ -801,6 +820,7 @@ class Game {
     if (this.has(a, 'flying') && !this.has(b, 'flying') && !this.has(b, 'reach')) return false;
     if (this.has(a, 'unblockable')) return false;
     for (const c of this.colorsOf(b)) if (this.has(a, 'protection:' + c)) return false;
+    for (const [kw, land] of [['forestwalk', 'Forest'], ['islandwalk', 'Island'], ['swampwalk', 'Swamp'], ['mountainwalk', 'Mountain'], ['plainswalk', 'Plains']]) if (this.has(a, kw) && this.bf.some((x) => x.controller === b.controller && x.def.subtypes.includes(land))) return false;
     return true;
   }
   cvalue(c) { const ch = this.chars(c); return ch.power * 1.5 + ch.toughness + (ch.kw.has('flying') ? 1.5 : 0) + (ch.kw.has('deathtouch') ? 2 : 0) + (ch.kw.has('lifelink') ? 1 : 0) + (ch.kw.has('first strike') ? 1 : 0); }

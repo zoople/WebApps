@@ -395,6 +395,15 @@ select{background:var(--panel2);color:var(--text);border:1px solid var(--line);b
 .abtn.ability{background:#16314f;border-color:#3d6ea8;color:#d8e8ff}
 .abtn.ability:disabled{background:var(--panel2);color:var(--muted);border-color:var(--line);opacity:.8}
 
+/* ===== Commander ===== */
+.cmdchip{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:99px;background:#2a2410;border:1px solid var(--gold2);color:#f3d789;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}
+.cmdchip i{font-style:normal;color:#fff;background:rgba(0,0,0,.4);border-radius:8px;padding:0 4px}
+.cmdchip.castable{box-shadow:0 0 0 2px #46c47c;background:#16301f}
+.cmdchip.rec{box-shadow:0 0 0 2px #e3b95a;animation:pulse 1.2s infinite}
+.card .crown{left:50%;top:-9px;transform:translateX(-50%);font-size:12px;padding:1px 4px;background:rgba(40,30,5,.9);border-color:var(--gold)}
+.pbar .name{max-width:60px}
+.cmdlist .deckcard .row h3{font-size:16px}
+
 html,body{height:100%;margin:0;background:var(--bg);color:var(--text)}
 </style>
 
@@ -402,6 +411,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--text)}
   <section id="screen-menu" class="screen active"></section>
   <section id="screen-decks" class="screen"></section>
   <section id="screen-guide" class="screen"></section>
+  <section id="screen-commander" class="screen"></section>
   <section id="screen-game" class="screen">
     <div id="oppBar" class="pbar opp"></div>
     <div id="oppField" class="field"><div id="oppPerms" class="perms"></div><div id="oppLands" class="lands"></div></div>
@@ -473,7 +483,7 @@ class Game {
     this.pace = opts.pace || 0;            // ms pause between visible AI actions (0 in tests)
     this.ctrls = opts.controllers;
     this.players = [0, 1].map((i) => ({
-      idx: i, isPlayer: true, name: opts.names[i], life: 20, library: [], hand: [], graveyard: [], exile: [],
+      idx: i, isPlayer: true, name: opts.names[i], life: opts.startLife || 20, library: [], hand: [], graveyard: [], exile: [], command: [], cmdCasts: {}, cmdDmg: {}, commanderCard: null,
       pool: emptyPool(), landDrops: 0, drewEmpty: false, deckName: (opts.deckNames || [])[i] || '',
       stats: { manaSpent: 0, manaAvail: 0, turns: [], missedLands: 0, cardsPlayed: 0, damageDealt: 0 },
     }));
@@ -482,12 +492,19 @@ class Game {
     this.combat = null; this.pending = []; this.firstPlayer = 0; this.lastTurn = [0, 0]; this.resultReason = '';
     this.onChange = null; this.onLog = null; this.onEvent = null;
     this.history = [];   // short summaries of turns, for the post-game review
+    this.startLife = opts.startLife || 20; this.commanderMode = !!opts.commanders;
     opts.decks.forEach((names, i) => {
       for (const n of names) {
         const def = MTG.cards[n];
         if (!def) throw new Error('Unknown card: ' + n);
         const c = this.newCard(def, i); c.zone = 'library'; this.players[i].library.push(c);
       }
+    });
+    // Commander: the commander starts in the command zone (not in the library)
+    (opts.commanders || []).forEach((name, i) => {
+      const def = name && MTG.cards[name]; if (!def) return;
+      const c = this.newCard(def, i); c.isCommander = true; c.zone = 'command';
+      this.players[i].command.push(c); this.players[i].commanderCard = c;
     });
   }
 
@@ -570,6 +587,10 @@ class Game {
   // Move a card between non-battlefield zones, or off the battlefield.
   moveTo(c, zone, opts = {}) {
     const from = c.zone;
+    if (c.isCommander && !c.token && ['graveyard', 'exile', 'hand', 'library'].includes(zone)) {
+      opts = Object.assign({}, opts, { evZone: opts.evZone || zone }); zone = 'command';
+      this.log(`${c.name} returns to the command zone.`);
+    }
     if (from === 'battlefield') return this.leaveBattlefield(c, zone, opts);
     this.removeFromZone(c);
     if (c.token) { c.zone = null; return c; }
@@ -591,8 +612,9 @@ class Game {
     if (c.def.onLeave) c.def.onLeave(this, c, lki);
     if (!c.token) { c.zone = zone; const l = this.players[c.owner][zone]; if (opts.bottom) l.unshift(c); else l.push(c); }
     this.touch();
-    this.emit('leave', { card: c, to: zone, lki, controller: wasController });
-    if (zone === 'graveyard' && lki.wasCreature) this.emit('dies', { card: c, lki, controller: wasController });
+    const evZone = opts.evZone || zone;
+    this.emit('leave', { card: c, to: evZone, lki, controller: wasController });
+    if (evZone === 'graveyard' && lki.wasCreature) this.emit('dies', { card: c, lki, controller: wasController });
     return c;
   }
   enter(c, controller, opts = {}) {
@@ -635,6 +657,7 @@ class Game {
     if (tgt.isPlayer) {
       tgt.life -= n; this.log(`${src ? src.name : 'Something'} deals ${n} damage to ${tgt.name}.`);
       if (src && src.controller !== tgt.idx) this.players[src.controller].stats.damageDealt += n;
+      if (opts.combat && src && src.isCommander) tgt.cmdDmg[src.id] = (tgt.cmdDmg[src.id] || 0) + n;
       this.fx('damage', { target: tgt, n });
     } else {
       if (tgt.zone !== 'battlefield') return 0;
@@ -802,14 +825,17 @@ class Game {
   hasFlash(c) { return c.def.types.includes('Instant') || (c.def.kw || []).includes('flash'); }
   landPlayable(p, c) { return this.isLand(c) && this.sorceryTiming(p.idx) && p.landDrops > 0; }
   // Can `p` cast card `c` right now? Returns {ok, reason}
+  cmdTax(p, c) { return c.zone === 'command' ? 2 * (p.cmdCasts[c.id] || 0) : 0; }
   canCast(p, c, zone = 'hand') {
     const d = c.def;
+    if (c.zone === 'command' && c.owner !== p.idx) return { ok: false, reason: 'Not your commander' };
     if (this.isLand(c)) return { ok: this.landPlayable(p, c), reason: p.landDrops <= 0 ? 'Already played a land this turn' : 'Only in your main phase' };
     if (!this.hasFlash(c) && !this.sorceryTiming(p.idx)) return { ok: false, reason: this.active !== p.idx ? "Only on your turn" : 'Sorcery speed: main phase, empty stack' };
     if (this.over) return { ok: false, reason: 'Game over' };
     const co = d.costObj;
     if (d.canCast && !d.canCast(this, p, c)) return { ok: false, reason: 'No valid choice' };
-    if (!this.canPay(p, co, 0)) return { ok: false, reason: 'Not enough mana' };
+    const tax = this.cmdTax(p, c);
+    if (!this.canPay(p, co, 0, tax ? { generic: tax } : undefined)) return { ok: false, reason: tax ? `Not enough mana (commander tax +${tax})` : 'Not enough mana' };
     // targets
     const specs = d.modes ? null : (d.aura ? [d.aura] : (d.targets || []));
     const ctx = { controller: p.idx, source: c };
@@ -897,6 +923,7 @@ class Game {
       again = false;
       for (const p of this.players) {
         if (p.life <= 0 || p.drewEmpty) { p.lost = true; }
+        if (Object.values(p.cmdDmg).some((v) => v >= 21)) { p.lost = true; p.lostBy = 'commander'; }
       }
       if (this.players.some((p) => p.lost)) { this.endGame(); return true; }
       for (const c of this.bf.slice()) {
@@ -926,7 +953,7 @@ class Game {
     else {
       this.winner = 1 - lost[0].idx;
       const nm = lost[0].name, be = nm === 'You' ? 'are' : 'is';
-      this.resultReason = lost[0].drewEmpty ? `${nm} tried to draw from an empty library.` : (lost[0].conceded ? `${nm} conceded.` : `${nm} ${be} at ${lost[0].life} life.`);
+      this.resultReason = lost[0].lostBy === 'commander' ? `${nm} took 21 combat damage from a single commander.` : lost[0].drewEmpty ? `${nm} tried to draw from an empty library.` : (lost[0].conceded ? `${nm} conceded.` : `${nm} ${be} at ${lost[0].life} life.`);
     }
     this.log('Game over: ' + (this.winner < 0 ? 'draw' : this.pn(this.winner) + (this.pn(this.winner) === 'You' ? ' win' : ' wins')) + '. ' + this.resultReason);
     this.changed();
@@ -969,10 +996,12 @@ class Game {
       x = await ctrl.chooseX(this, p, c, mx);
       if (x == null) return false;
     }
-    const plan = this.planPayment(p, d.costObj, x);
+    const tax = this.cmdTax(p, c), fromCmd = c.zone === 'command';
+    const plan = this.planPayment(p, d.costObj, x, tax ? { generic: tax } : undefined);
     if (!plan) return false;
     // all choices made — commit
     const hadFromHand = c.zone === 'hand';
+    if (fromCmd) { p.cmdCasts[c.id] = (p.cmdCasts[c.id] || 0) + 1; this.log(`${p.name} casts their commander from the command zone${tax ? ` (commander tax +${tax})` : ''}.`); }
     this.execPlan(p, plan);
     this.removeFromZone(c); c.zone = 'stack';
     const item = { id: ++this.ts, kind: 'spell', card: c, controller: p.idx, targets, specs, x, mode: modeIdx, countered: false };
@@ -1228,6 +1257,7 @@ class Game {
     if (this.has(a, 'flying') && !this.has(b, 'flying') && !this.has(b, 'reach')) return false;
     if (this.has(a, 'unblockable')) return false;
     for (const c of this.colorsOf(b)) if (this.has(a, 'protection:' + c)) return false;
+    for (const [kw, land] of [['forestwalk', 'Forest'], ['islandwalk', 'Island'], ['swampwalk', 'Swamp'], ['mountainwalk', 'Mountain'], ['plainswalk', 'Plains']]) if (this.has(a, kw) && this.bf.some((x) => x.controller === b.controller && x.def.subtypes.includes(land))) return false;
     return true;
   }
   cvalue(c) { const ch = this.chars(c); return ch.power * 1.5 + ch.toughness + (ch.kw.has('flying') ? 1.5 : 0) + (ch.kw.has('deathtouch') ? 2 : 0) + (ch.kw.has('lifelink') ? 1 : 0) + (ch.kw.has('first strike') ? 1 : 0); }
@@ -1400,7 +1430,7 @@ creature('Charming Prince', '1W', 'Human Noble', 2, 2, { text: 'When it enters, 
 creature('Pegasus Courser', '2W', 'Pegasus', 1, 3, { kw: ['flying'], text: 'Whenever it attacks, another target attacking creature gains flying until end of turn.',
   triggers: [{ ev: 'attacks', self: true, text: 'Another attacker gains flying.', targets: [{ kind: 'creature', who: 'you', optional: true, ai: 'help', label: 'another attacking creature', filter: (g, o, ctx) => o !== ctx.source && inCombat(g, o) }],
     do: (g, c) => g.grantTemp(c.t[0], ['flying']) }] });
-creature('Youthful Valkyrie', '2W', 'Angel', 2, 2, { kw: ['flying'], text: 'Whenever another Angel you control enters, put a +1/+1 counter on Youthful Valkyrie.',
+creature('Youthful Valkyrie', '1W', 'Angel', 1, 3, { kw: ['flying'], text: 'Whenever another Angel you control enters, put a +1/+1 counter on Youthful Valkyrie.',
   triggers: [{ ev: 'etb', text: '+1/+1 counter.', cond: (g, d, self) => d.card !== self && d.controller === self.controller && d.card.def.subtypes.includes('Angel'), do: (g, c) => g.addCounters(c.source, 'p1p1', 1) }] });
 creature('Pillarfield Ox', '3W', 'Ox', 2, 4, {});
 creature('Serra Angel', '3WW', 'Angel', 4, 4, { kw: ['flying', 'vigilance'], tag: 'bomb' });
@@ -1420,7 +1450,7 @@ spell("Gideon's Reproach", '1W', 'Instant', { tag: 'removal', text: 'Gideon\'s R
 
 /* ================= BLUE ================= */
 creature('Wind Drake', '2U', 'Drake', 2, 2, { kw: ['flying'] });
-creature('Cloudkin Seer', '2U', 'Elemental Bird', 2, 1, { kw: ['flying'], text: 'When it enters, draw a card.', triggers: [etb('Draw a card.', drawN(1))] });
+creature('Cloudkin Seer', '2U', 'Elemental Wizard', 2, 1, { kw: ['flying'], text: 'When it enters, draw a card.', triggers: [etb('Draw a card.', drawN(1))] });
 creature('Mulldrifter', '4U', 'Elemental', 2, 2, { kw: ['flying'], text: 'When it enters, draw two cards.', triggers: [etb('Draw two cards.', drawN(2))] });
 creature('Air Elemental', '3UU', 'Elemental', 4, 4, { kw: ['flying'] });
 creature('Giant Octopus', '3U', 'Octopus', 3, 3, {});
@@ -1430,7 +1460,7 @@ creature('Frost Lynx', '2U', 'Elemental Cat', 2, 2, { text: 'When it enters, tap
   triggers: [etb('Tap target creature; it doesn\'t untap next turn.', (g, c) => { const t = c.t[0]; if (!t) return; g.tap(t); t.flags.skipUntap = 1; }, { targets: [S.oppCreature] })] });
 creature('Prodigal Sorcerer', '2U', 'Human Wizard', 1, 1, { text: '{T}: Prodigal Sorcerer deals 1 damage to any target.', tag: 'pinger',
   abilities: [{ cost: { tap: true }, targets: [S.any], text: '{T}: 1 damage to any target.', do: (g, c) => g.dealDamage(c.src, c.t[0], 1) }] });
-creature('Tempest Djinn', 'UU', 'Djinn', 0, 4, { kw: ['flying'], text: 'Flying. Gets +1/+0 for each basic Island you control.', tag: 'bomb',
+creature('Tempest Djinn', 'UUU', 'Djinn', 0, 4, { kw: ['flying'], text: 'Flying. Gets +1/+0 for each basic Island you control.', tag: 'bomb',
   dyn: (g, c) => [g.bf.filter((x) => x.controller === c.controller && x.def.basic && x.def.subtypes.includes('Island')).length, 0] });
 spell('Opt', 'U', 'Instant', { text: 'Scry 1, then draw a card.', tag: 'cantrip', resolve: async (g, c) => { await g.scry(c.controller, 1); g.drawCards(c.controller, 1); } });
 spell('Essence Scatter', '1U', 'Instant', { text: 'Counter target creature spell.', tag: 'counter',
@@ -1457,9 +1487,9 @@ creature('Gravedigger', '3B', 'Zombie', 2, 2, { text: 'When it enters, you may r
     { targets: [{ kind: 'graveyard', who: 'you', optional: true, ai: 'help', label: 'creature card in your graveyard', filter: (g, o) => g.isCreature(o) }] })] });
 creature('Reassembling Skeleton', '1B', 'Skeleton Warrior', 1, 1, { text: '{1}{B}: Return Reassembling Skeleton from your graveyard to the battlefield tapped.', tag: 'recursive',
   abilities: [{ zone: 'graveyard', cost: { mana: '1B' }, text: '{1}{B}: Return from graveyard to the battlefield tapped.', do: (g, c) => { if (c.src.zone === 'graveyard') g.enter(c.src, c.controller, { tapped: true }); } }] });
-creature('Rotting Regisaur', '2B', 'Zombie Lizard', 7, 6, { text: 'At the beginning of your upkeep, discard a card.', tag: 'bomb',
+creature('Rotting Regisaur', '2B', 'Zombie Dinosaur', 7, 6, { text: 'At the beginning of your upkeep, discard a card.', tag: 'bomb',
   triggers: [{ ev: 'upkeep', mine: true, text: 'Discard a card.', do: (g, c) => g.discard(c.controller, 1) }] });
-creature('Vampire Sovereign', '3BB', 'Vampire', 3, 3, { kw: ['flying'], text: 'When it enters, target opponent loses 3 life and you gain 3 life.',
+creature('Vampire Sovereign', '3BB', 'Vampire Noble', 3, 4, { kw: ['flying'], text: 'When it enters, target opponent loses 3 life and you gain 3 life.',
   triggers: [etb('Opponent loses 3, you gain 3.', (g, c) => { g.loseLife(1 - c.controller, 3); g.gainLife(c.controller, 3); })] });
 spell('Disfigure', 'B', 'Instant', { text: 'Target creature gets -2/-2 until end of turn.', tag: 'removal', targets: [S.anyCreature], resolve: (g, c) => g.pump(c.t[0], -2, -2) });
 spell('Moment of Craving', '1B', 'Instant', { text: 'Target creature gets -2/-2 until end of turn. You gain 2 life.', tag: 'removal', targets: [S.anyCreature],
@@ -1475,8 +1505,8 @@ spell("Sovereign's Bite", '1B', 'Sorcery', { text: 'Target player loses 3 life a
 creature('Raging Goblin', 'R', 'Goblin Berserker', 1, 1, { kw: ['haste'], tag: 'aggro' });
 creature('Mogg Fanatic', 'R', 'Goblin', 1, 1, { text: 'Sacrifice Mogg Fanatic: It deals 1 damage to any target.',
   abilities: [{ cost: { sacSelf: true }, targets: [S.any], text: 'Sacrifice: 1 damage to any target.', do: (g, c) => g.dealDamage(c.src, c.t[0], 1) }] });
-creature('Goblin Instigator', '1R', 'Goblin', 1, 1, { text: 'When it enters, create a 1/1 red Goblin creature token.', triggers: [etb('Create a 1/1 Goblin.', (g, c) => g.createToken(c.controller, GOBLIN, 1))] });
-creature('Viashino Pyromancer', '1R', 'Viashino Wizard', 2, 1, { text: 'When it enters, it deals 2 damage to target player.',
+creature('Goblin Instigator', '1R', 'Goblin Rogue', 1, 1, { text: 'When it enters, create a 1/1 red Goblin creature token.', triggers: [etb('Create a 1/1 Goblin.', (g, c) => g.createToken(c.controller, GOBLIN, 1))] });
+creature('Viashino Pyromancer', '1R', 'Lizard Wizard', 2, 1, { text: 'When it enters, it deals 2 damage to target player.',
   triggers: [etb('2 damage to target player.', (g, c) => g.dealDamage(c.source, c.t[0], 2), { targets: [S.oppPlayer] })] });
 creature('Goblin Chainwhirler', 'RRR', 'Goblin Warrior', 3, 3, { kw: ['first strike'], text: 'First strike. When it enters, it deals 1 damage to each opponent and each creature they control.', tag: 'sweeper-lite',
   triggers: [etb('1 damage to each opponent and their creatures.', (g, c) => { const o = 1 - c.controller; g.dealDamage(c.source, g.P(o), 1); for (const x of g.creatures(o)) g.dealDamage(c.source, x, 1); })] });
@@ -1507,7 +1537,7 @@ creature('Kalonian Tusker', 'GG', 'Beast', 3, 3, {});
 creature('Centaur Courser', '2G', 'Centaur Warrior', 3, 3, {});
 creature('Giant Spider', '3G', 'Spider', 2, 4, { kw: ['reach'] });
 creature('Craw Wurm', '4GG', 'Wurm', 6, 4, {});
-creature('Pelakka Wurm', '4GG', 'Wurm', 7, 7, { kw: ['trample'], text: 'Trample. When it enters, you gain 7 life. When it dies, draw a card.', tag: 'bomb',
+creature('Pelakka Wurm', '4GGG', 'Wurm', 7, 7, { kw: ['trample'], text: 'Trample. When it enters, you gain 7 life. When it dies, draw a card.', tag: 'bomb',
   triggers: [etb('Gain 7 life.', (g, c) => g.gainLife(c.controller, 7)), { ev: 'dies', self: true, text: 'Draw a card.', do: (g, c) => g.drawCards(c.controller, 1) }] });
 creature('Wood Elves', '2G', 'Elf Scout', 1, 1, { text: 'When it enters, search your library for a Forest card, put it onto the battlefield, then shuffle.', tag: 'ramp',
   triggers: [etb('Fetch a Forest onto the battlefield.', (g, c) => fetchBasic(g, c, false, 'Forest'))] });
@@ -1525,6 +1555,21 @@ spell('Overrun', '2GGG', 'Sorcery', { text: 'Creatures you control get +3/+3 and
 spell('Rancor', 'G', 'Enchantment', { subtypes: ['Aura'], aura: S.helpCreature, grants: { pt: [2, 0], kw: ['trample'] }, tag: 'aura',
   text: 'Enchant creature. Enchanted creature gets +2/+0 and has trample. When Rancor is put into a graveyard from the battlefield, return Rancor to its owner\'s hand.',
   triggers: [{ ev: 'leave', self: true, cond: (g, d) => d.to === 'graveyard', text: 'Return Rancor to hand.', do: (g, c) => { if (c.source.zone === 'graveyard') g.moveTo(c.source, 'hand'); } }] });
+
+/* ================= COMMANDERS (legendary; used as the command-zone card in Commander mode) ================= */
+const DRAKE = { name: 'Drake', colors: ['U'], subtypes: ['Drake'], power: 2, toughness: 2, kw: ['flying'] };
+MTG.tokens.DRAKE = DRAKE;
+const legend = (name, cost, sub, p, t, o) => creature(name, cost, sub, p, t, Object.assign({ legendary: true, tag: 'bomb' }, o));
+legend('Akroma, Angel of Wrath', '5WWW', 'Angel', 6, 6, { kw: ['flying', 'first strike', 'vigilance', 'trample', 'haste', 'protection:B', 'protection:R'],
+  text: 'Flying, first strike, vigilance, trample, haste, protection from black and from red.' });
+legend('Talrand, Sky Summoner', '2UU', 'Merfolk Wizard', 2, 2, { text: 'Whenever you cast an instant or sorcery spell, create a 2/2 blue Drake creature token with flying.',
+  triggers: [{ ev: 'cast', mine: true, text: 'Create a 2/2 flying Drake.', cond: (g, d) => d.card.def.types.includes('Instant') || d.card.def.types.includes('Sorcery'), do: (g, c) => g.createToken(c.controller, DRAKE, 1) }] });
+legend('Sheoldred, the Apocalypse', '2BB', 'Phyrexian Praetor', 4, 5, { kw: ['deathtouch'], text: 'Deathtouch. Whenever you draw a card, you gain 2 life. Whenever an opponent draws a card, they lose 2 life.',
+  triggers: [{ ev: 'draw', mine: true, text: 'You gain 2 life.', do: (g, c) => g.gainLife(c.controller, 2 * ((c.data && c.data.n) || 1)) },
+    { ev: 'draw', theirs: true, text: 'Opponent loses 2 life.', do: (g, c) => g.loseLife(1 - c.controller, 2 * ((c.data && c.data.n) || 1)) }] });
+legend('Krenko, Mob Boss', '2RR', 'Goblin Warrior', 3, 3, { text: '{T}: Create X 1/1 red Goblin creature tokens, where X is the number of Goblins you control.',
+  abilities: [{ cost: { tap: true }, text: '{T}: Create X 1/1 Goblins (X = Goblins you control).', do: (g, c) => { const x = g.bf.filter((o) => o.controller === c.controller && o.def.subtypes.includes('Goblin')).length; if (x) g.createToken(c.controller, GOBLIN, x); } }] });
+legend('Mirri, Cat Warrior', '1GG', 'Cat Warrior', 2, 3, { kw: ['first strike', 'vigilance', 'forestwalk'], text: 'First strike, forestwalk, vigilance.' });
 
 /* ================= ARTIFACTS ================= */
 equipment('Short Sword', '1', { pt: [1, 1] }, '1', 'Equipped creature gets +1/+1.');
@@ -1560,6 +1605,7 @@ MTG.cardNames = () => Object.keys(cards);
   C['Valorous Stance'].modes[0].fx = { kind: 'protect' };
   C['Valorous Stance'].modes[1].fx = { kind: 'destroy' };
   C['Valorous Stance'].fx = { kind: 'modal' };
+  C['Akroma, Angel of Wrath'].commander = C['Talrand, Sky Summoner'].commander = C['Sheoldred, the Apocalypse'].commander = C['Krenko, Mob Boss'].commander = C['Mirri, Cat Warrior'].commander = true;
 })();
 
 ;
@@ -1616,22 +1662,43 @@ const STARTERS = [
      ['Vampire Sovereign', 1], ['Pacifism', 1], ['Doom Blade', 2], ['Murder', 1], ['Moment of Craving', 1], ["Sovereign's Bite", 1], ['Banishing Light', 1], ['Short Sword', 1], ['Valorous Stance', 1], ['Gravedigger', 1], ['Glorious Anthem', 1]]),
 ];
 
+// ---- Commander (1v1, 40-card singleton: the commander + 39 cards in its colours) ----
+const ART6 = ['Short Sword', 'Bonesplitter', 'Juggernaut', 'Mind Stone', "Wayfarer's Bauble", 'Ornithopter'];
+const cmdDeck = (id, name, commander, blurb, plan, spells, basic, nBasic) => ({ id, name, kind: 'commander', commander, blurb, plan, list: [...spells.map((n) => [n, 1]), [basic, nBasic], ['Evolving Wilds', 1]] });
+const COMMANDERS = [
+  cmdDeck('c-akroma', "Akroma's Wrath", 'Akroma, Angel of Wrath', 'White angels and efficient creatures, with an enormous commander.', 'Ramp with Mind Stone and Bauble while you build a board, then bring Akroma down: first strike, flying, haste and protection from black and red.',
+    ['Savannah Lions', "Healer's Hawk", 'Knight of Grace', "Ajani's Pridemate", 'Charming Prince', 'Pegasus Courser', 'Youthful Valkyrie', 'Pillarfield Ox', 'Serra Angel', 'Raise the Alarm', 'Pacifism', 'Glorious Anthem', 'Banishing Light', 'Valorous Stance', "Gideon's Reproach", ...ART6], 'Plains', 17),
+  cmdDeck('c-talrand', "Talrand's Tempest", 'Talrand, Sky Summoner', 'Blue spells deck: every instant and sorcery makes a flying Drake.', 'Control the game with counters and draw, and let every spell you cast build an air force with Talrand.',
+    ['Wind Drake', 'Cloudkin Seer', 'Mulldrifter', 'Air Elemental', 'Giant Octopus', 'Spectral Sailor', 'Frost Lynx', 'Prodigal Sorcerer', 'Tempest Djinn', 'Opt', 'Essence Scatter', 'Negate', 'Cancel', 'Unsummon', 'Divination', 'Tidings', 'Sleep', 'Short Sword', 'Bonesplitter', 'Juggernaut', 'Mind Stone', "Wayfarer's Bauble"], 'Island', 16),
+  cmdDeck('c-sheoldred', "Sheoldred's Court", 'Sheoldred, the Apocalypse', 'Black removal and lifelink vampires around a deathtouch bomb.', 'Kill everything that matters and keep a clean board; Sheoldred drains the opponent each draw step and gains you life.',
+    ['Vampire Interloper', 'Vampire of the Dire Moon', 'Typhoid Rats', 'Walking Corpse', 'Gifted Aetherborn', 'Vampire Nighthawk', 'Gravedigger', 'Reassembling Skeleton', 'Rotting Regisaur', 'Vampire Sovereign', 'Disfigure', 'Moment of Craving', 'Murder', 'Doom Blade', 'Eviscerate', "Sovereign's Bite", ...ART6], 'Swamp', 16),
+  cmdDeck('c-krenko', "Krenko's Warband", 'Krenko, Mob Boss', 'Red goblins and burn: Krenko doubles your goblins every turn.', 'Go wide with goblin tokens, protect Krenko, and let him tap each turn to double the army, then finish with burn.',
+    ['Raging Goblin', 'Mogg Fanatic', 'Goblin Instigator', 'Viashino Pyromancer', 'Goblin Chainwhirler', 'Hill Giant', 'Furnace Whelp', 'Shivan Dragon', 'Siege-Gang Commander', 'Shock', 'Lightning Strike', 'Fireball', 'Pyroclasm', 'Brute Strength', 'Act of Treason', ...ART6], 'Mountain', 17),
+  cmdDeck('c-mirri', "Mirri's Pride", 'Mirri, Cat Warrior', 'Green stompy: mana elves into big beasts, led by a fast first-strike cat.', 'Accelerate with elves, deploy bigger creatures than the opponent, and use Mirri as an early beater that is hard to block.',
+    ['Llanowar Elves', 'Elvish Mystic', 'Grizzly Bears', "Garruk's Companion", 'Kalonian Tusker', 'Centaur Courser', 'Giant Spider', 'Craw Wurm', 'Pelakka Wurm', 'Wood Elves', 'Giant Growth', 'Blossoming Defense', 'Rampant Growth', 'Plummet', 'Hunt the Weak', 'Overrun', 'Rancor', 'Short Sword', 'Bonesplitter', 'Juggernaut', 'Mind Stone', "Wayfarer's Bauble"], 'Forest', 16),
+];
 const expand = (list) => { const out = []; for (const [n, q] of list) for (let i = 0; i < q; i++) out.push(n); return out; };
 const colorsOf = (names) => { const s = new Set(); for (const n of names) { const d = MTG.cards[n]; if (d) d.colors.forEach((c) => s.add(c)); } return ['W', 'U', 'B', 'R', 'G'].filter((c) => s.has(c)); };
 
 const Decks = {
-  packs: PACKS, starters: STARTERS, expand, colorsOf,
+  packs: PACKS, starters: STARTERS, commanders: COMMANDERS, expand, colorsOf,
   fromPacks(a, b) {
     const list = [...a.list, ...a.lands, ...b.list, ...b.lands];
     return { id: 'js-' + a.id + '+' + b.id, kind: 'jumpstart', name: a.name + ' + ' + b.name, blurb: a.blurb + ' ' + b.blurb, plan: a.plan + ' Plus: ' + b.plan, list: Decks.merge(list) };
   },
   merge(list) { const m = new Map(); for (const [n, q] of list) m.set(n, (m.get(n) || 0) + q); return [...m.entries()]; },
   names(deck) { return expand(deck.list); },
-  size(deck) { return deck.list.reduce((a, [, q]) => a + q, 0); },
+  size(deck) { return deck.list.reduce((a, [, q]) => a + q, 0) + (deck.commander ? 1 : 0); },
   validate(deck) {
     const errs = [];
     for (const [n] of deck.list) if (!MTG.cards[n]) errs.push('Unknown card ' + n);
     if (Decks.size(deck) < 40) errs.push('Deck has fewer than 40 cards');
+    if (deck.commander) {
+      const cd = MTG.cards[deck.commander]; if (!cd || !cd.commander) errs.push('Not a commander: ' + deck.commander);
+      else {
+        for (const [n, q] of deck.list) { const d = MTG.cards[n]; if (!d) continue; if (!d.basic && q > 1) errs.push('Singleton rule: ' + n + ' ×' + q); for (const col of d.colors) if (!cd.colors.includes(col)) errs.push(n + ' is outside the commander\'s colour identity'); const lc = d.dual ? d.dual.split('') : []; for (const col of lc) if (!cd.colors.includes(col)) errs.push(n + ' produces off-colour mana'); }
+      }
+    }
     return errs;
   },
   // ----- custom decks (deck-builder hook) -----
@@ -1755,7 +1822,7 @@ Brain.colorNeeds = function (g, p) {
   const have = { W: 0, U: 0, B: 0, R: 0, G: 0 };
   for (const l of g.lands(p.idx)) for (const k of (l.def.abilities.find((a) => a.mana) || { mana: { colors: [] } }).mana.colors) if (have[k] != null) have[k]++;
   const need = { W: 0, U: 0, B: 0, R: 0, G: 0 };
-  for (const c of p.hand) { const co = c.def.costObj; if (!co || g.isLand(c)) continue; for (const k of MTG.COLORS) if (co[k]) need[k] = Math.max(need[k], co[k]); }
+  for (const c of [...p.hand, ...(p.command || [])]) { const co = c.def.costObj; if (!co || g.isLand(c)) continue; for (const k of MTG.COLORS) if (co[k]) need[k] = Math.max(need[k], co[k]); }
   return { have, need };
 };
 Brain.landChoice = function (g, p) {
@@ -1848,7 +1915,7 @@ function costWith(co, x) { return Object.assign({}, co, { generic: co.generic + 
 function evalCast(g, p, card) {
   const d = card.def, me = p.idx, opp = g.players[1 - me];
   const myCs = g.creatures(me), oppCs = g.creatures(1 - me);
-  const o = mkOpt('cast', { card }); o.cost = costWith(d.costObj, 0);
+  const o = mkOpt('cast', { card }); const tax = g.cmdTax ? g.cmdTax(p, card) : 0; o.cost = costWith(d.costObj, tax);
   const nLands = g.lands(me).length;
   const th = Brain.removalThreshold(g, p);
   if (g.isCreature(card)) {
@@ -1861,6 +1928,7 @@ function evalCast(g, p, card) {
     else if (d.triggers.some((t) => t.ev === 'etb' && t.self)) o.reason += ' Its enters-the-battlefield effect gives immediate value.';
     if (d.triggers.some((t) => t.ev === 'etb' && t.self && t.targets && t.targets.length && !t.targets[0].optional) && !g.legalTargets(d.triggers[0].targets[0], { controller: me, source: card }).length) o.score *= 0.8;
     if (card.def.name === 'Rotting Regisaur' && p.hand.length <= 2) o.score -= 2;
+    if (card.isCommander) { o.score += 2; o.reason = `Cast your commander ${card.name} from the command zone${tax ? ` (commander tax: +${tax} mana)` : ''} — it is your best card and it comes back to the command zone if it dies, so it keeps coming back.`; o.principle = 'development'; }
     return o;
   }
   const fx = d.fx || {};
@@ -2056,6 +2124,10 @@ Brain.options = function (g, p) {
     if (!g.canCast(p, card).ok) continue;
     const o = evalCast(g, p, card);
     if (o && o.score > 0) { if (g.isCreature(card) && danger.near && !g.has(card, 'cantBlock')) { o.score += 2.5; o.reason += ' You are under pressure, so you need blockers.'; } opts.push(o); }
+  }
+  for (const card of p.command || []) {
+    if (!g.canCast(p, card).ok) continue;
+    const o = evalCast(g, p, card); if (o && o.score > 0) opts.push(o);
   }
   const pool = [...g.bf.filter((c) => c.controller === p.idx), ...p.graveyard];
   for (const perm of pool) {
@@ -2632,6 +2704,8 @@ Coach.lessons = {
   protect: { title: 'Protecting your creatures', text: 'A protection spell in response to removal (indestructible, hexproof, +toughness) wins you a full card and the opponent\'s mana. You need to leave mana open and hold priority-aware instants — responding is what the stack is for.' },
   trick: { title: 'Combat tricks', text: 'Pump spells and instant removal are strongest after blockers are declared: the opponent has committed and cannot undo it. The best trick turns a trade or a loss into a one-sided win. Do not cast a trick when your creature would have survived anyway.' },
   racing: { title: 'Who is the beatdown?', text: 'In every matchup one player is the beatdown (the aggressor) and the other is the control. If you are the beatdown, attack and use your spells to push damage. If you are the control, trade resources, stabilise the board and win with card quality. Playing the wrong role is a classic way to lose.' },
+  commander: { title: 'Playing Commander', text: 'Your commander is your best card and it keeps coming back, so build your whole game plan around it. Cast it as soon as you can afford it, protect it with your removal and counterspells, and remember it can attack for 21 total damage on its own. Do not be afraid to let it trade once: it returns to the command zone, you just pay a little more next time.' },
+  cmdtax: { title: 'Commander tax', text: 'Every time you recast your commander from the command zone it costs {2} more for each time you cast it before. Early on, casting it twice is fine. Later, recasting becomes a real cost, so prefer keeping it safe from removal, and count the tax when you plan your mana.' },
   overextend: { title: 'Do not overextend', text: 'Putting too many creatures onto the board into a possible sweeper (like Pyroclasm or Goblin Chainwhirler) can lose you the game. If you are already ahead, keep a threat or two in hand as insurance.' },
 };
 
@@ -2720,6 +2794,7 @@ Coach.adviseMain = function (g, p) {
     items.push({ text: (s.kind === 'land' ? `Play ${s.card.name}` : s.kind === 'cast' ? `Cast ${s.card.name}` : `Activate ${s.perm.name}`) + (later ? ' (after combat)' : ''), why: why + (later ? ' Cast it after combat in Main 2: the opponent has less information when deciding blocks, and your mana stays open for tricks during combat.' : '') });
     highlight.push((s.card || s.perm).id);
     if (!lethalStep && s.principle && ['removal', 'ramp', 'card-advantage', 'mana', 'tempo', 'reach'].includes(s.principle)) lesson = s.principle;
+    if (s.card && s.card.isCommander) lesson = 'commander';
   }
   if (plan.danger && plan.danger.near) {
     const d = plan.danger;
@@ -2843,8 +2918,8 @@ Coach.gameReview = function (g, pi) {
   items.push({ ok: p.stats.missedLands === 0, title: p.stats.missedLands ? `Missed land drops: ${p.stats.missedLands}` : 'Every land drop made', text: p.stats.missedLands ? 'You skipped a land drop with a land in hand. Always play a land if you have one (unless a trick needs the hidden information).' : 'You played a land every turn you could.' });
   const dealt = p.stats.damageDealt;
   items.push({ ok: dealt >= 10 || won, title: `Damage dealt: ${dealt}`, text: dealt >= 15 ? 'You applied real pressure.' : 'Little damage dealt. If you were the beatdown, try attacking earlier; if you were the control, make sure your late game is strong enough.' });
-  const lifeLost = 20 - p.life;
-  items.push({ ok: lifeLost < 15 || won, title: `Life lost: ${Math.max(0, lifeLost)}`, text: lifeLost > 15 ? 'You took a lot of damage. Trade creatures and use removal earlier to protect your life total.' : 'You kept your life total under control.' });
+  const lifeLost = (g.startLife || 20) - p.life, big = (g.startLife || 20) * 0.75;
+  items.push({ ok: lifeLost < big || won, title: `Life lost: ${Math.max(0, lifeLost)}`, text: lifeLost > big ? 'You took a lot of damage. Trade creatures and use removal earlier to protect your life total.' : 'You kept your life total under control.' });
   const lesson = won ? 'racing' : (turns.length < 6 ? 'development' : 'removal');
   return { won, summary: g.resultReason, eff, items, turns: turns.map((t) => ({ turn: t.turn, avail: t.avail, spent: t.spent, lands: t.lands })), lesson, opp: opp.name };
 };
@@ -2935,7 +3010,7 @@ const Settings = {
 MTG.Settings = Settings;
 
 /* ---------- text helpers ---------- */
-const KW_NAMES = { 'first strike': 'First strike', 'double strike': 'Double strike', flying: 'Flying', deathtouch: 'Deathtouch', lifelink: 'Lifelink', trample: 'Trample', vigilance: 'Vigilance', haste: 'Haste', reach: 'Reach', menace: 'Menace', defender: 'Defender', hexproof: 'Hexproof', indestructible: 'Indestructible', flash: 'Flash', cantBlock: "Can't block", cantAttack: "Can't attack", attacksEachCombat: 'Attacks each combat if able', 'hexproofFrom:B': 'Hexproof from black' };
+const KW_NAMES = { 'first strike': 'First strike', 'double strike': 'Double strike', flying: 'Flying', deathtouch: 'Deathtouch', lifelink: 'Lifelink', trample: 'Trample', vigilance: 'Vigilance', haste: 'Haste', reach: 'Reach', menace: 'Menace', defender: 'Defender', hexproof: 'Hexproof', indestructible: 'Indestructible', flash: 'Flash', cantBlock: "Can't block", cantAttack: "Can't attack", attacksEachCombat: 'Attacks each combat if able', 'hexproofFrom:B': 'Hexproof from black', forestwalk: 'Forestwalk', islandwalk: 'Islandwalk', swampwalk: 'Swampwalk', mountainwalk: 'Mountainwalk', plainswalk: 'Plainswalk' };
 const kwText = (kws) => kws.map((k) => KW_NAMES[k] || k).join(', ');
 function rulesText(d) {
   if (d.text) return d.text;
@@ -2943,7 +3018,7 @@ function rulesText(d) {
   return k.length ? kwText(k) + '.' : '';
 }
 const MANA_EMOJI = { W: '⚪', U: '🔵', B: '⚫', R: '🔴', G: '🟢', C: '◆' };
-const SUB_EMOJI = { Angel: '👼', Pegasus: '🦄', Bird: '🦅', Dragon: '🐉', Drake: '🐲', Elemental: '🌀', Spirit: '👻', Pirate: '🏴‍☠️', Octopus: '🐙', Wizard: '🧙', Knight: '⚔️', Noble: '👑', Soldier: '🛡️', Cat: '🐱', Ox: '🐂', Vampire: '🧛', Zombie: '🧟', Skeleton: '💀', Rat: '🐀', Aetherborn: '🩸', Goblin: '👺', Viashino: '🦎', Lizard: '🦎', Giant: '🗿', Elf: '🧝', Druid: '🌿', Beast: '🐗', Centaur: '🐴', Spider: '🕷️', Wurm: '🐛', Bear: '🐻', Juggernaut: '⚙️', Thopter: '🪽', Djinn: '🧞', Scout: '🧝', Human: '🧑', Berserker: '🪓' };
+const SUB_EMOJI = { Angel: '👼', Pegasus: '🦄', Bird: '🦅', Dragon: '🐉', Drake: '🐲', Elemental: '🌀', Spirit: '👻', Pirate: '🏴‍☠️', Octopus: '🐙', Wizard: '🧙', Knight: '⚔️', Noble: '👑', Soldier: '🛡️', Cat: '🐱', Ox: '🐂', Vampire: '🧛', Zombie: '🧟', Skeleton: '💀', Rat: '🐀', Aetherborn: '🩸', Goblin: '👺', Viashino: '🦎', Lizard: '🦎', Giant: '🗿', Elf: '🧝', Druid: '🌿', Beast: '🐗', Centaur: '🐴', Spider: '🕷️', Wurm: '🐛', Bear: '🐻', Juggernaut: '⚙️', Thopter: '🪽', Djinn: '🧞', Scout: '🧝', Human: '🧑', Berserker: '🪓', Dinosaur: '🦖', Noble: '👑', Rogue: '🗡️', Phyrexian: '👁️', Merfolk: '🧜' };
 const KW_ICON = { flying: '🕊️', 'first strike': '🗡️', 'double strike': '⚔️', deathtouch: '☠️', lifelink: '💖', trample: '🦏', vigilance: '👁️', haste: '💨', reach: '🕸️', hexproof: '🔒', indestructible: '💎', flash: '⚡', menace: '👥', defender: '🧱' };
 function manaHTML(cost) {
   if (!cost) return '';
@@ -2979,6 +3054,7 @@ const EFFECT_OVERRIDE = {
   'Opt': ['🔮', keycap(1) + '📖'], 'Divination': ['📖', keycap(2)], 'Tidings': ['📖', keycap(4)], "Sovereign's Bite": ['🩸', '💖'], 'Sleep': ['💤', '👥'],
   'Giant Growth': ['💪', '+3'], 'Blossoming Defense': ['💪', '🔒'], 'Brute Strength': ['💪', '🦏'], 'Overrun': ['💪', '🌊'], 'Hunt the Weak': ['🥊', '➕'],
   'Essence Scatter': ['🚫', '🐾'], 'Negate': ['🚫', '📜'], 'Cancel': ['🚫'], 'Unsummon': ['↩️'], 'Pacifism': ['🚫', '😴'], 'Banishing Light': ['☀️'], 'Valorous Stance': ['🛡️', '💀'],
+  'Akroma, Angel of Wrath': ['🕊️', '💨', '🛡️'], 'Talrand, Sky Summoner': ['🐲', '⚡'], 'Sheoldred, the Apocalypse': ['☠️', '💖', '🩸'], 'Krenko, Mob Boss': ['👥', '✖️'], 'Mirri, Cat Warrior': ['🗡️', '👁️', '🌲'],
   'Act of Treason': ['🎭', '💨'], 'Rancor': ['➕', '🦏'], 'Short Sword': ['➕', '1️⃣'], 'Bonesplitter': ['➕', '2️⃣'], 'Naturalize': ['🍃'],
 };
 const KW_FALLBACK = (d) => KW_ORDER.filter((k) => (d.kw || []).includes(k)).map((k) => KW_ICON[k]);
@@ -3005,7 +3081,7 @@ function costHTML_old(cost) {
 }
 const TYPE_INFO = { creature: ['🐾', 'Creature'], instant: ['⚡', 'Instant'], sorcery: ['📜', 'Sorcery'], enchantment: ['🔮', 'Enchantment'], artifact: ['⚙️', 'Artifact'], land: ['🌍', 'Land'] };
 const kindOf = (d) => (d.types.includes('Instant') ? 'instant' : d.types.includes('Sorcery') ? 'sorcery' : d.types.includes('Creature') ? 'creature' : d.types.includes('Land') ? 'land' : d.types.includes('Artifact') ? 'artifact' : 'enchantment');
-const typeLine = (d) => TYPE_INFO[kindOf(d)][0] + ' ' + [...d.types, ...(d.subtypes && d.subtypes.length ? ['—', ...d.subtypes] : [])].join(' ');
+const typeLine = (d) => TYPE_INFO[kindOf(d)][0] + ' ' + (d.legendary ? 'Legendary ' : '') + [...d.types, ...(d.subtypes && d.subtypes.length ? ['—', ...d.subtypes] : [])].join(' ');
 const faceClass = (d) => { if (d.types.includes('Land')) { const c = landCols(d); return 'L L' + (c.length === 1 ? c[0] : c.length ? 'M' : 'X'); } const cs = d.colors; if (cs.length === 0) return 'A'; if (cs.length > 1) return 'M'; return cs[0]; };
 
 // Keep `box` children equal to `els` in order, moving nodes only when needed (re-attaching a node cancels in-flight touches).
@@ -3099,6 +3175,7 @@ const UI = {
       if (g.isSick(c)) e.append(el('div', 'sickbadge', '💤'));
       if (g.has(c, 'cantAttack') && g.has(c, 'cantBlock')) e.append(el('div', 'zz', '🚫'));
     }
+    if (c.isCommander && onBf) e.append(el('div', 'badge crown', '👑'));
     const cn = Object.entries(c.counters).filter(([, v]) => v);
     if (onBf && cn.length) e.append(el('div', 'badge cnt', cn.map(([k, v]) => (k === 'p1p1' ? '+' + v : k === 'm1m1' ? '-' + v : v + k)).join(' ')));
     if (onBf && c.flags.skipUntap > 0) e.append(el('div', 'zz', '❄️'));
@@ -3153,10 +3230,18 @@ const UI = {
         mana = '<div class="manaline">' + Object.entries(tally).map(([k, v]) => `<span class="mchip"><i style="background:${k.length === 1 ? COLOR_HEX[k] : `linear-gradient(135deg,${COLOR_HEX[k[0]]} 50%,${COLOR_HEX[k[1] || k[0]]} 50%)`}"></i>${v}</span>`).join('') + (Object.keys(tally).length ? '' : '<span class="stat">no mana</span>') + '</div>';
         const pool = Object.entries(p.pool).filter(([, v]) => v > 0); if (pool.length) mana = mana.replace('</div>', pool.map(([k, v]) => `<span class="mchip">pool ${k}${v}</span>`).join('') + '</div>');
       }
-      bar.innerHTML = `<span class="name">${esc(p.name)}</span><span class="life" data-p="${pi}">♥ ${p.life}</span>` +
+      const cc = p.commanderCard; let cmd = '';
+      if (cc) {
+        const tax = g.cmdTax(p, cc), where = cc.zone === 'command' ? (tax ? `+${tax}` : '') : cc.zone === 'battlefield' ? '⚔️' : '';
+        const castable = pi === 0 && UI.mode === 'priority' && cc.zone === 'command' && g.canCast(p, cc).ok;
+        cmd = `<span class="cmdchip${castable ? ' castable' : ''}${UI.highlight.has(cc.id) ? ' rec' : ''}" data-cmd="1">👑 ${esc(cc.name.split(',')[0])}${where ? ' <i>' + where + '</i>' : ''}</span>`;
+      }
+      const cdmg = Math.max(0, ...Object.values(p.cmdDmg || {}), 0);
+      bar.innerHTML = `<span class="name">${esc(p.name)}</span><span class="life" data-p="${pi}">♥ ${p.life}</span>` + cmd + (cdmg ? `<span class="stat" title="Commander damage taken">🗡️<b>${cdmg}</b>/21</span>` : '') +
         (pi === 1 ? `<span class="stat">🖐 <b>${p.hand.length}</b></span>` : '') +
         `<span class="stat">📚 <b>${p.library.length}</b></span><span class="stat link" data-gy="${pi}">🪦 <b>${p.graveyard.length}</b></span>${p.exile.length ? `<span class="stat">✨ <b>${p.exile.length}</b></span>` : ''}` + mana;
       bar.querySelector('.life').onclick = () => UI.onPlayerTap(pi);
+      const cch = bar.querySelector('[data-cmd]'); if (cch) cch.onclick = () => UI.onCardTap(cc);
       const gy = bar.querySelector('[data-gy]'); gy.onclick = () => UI.showGraveyard(pi);
       if (UI.lastLife[pi] != null && UI.lastLife[pi] !== p.life) bar.querySelector('.life').classList.toggle('up', p.life > UI.lastLife[pi]);
       UI.lastLife[pi] = p.life;
@@ -3367,16 +3452,17 @@ const UI = {
       for (const a of c.attachments) st.push(a.name + ' attached');
       if (ch) { const extra = [...ch.kw].filter((k) => !(d.kw || []).includes(k)); if (extra.length) st.push('Has: ' + kwText(extra)); }
       st.push(c.controller === 0 ? 'You control it' : 'Opponent controls it');
-    } else if (c.zone) st.push('In ' + c.zone);
+    } else if (c.zone === 'command') { const tax = g.cmdTax(g.players[c.owner], c); st.push('In the command zone'); st.push(tax ? `Commander tax: +${tax} (cast ${tax / 2}×)` : 'Commander: no tax yet'); }
+    else if (c.zone) st.push('In ' + c.zone);
     if (st.length) h += `<div class="status">${st.map((s) => `<span>${esc(s)}</span>`).join('')}</div>`;
     info.innerHTML = h; wrap.append(big, info);
     const body = el('div'); body.append(wrap);
     const me = g.players[0]; const waiting = UI.mode !== 'priority';
     const acts = el('div');
     const addAct = (label, sub, enabled, fn, kind) => { const b = el('button', 'abtn ' + (kind || 'ability'), `${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}`); b.disabled = !enabled; b.onclick = () => { m.close(null); fn(); }; acts.append(b); };
-    if (c.zone === 'hand' && c.owner === 0) {
+    if ((c.zone === 'hand' || c.zone === 'command') && c.owner === 0) {
       if (g.isLand(c)) { const ck = g.canCast(me, c); addAct('🌍 Play land', ck.ok ? 'Put it onto the battlefield' : ck.reason, ck.ok && !waiting, () => UI.act({ type: 'land', card: c }), 'cast'); }
-      else { const ck = g.canCast(me, c); addAct(`✨ Cast ${d.name}`, ck.ok ? (d.cost ? 'Cost: ' + emojiCost(d.cost) : '') : (waiting && ck.ok !== false ? 'Wait for your priority' : ck.reason), ck.ok && !waiting, () => UI.act({ type: 'cast', card: c }), 'cast'); }
+      else { const ck = g.canCast(me, c); addAct(`✨ Cast ${d.name}`, ck.ok ? (d.cost ? 'Cost: ' + emojiCost(d.cost) + (g.cmdTax(me, c) ? ` + ${emojiCost(String(g.cmdTax(me, c)))} commander tax` : '') : '') : (waiting && ck.ok !== false ? 'Wait for your priority' : ck.reason), ck.ok && !waiting, () => UI.act({ type: 'cast', card: c }), 'cast'); }
     }
     const abilityZone = c.zone === 'battlefield' ? c.controller === 0 : (c.zone === 'graveyard' && c.owner === 0);
     if (abilityZone) d.abilities.forEach((ab, i) => { if (ab.mana) return; const ck = g.abilityUsable(me, c, i); addAct(ab.text || 'Ability', ab.cost && ab.cost.mana ? 'Cost: ' + emojiCost(ab.cost.mana) + (ab.cost.tap ? ', ↷ tap' : '') : (ab.cost && ab.cost.tap ? '↷ Tap' : ''), ck.ok && !waiting, () => UI.act({ type: 'activate', perm: c, idx: i })); });
@@ -3656,6 +3742,7 @@ const App = (MTG.App = {
       <div class="mana-row">${['W', 'U', 'B', 'R', 'G'].map((c) => `<span class="mana-dot" style="background:var(--${c})"></span>`).join('')}</div>
       <div class="logo">MAGIC DUEL<small>Play · Learn · Win</small></div>
       <button class="btn primary" id="mQuick">⚡ Quick play</button>
+      <button class="btn" id="mCmd">👑 Commander</button>
       <button class="btn" id="mDecks">🃏 Choose decks</button>
       <button class="btn" id="mGuide">📘 Strategy guide</button>
       <button class="btn" id="mSet">⚙️ Settings</button>
@@ -3665,6 +3752,7 @@ const App = (MTG.App = {
     </div>`;
     $('#mQuick').onclick = () => App.quickPlay();
     $('#mDecks').onclick = () => App.showDecks();
+    $('#mCmd').onclick = () => App.showCommander();
     $('#mGuide').onclick = () => App.showGuide();
     $('#mSet').onclick = () => App.showSettings();
     const mf = $('#mFs'); if (mf) mf.onclick = () => UI.toggleFullscreen();
@@ -3742,9 +3830,42 @@ const App = (MTG.App = {
       r.onclick = () => UI.inspect({ id: -1, def, name: n, zone: null, counters: {}, attachments: [], controller: 0, owner: 0, damage: 0, tapped: false, flags: {} }, {});
       body.append(r);
     }
+    if (d.commander) body.prepend(el('div', 'logline', `<b>👑 1×</b> ${esc(d.commander)} <span style="float:right">${UI.manaHTML(MTG.cards[d.commander].cost)}</span> <span style="color:var(--muted)">(commander)</span>`));
     const prof = Coach.deckProfile(Decks.expand(d.list));
     body.prepend(el('div', 'lesson', `<h3>${prof.archetype}</h3><p>${esc(prof.plan)}</p><p style="color:var(--muted);margin-top:6px">${esc(prof.tips.join(' '))}</p>`));
     UI.modal({ title: d.name, body });
+  },
+
+  /* ---------- Commander ---------- */
+  commanderRulesHTML() {
+    return `<div class="lesson"><h3>What is Commander?</h3><p>Commander is the most popular casual way to play Magic. Each deck is built around one <b>legendary creature, your commander</b>, and every other card must be different (<b>singleton</b>) and match the commander's colours. Games use 40 life and are slower and bigger than normal duels.</p></div>
+      <div class="lesson"><h3>The command zone</h3><p>Your commander starts <b>next to the battlefield, not in your deck</b>. You can cast it any time you could cast a creature. If it would die or be exiled, it goes back to the command zone, so you can always cast it again.</p></div>
+      <div class="lesson"><h3>Commander tax</h3><p>Each time you recast your commander from the command zone it costs <b>{2} more</b> for every previous cast. Cast it once: normal cost. Cast it again: +2. A third time: +4. Protect it, because getting it killed over and over gets expensive.</p></div>
+      <div class="lesson"><h3>Commander damage</h3><p>If one commander deals <b>21 combat damage</b> to a player over the game, that player loses, even if they have plenty of life. Watch the 🗡️ counter next to each life total.</p></div>
+      <div class="lesson"><h3>How it works in this app</h3><p>This version is <b>1 vs 1</b> (the real format is usually 3–4 players), with <b>40-card singleton decks</b> instead of 100 because the card pool is small. Everything else follows the real rules: 40 life, command zone, tax and 21 commander damage. The coach explains the commander decisions as they come up.</p></div>`;
+  },
+  showCommander() {
+    const s = $('#screen-commander'); const S = App.cmdSel || (App.cmdSel = { mine: 'c-krenko', opp: 'random' }); s.innerHTML = '';
+    s.append(el('div', 'topbar', '<button class="back" id="cBack">←</button><h2>Commander</h2><button class="btn small ghost" id="cHow">How it works</button>'));
+    const sc = el('div', 'scroll pad cmdlist'); sc.style.flex = '1';
+    sc.append(el('p', 'menu-sub', 'Pick your commander. Its deck is built to match: 40 cards, singleton, only that commander\'s colours.'));
+    for (const d of Decks.commanders) {
+      const cd = MTG.cards[d.commander]; const prof = Coach.deckProfile(Decks.names(d));
+      const c = el('div', 'deckcard' + (S.mine === d.id ? ' sel' : ''), `<div class="row"><h3>👑 ${esc(d.commander.split(',')[0])}</h3>${pips(cd.colors)}<span class="tag">${prof.archetype}</span></div><p><b>${esc(d.commander)}</b> · ${esc(UI.emojiCost ? UI.emojiCost(cd.cost) : cd.cost)} · ${cd.power}/${cd.toughness}</p><p>${esc(cd.text)}</p><p><b>Plan:</b> ${esc(d.plan)}</p><div class="row"><button class="btn small ghost" data-view="${d.id}">View deck</button></div>`);
+      c.onclick = (e) => { if (e.target.dataset.view) { App.viewDeck(d); return; } S.mine = d.id; App.showCommander(); };
+      sc.append(c);
+    }
+    const bottom = el('div', 'bottombar');
+    bottom.innerHTML = `<div class="field-row"><span>Opponent</span><select id="cOpp"><option value="random">Random commander</option>${Decks.commanders.map((d) => `<option value="${d.id}">${esc(d.commander.split(',')[0])}</option>`).join('')}</select></div><button class="btn primary" id="cStart" style="max-width:none">Start Commander game</button>`;
+    s.append(sc, bottom); $('#cOpp', s).value = S.opp; $('#cOpp', s).onchange = (e) => { S.opp = e.target.value; };
+    $('#cBack', s).onclick = () => App.showMenu(); $('#cHow', s).onclick = () => UI.modal({ title: 'How Commander works', body: App.commanderRulesHTML() });
+    $('#cStart', s).onclick = () => {
+      const mine = Decks.commanders.find((d) => d.id === S.mine);
+      let opp = S.opp === 'random' ? null : Decks.commanders.find((d) => d.id === S.opp);
+      if (!opp) { const others = Decks.commanders.filter((d) => d !== mine); opp = others[Math.floor(Math.random() * others.length)]; }
+      App.startGame(mine, opp, { commander: true });
+    };
+    UI.showScreen('commander');
   },
 
   /* ---------- settings & guide ---------- */
@@ -3783,6 +3904,7 @@ const App = (MTG.App = {
   guideHTML() {
     let h = '<div class="lesson"><h3>Controls</h3><p><b>Tap</b> a card to see it and its actions (cast, play land, activate). <b>Press and hold</b> any card to inspect it. Cards with a green glow in your hand are castable. Mana is paid automatically from your lands. Press the gold button to move the game on: it always says what it will do next. When you attack, tap your creatures then confirm; when you block, tap your blocker, then the attacker. 💡 asks the coach, 📜 shows the log, tap a graveyard icon to see it.</p></div><p class="menu-sub" style="max-width:none">The Coach in this game uses the same planner as the computer opponent, so its advice is a real, working strategy — plus the reasoning behind it. These are the core ideas it keeps coming back to.</p>';
     for (const k of Object.keys(Coach.lessons)) { const L = Coach.lessons[k]; h += `<div class="lesson"><h3>${esc(L.title)}</h3><p>${esc(L.text)}</p></div>`; }
+    h += App.commanderRulesHTML() + ['commander', 'cmdtax'].map((k) => { const L = Coach.lessons[k]; return `<div class="lesson"><h3>${esc(L.title)}</h3><p>${esc(L.text)}</p></div>`; }).join('');
     h += `<div class="lesson"><h3>Turn checklist</h3><p>1) Check for lethal for both players. 2) Play a land. 3) Remove the biggest threat if the trade is good. 4) Attack if it is safe. 5) Spend the rest of your mana on the best development. 6) Keep instants for when they matter.</p></div>`;
     return h;
   },
@@ -3795,17 +3917,19 @@ const App = (MTG.App = {
   showGuideModal() { UI.modal({ title: 'Strategy guide', body: App.guideHTML() }); },
 
   /* ---------- game lifecycle ---------- */
-  startGame(myDeck, oppDeck) {
-    App.last = [myDeck, oppDeck]; Images.reset();
+  startGame(myDeck, oppDeck, opts) {
+    opts = opts || {}; const cmd = !!opts.commander;
+    App.last = [myDeck, oppDeck, opts]; Images.reset();
     if (Settings.fullscreen && !UI.isNative && !UI.fsElement()) UI.setFullscreen(true);
     const human = new MTG.HumanController(), ai = new MTG.AIController();
-    const g = new MTG.Game({ decks: [Decks.names(myDeck), Decks.names(oppDeck)], controllers: [human, ai], names: ['You', 'Opponent'], deckNames: [myDeck.name, oppDeck.name] });
+    const g = new MTG.Game({ decks: [Decks.names(myDeck), Decks.names(oppDeck)], controllers: [human, ai], names: ['You', 'Opponent'], deckNames: [myDeck.name, oppDeck.name], ...(cmd ? { commanders: [myDeck.commander, oppDeck.commander], startLife: 40 } : {}) });
     App.game = g; UI.bindGame(g); UI.showScreen('game'); UI.render();
     Images.preload([...Decks.names(myDeck), ...Decks.names(oppDeck)], 'small');
     const mp = Coach.deckProfile(Decks.names(myDeck)), op = Coach.deckProfile(Decks.names(oppDeck));
     const brief = el('div', 'coach');
     brief.innerHTML = `<div class="item"><b>You: ${esc(myDeck.name)} <span style="color:var(--muted)">(${mp.archetype})</span></b><span>${esc(mp.plan)}</span></div>
       <div class="item" style="border-left-color:#ff8f86"><b>Opponent: ${esc(oppDeck.name)} <span style="color:var(--muted)">(${op.archetype})</span></b><span>${esc(op.plan)}</span></div>` +
+      (cmd ? `<div class="item" style="border-left-color:var(--gold)"><b>👑 Commander game</b><span>Your commander <b>${esc(myDeck.commander)}</b> waits in the command zone (tap the 👑 chip in your bar to cast it). 40 life. 21 combat damage from one commander wins. Recasting costs {2} more each time.</span></div>` : '') +
       (Settings.hints ? `<div class="lessonbox"><b>Matchup tip.</b> ${esc(Coach.matchup(mp, op))}</div>` : '');
     const m = UI.modal({ title: 'Match start', body: brief, center: true, closable: false, buttons: [{ label: 'Let\'s play', cls: 'primary', value: true }] });
     m.promise.then(() => {
@@ -3835,7 +3959,7 @@ const App = (MTG.App = {
       `<div class="alts"><b>Mana used each of your turns</b>` + rv.turns.map((t) => `<div class="tr"><span>T${Math.ceil(t.turn / 2)}</span><div class="bar"><i style="width:${Math.min(100, 100 * t.spent / maxA)}%"></i></div><span style="width:56px">${t.spent}/${t.avail}</span></div>`).join('') + `</div>` +
       `<div class="lessonbox"><b>Strategy: ${esc(Coach.lessons[rv.lesson].title)}.</b> ${esc(Coach.lessons[rv.lesson].text)}</div>`;
     const m = UI.modal({ title: 'Game review', body, closable: false, buttons: [{ label: 'Menu', value: 'menu', cls: 'ghost' }, { label: 'Rematch', value: 'again', cls: 'primary' }] });
-    m.promise.then((v) => { if (v === 'again') App.startGame(App.last[0], App.last[1]); else App.showMenu(); });
+    m.promise.then((v) => { if (v === 'again') App.startGame(App.last[0], App.last[1], App.last[2]); else App.showMenu(); });
   },
   gameMenu() {
     const g = App.game; if (!g || g.over) { App.showMenu(); return; }

@@ -23,6 +23,8 @@ Coach.lessons = {
   protect: { title: 'Protecting your creatures', text: 'A protection spell in response to removal (indestructible, hexproof, +toughness) wins you a full card and the opponent\'s mana. You need to leave mana open and hold priority-aware instants — responding is what the stack is for.' },
   trick: { title: 'Combat tricks', text: 'Pump spells and instant removal are strongest after blockers are declared: the opponent has committed and cannot undo it. The best trick turns a trade or a loss into a one-sided win. Do not cast a trick when your creature would have survived anyway.' },
   racing: { title: 'Who is the beatdown?', text: 'In every matchup one player is the beatdown (the aggressor) and the other is the control. If you are the beatdown, attack and use your spells to push damage. If you are the control, trade resources, stabilise the board and win with card quality. Playing the wrong role is a classic way to lose.' },
+  commander: { title: 'Playing Commander', text: 'Your commander is your best card and it keeps coming back, so build your whole game plan around it. Cast it as soon as you can afford it, protect it with your removal and counterspells, and remember it can attack for 21 total damage on its own. Do not be afraid to let it trade once: it returns to the command zone, you just pay a little more next time.' },
+  cmdtax: { title: 'Commander tax', text: 'Every time you recast your commander from the command zone it costs {2} more for each time you cast it before. Early on, casting it twice is fine. Later, recasting becomes a real cost, so prefer keeping it safe from removal, and count the tax when you plan your mana.' },
   overextend: { title: 'Do not overextend', text: 'Putting too many creatures onto the board into a possible sweeper (like Pyroclasm or Goblin Chainwhirler) can lose you the game. If you are already ahead, keep a threat or two in hand as insurance.' },
 };
 
@@ -111,6 +113,7 @@ Coach.adviseMain = function (g, p) {
     items.push({ text: (s.kind === 'land' ? `Play ${s.card.name}` : s.kind === 'cast' ? `Cast ${s.card.name}` : `Activate ${s.perm.name}`) + (later ? ' (after combat)' : ''), why: why + (later ? ' Cast it after combat in Main 2: the opponent has less information when deciding blocks, and your mana stays open for tricks during combat.' : '') });
     highlight.push((s.card || s.perm).id);
     if (!lethalStep && s.principle && ['removal', 'ramp', 'card-advantage', 'mana', 'tempo', 'reach'].includes(s.principle)) lesson = s.principle;
+    if (s.card && s.card.isCommander) lesson = 'commander';
   }
   if (plan.danger && plan.danger.near) {
     const d = plan.danger;
@@ -234,8 +237,8 @@ Coach.gameReview = function (g, pi) {
   items.push({ ok: p.stats.missedLands === 0, title: p.stats.missedLands ? `Missed land drops: ${p.stats.missedLands}` : 'Every land drop made', text: p.stats.missedLands ? 'You skipped a land drop with a land in hand. Always play a land if you have one (unless a trick needs the hidden information).' : 'You played a land every turn you could.' });
   const dealt = p.stats.damageDealt;
   items.push({ ok: dealt >= 10 || won, title: `Damage dealt: ${dealt}`, text: dealt >= 15 ? 'You applied real pressure.' : 'Little damage dealt. If you were the beatdown, try attacking earlier; if you were the control, make sure your late game is strong enough.' });
-  const lifeLost = 20 - p.life;
-  items.push({ ok: lifeLost < 15 || won, title: `Life lost: ${Math.max(0, lifeLost)}`, text: lifeLost > 15 ? 'You took a lot of damage. Trade creatures and use removal earlier to protect your life total.' : 'You kept your life total under control.' });
+  const lifeLost = (g.startLife || 20) - p.life, big = (g.startLife || 20) * 0.75;
+  items.push({ ok: lifeLost < big || won, title: `Life lost: ${Math.max(0, lifeLost)}`, text: lifeLost > big ? 'You took a lot of damage. Trade creatures and use removal earlier to protect your life total.' : 'You kept your life total under control.' });
   const lesson = won ? 'racing' : (turns.length < 6 ? 'development' : 'removal');
   return { won, summary: g.resultReason, eff, items, turns: turns.map((t) => ({ turn: t.turn, avail: t.avail, spent: t.spent, lands: t.lands })), lesson, opp: opp.name };
 };

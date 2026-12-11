@@ -24,7 +24,7 @@ const Settings = {
 MTG.Settings = Settings;
 
 /* ---------- text helpers ---------- */
-const KW_NAMES = { 'first strike': 'First strike', 'double strike': 'Double strike', flying: 'Flying', deathtouch: 'Deathtouch', lifelink: 'Lifelink', trample: 'Trample', vigilance: 'Vigilance', haste: 'Haste', reach: 'Reach', menace: 'Menace', defender: 'Defender', hexproof: 'Hexproof', indestructible: 'Indestructible', flash: 'Flash', cantBlock: "Can't block", cantAttack: "Can't attack", attacksEachCombat: 'Attacks each combat if able', 'hexproofFrom:B': 'Hexproof from black' };
+const KW_NAMES = { 'first strike': 'First strike', 'double strike': 'Double strike', flying: 'Flying', deathtouch: 'Deathtouch', lifelink: 'Lifelink', trample: 'Trample', vigilance: 'Vigilance', haste: 'Haste', reach: 'Reach', menace: 'Menace', defender: 'Defender', hexproof: 'Hexproof', indestructible: 'Indestructible', flash: 'Flash', cantBlock: "Can't block", cantAttack: "Can't attack", attacksEachCombat: 'Attacks each combat if able', 'hexproofFrom:B': 'Hexproof from black', forestwalk: 'Forestwalk', islandwalk: 'Islandwalk', swampwalk: 'Swampwalk', mountainwalk: 'Mountainwalk', plainswalk: 'Plainswalk' };
 const kwText = (kws) => kws.map((k) => KW_NAMES[k] || k).join(', ');
 function rulesText(d) {
   if (d.text) return d.text;
@@ -32,7 +32,7 @@ function rulesText(d) {
   return k.length ? kwText(k) + '.' : '';
 }
 const MANA_EMOJI = { W: '⚪', U: '🔵', B: '⚫', R: '🔴', G: '🟢', C: '◆' };
-const SUB_EMOJI = { Angel: '👼', Pegasus: '🦄', Bird: '🦅', Dragon: '🐉', Drake: '🐲', Elemental: '🌀', Spirit: '👻', Pirate: '🏴‍☠️', Octopus: '🐙', Wizard: '🧙', Knight: '⚔️', Noble: '👑', Soldier: '🛡️', Cat: '🐱', Ox: '🐂', Vampire: '🧛', Zombie: '🧟', Skeleton: '💀', Rat: '🐀', Aetherborn: '🩸', Goblin: '👺', Viashino: '🦎', Lizard: '🦎', Giant: '🗿', Elf: '🧝', Druid: '🌿', Beast: '🐗', Centaur: '🐴', Spider: '🕷️', Wurm: '🐛', Bear: '🐻', Juggernaut: '⚙️', Thopter: '🪽', Djinn: '🧞', Scout: '🧝', Human: '🧑', Berserker: '🪓' };
+const SUB_EMOJI = { Angel: '👼', Pegasus: '🦄', Bird: '🦅', Dragon: '🐉', Drake: '🐲', Elemental: '🌀', Spirit: '👻', Pirate: '🏴‍☠️', Octopus: '🐙', Wizard: '🧙', Knight: '⚔️', Noble: '👑', Soldier: '🛡️', Cat: '🐱', Ox: '🐂', Vampire: '🧛', Zombie: '🧟', Skeleton: '💀', Rat: '🐀', Aetherborn: '🩸', Goblin: '👺', Viashino: '🦎', Lizard: '🦎', Giant: '🗿', Elf: '🧝', Druid: '🌿', Beast: '🐗', Centaur: '🐴', Spider: '🕷️', Wurm: '🐛', Bear: '🐻', Juggernaut: '⚙️', Thopter: '🪽', Djinn: '🧞', Scout: '🧝', Human: '🧑', Berserker: '🪓', Dinosaur: '🦖', Noble: '👑', Rogue: '🗡️', Phyrexian: '👁️', Merfolk: '🧜' };
 const KW_ICON = { flying: '🕊️', 'first strike': '🗡️', 'double strike': '⚔️', deathtouch: '☠️', lifelink: '💖', trample: '🦏', vigilance: '👁️', haste: '💨', reach: '🕸️', hexproof: '🔒', indestructible: '💎', flash: '⚡', menace: '👥', defender: '🧱' };
 function manaHTML(cost) {
   if (!cost) return '';
@@ -68,6 +68,7 @@ const EFFECT_OVERRIDE = {
   'Opt': ['🔮', keycap(1) + '📖'], 'Divination': ['📖', keycap(2)], 'Tidings': ['📖', keycap(4)], "Sovereign's Bite": ['🩸', '💖'], 'Sleep': ['💤', '👥'],
   'Giant Growth': ['💪', '+3'], 'Blossoming Defense': ['💪', '🔒'], 'Brute Strength': ['💪', '🦏'], 'Overrun': ['💪', '🌊'], 'Hunt the Weak': ['🥊', '➕'],
   'Essence Scatter': ['🚫', '🐾'], 'Negate': ['🚫', '📜'], 'Cancel': ['🚫'], 'Unsummon': ['↩️'], 'Pacifism': ['🚫', '😴'], 'Banishing Light': ['☀️'], 'Valorous Stance': ['🛡️', '💀'],
+  'Akroma, Angel of Wrath': ['🕊️', '💨', '🛡️'], 'Talrand, Sky Summoner': ['🐲', '⚡'], 'Sheoldred, the Apocalypse': ['☠️', '💖', '🩸'], 'Krenko, Mob Boss': ['👥', '✖️'], 'Mirri, Cat Warrior': ['🗡️', '👁️', '🌲'],
   'Act of Treason': ['🎭', '💨'], 'Rancor': ['➕', '🦏'], 'Short Sword': ['➕', '1️⃣'], 'Bonesplitter': ['➕', '2️⃣'], 'Naturalize': ['🍃'],
 };
 const KW_FALLBACK = (d) => KW_ORDER.filter((k) => (d.kw || []).includes(k)).map((k) => KW_ICON[k]);
@@ -94,7 +95,7 @@ function costHTML_old(cost) {
 }
 const TYPE_INFO = { creature: ['🐾', 'Creature'], instant: ['⚡', 'Instant'], sorcery: ['📜', 'Sorcery'], enchantment: ['🔮', 'Enchantment'], artifact: ['⚙️', 'Artifact'], land: ['🌍', 'Land'] };
 const kindOf = (d) => (d.types.includes('Instant') ? 'instant' : d.types.includes('Sorcery') ? 'sorcery' : d.types.includes('Creature') ? 'creature' : d.types.includes('Land') ? 'land' : d.types.includes('Artifact') ? 'artifact' : 'enchantment');
-const typeLine = (d) => TYPE_INFO[kindOf(d)][0] + ' ' + [...d.types, ...(d.subtypes && d.subtypes.length ? ['—', ...d.subtypes] : [])].join(' ');
+const typeLine = (d) => TYPE_INFO[kindOf(d)][0] + ' ' + (d.legendary ? 'Legendary ' : '') + [...d.types, ...(d.subtypes && d.subtypes.length ? ['—', ...d.subtypes] : [])].join(' ');
 const faceClass = (d) => { if (d.types.includes('Land')) { const c = landCols(d); return 'L L' + (c.length === 1 ? c[0] : c.length ? 'M' : 'X'); } const cs = d.colors; if (cs.length === 0) return 'A'; if (cs.length > 1) return 'M'; return cs[0]; };
 
 // Keep `box` children equal to `els` in order, moving nodes only when needed (re-attaching a node cancels in-flight touches).
@@ -188,6 +189,7 @@ const UI = {
       if (g.isSick(c)) e.append(el('div', 'sickbadge', '💤'));
       if (g.has(c, 'cantAttack') && g.has(c, 'cantBlock')) e.append(el('div', 'zz', '🚫'));
     }
+    if (c.isCommander && onBf) e.append(el('div', 'badge crown', '👑'));
     const cn = Object.entries(c.counters).filter(([, v]) => v);
     if (onBf && cn.length) e.append(el('div', 'badge cnt', cn.map(([k, v]) => (k === 'p1p1' ? '+' + v : k === 'm1m1' ? '-' + v : v + k)).join(' ')));
     if (onBf && c.flags.skipUntap > 0) e.append(el('div', 'zz', '❄️'));
@@ -242,10 +244,18 @@ const UI = {
         mana = '<div class="manaline">' + Object.entries(tally).map(([k, v]) => `<span class="mchip"><i style="background:${k.length === 1 ? COLOR_HEX[k] : `linear-gradient(135deg,${COLOR_HEX[k[0]]} 50%,${COLOR_HEX[k[1] || k[0]]} 50%)`}"></i>${v}</span>`).join('') + (Object.keys(tally).length ? '' : '<span class="stat">no mana</span>') + '</div>';
         const pool = Object.entries(p.pool).filter(([, v]) => v > 0); if (pool.length) mana = mana.replace('</div>', pool.map(([k, v]) => `<span class="mchip">pool ${k}${v}</span>`).join('') + '</div>');
       }
-      bar.innerHTML = `<span class="name">${esc(p.name)}</span><span class="life" data-p="${pi}">♥ ${p.life}</span>` +
+      const cc = p.commanderCard; let cmd = '';
+      if (cc) {
+        const tax = g.cmdTax(p, cc), where = cc.zone === 'command' ? (tax ? `+${tax}` : '') : cc.zone === 'battlefield' ? '⚔️' : '';
+        const castable = pi === 0 && UI.mode === 'priority' && cc.zone === 'command' && g.canCast(p, cc).ok;
+        cmd = `<span class="cmdchip${castable ? ' castable' : ''}${UI.highlight.has(cc.id) ? ' rec' : ''}" data-cmd="1">👑 ${esc(cc.name.split(',')[0])}${where ? ' <i>' + where + '</i>' : ''}</span>`;
+      }
+      const cdmg = Math.max(0, ...Object.values(p.cmdDmg || {}), 0);
+      bar.innerHTML = `<span class="name">${esc(p.name)}</span><span class="life" data-p="${pi}">♥ ${p.life}</span>` + cmd + (cdmg ? `<span class="stat" title="Commander damage taken">🗡️<b>${cdmg}</b>/21</span>` : '') +
         (pi === 1 ? `<span class="stat">🖐 <b>${p.hand.length}</b></span>` : '') +
         `<span class="stat">📚 <b>${p.library.length}</b></span><span class="stat link" data-gy="${pi}">🪦 <b>${p.graveyard.length}</b></span>${p.exile.length ? `<span class="stat">✨ <b>${p.exile.length}</b></span>` : ''}` + mana;
       bar.querySelector('.life').onclick = () => UI.onPlayerTap(pi);
+      const cch = bar.querySelector('[data-cmd]'); if (cch) cch.onclick = () => UI.onCardTap(cc);
       const gy = bar.querySelector('[data-gy]'); gy.onclick = () => UI.showGraveyard(pi);
       if (UI.lastLife[pi] != null && UI.lastLife[pi] !== p.life) bar.querySelector('.life').classList.toggle('up', p.life > UI.lastLife[pi]);
       UI.lastLife[pi] = p.life;
@@ -456,16 +466,17 @@ const UI = {
       for (const a of c.attachments) st.push(a.name + ' attached');
       if (ch) { const extra = [...ch.kw].filter((k) => !(d.kw || []).includes(k)); if (extra.length) st.push('Has: ' + kwText(extra)); }
       st.push(c.controller === 0 ? 'You control it' : 'Opponent controls it');
-    } else if (c.zone) st.push('In ' + c.zone);
+    } else if (c.zone === 'command') { const tax = g.cmdTax(g.players[c.owner], c); st.push('In the command zone'); st.push(tax ? `Commander tax: +${tax} (cast ${tax / 2}×)` : 'Commander: no tax yet'); }
+    else if (c.zone) st.push('In ' + c.zone);
     if (st.length) h += `<div class="status">${st.map((s) => `<span>${esc(s)}</span>`).join('')}</div>`;
     info.innerHTML = h; wrap.append(big, info);
     const body = el('div'); body.append(wrap);
     const me = g.players[0]; const waiting = UI.mode !== 'priority';
     const acts = el('div');
     const addAct = (label, sub, enabled, fn, kind) => { const b = el('button', 'abtn ' + (kind || 'ability'), `${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}`); b.disabled = !enabled; b.onclick = () => { m.close(null); fn(); }; acts.append(b); };
-    if (c.zone === 'hand' && c.owner === 0) {
+    if ((c.zone === 'hand' || c.zone === 'command') && c.owner === 0) {
       if (g.isLand(c)) { const ck = g.canCast(me, c); addAct('🌍 Play land', ck.ok ? 'Put it onto the battlefield' : ck.reason, ck.ok && !waiting, () => UI.act({ type: 'land', card: c }), 'cast'); }
-      else { const ck = g.canCast(me, c); addAct(`✨ Cast ${d.name}`, ck.ok ? (d.cost ? 'Cost: ' + emojiCost(d.cost) : '') : (waiting && ck.ok !== false ? 'Wait for your priority' : ck.reason), ck.ok && !waiting, () => UI.act({ type: 'cast', card: c }), 'cast'); }
+      else { const ck = g.canCast(me, c); addAct(`✨ Cast ${d.name}`, ck.ok ? (d.cost ? 'Cost: ' + emojiCost(d.cost) + (g.cmdTax(me, c) ? ` + ${emojiCost(String(g.cmdTax(me, c)))} commander tax` : '') : '') : (waiting && ck.ok !== false ? 'Wait for your priority' : ck.reason), ck.ok && !waiting, () => UI.act({ type: 'cast', card: c }), 'cast'); }
     }
     const abilityZone = c.zone === 'battlefield' ? c.controller === 0 : (c.zone === 'graveyard' && c.owner === 0);
     if (abilityZone) d.abilities.forEach((ab, i) => { if (ab.mana) return; const ck = g.abilityUsable(me, c, i); addAct(ab.text || 'Ability', ab.cost && ab.cost.mana ? 'Cost: ' + emojiCost(ab.cost.mana) + (ab.cost.tap ? ', ↷ tap' : '') : (ab.cost && ab.cost.tap ? '↷ Tap' : ''), ck.ok && !waiting, () => UI.act({ type: 'activate', perm: c, idx: i })); });

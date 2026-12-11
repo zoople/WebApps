@@ -3,7 +3,7 @@ const { chromium, devices } = require('playwright'); const path = require('path'
 const out = '/tmp/claude-0/-home-user/3574b951-5182-50f1-8d91-b71245da2b80/scratchpad/shots/';
 const profiles = ['Pixel 7', 'Pixel 5', 'Galaxy S8', 'Galaxy S9+'];
 (async () => {
-  const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args: ['--no-sandbox'] });
+  const b = await chromium.launch({ args: ['--no-sandbox'] });
   for (const name of profiles) {
     const dev = devices[name]; const ctx = await b.newContext({ ...dev, viewport: dev.viewport });
     const page = await ctx.newPage(); const problems = [];
@@ -34,6 +34,7 @@ const profiles = ['Pixel 7', 'Pixel 5', 'Galaxy S8', 'Galaxy S9+'];
     }
     // settle: close stray dialogs, wait for a quiet moment
     await page.evaluate(() => { while (MTG.UI.closeTopDialog()); }); await page.waitForTimeout(800);
+    await page.evaluate(() => { document.querySelector('#handWrap').scrollLeft = 0; }); await page.waitForTimeout(200);
     const cdp = await ctx.newCDPSession(page);
     // long-press inspect (3 tries: the opponent may be mid-animation)
     let opened = 0;
@@ -43,6 +44,7 @@ const profiles = ['Pixel 7', 'Pixel 5', 'Galaxy S8', 'Galaxy S9+'];
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await page.waitForTimeout(750); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(300);
       opened = await page.locator('.inspect').count(); await page.evaluate(() => { while (MTG.UI.closeTopDialog()); }); await page.waitForTimeout(300);
     }
+    if (!opened) { const pt = await page.evaluate(() => { const c = document.querySelector('#hand .card'); const r = c.getBoundingClientRect(); const e = document.elementFromPoint(r.x + 10, r.y + 30); return { at: e ? (e.id || e.className || e.tagName).toString().slice(0, 60) : null, handTop: Math.round(r.y), vh: innerHeight, scrollLeft: document.querySelector('#handWrap').scrollLeft, bar: document.querySelector('#promptBar') && !document.querySelector('#promptBar').classList.contains('hidden') }; }); problems.push('TOUCH TARGET ' + JSON.stringify(pt)); }
     if (!opened) problems.push('long-press did not open inspect (3 tries) ' + JSON.stringify(await page.evaluate(() => ({ hand: MTG.App.game.players[0].hand.length, cards: document.querySelectorAll('#hand .card').length, mode: MTG.UI.mode, over: MTG.App.game.over, modals: document.querySelectorAll('#modal-root .modal').length }))));
     // manual touch swipe on the hand
     const hb = await page.locator('#handWrap').boundingBox(); const ys = hb.y + 60;

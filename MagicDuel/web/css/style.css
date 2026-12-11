@@ -392,3 +392,12 @@ select{background:var(--panel2);color:var(--text);border:1px solid var(--line);b
 .abtn.cast:disabled small{color:#aab3c9;font-weight:600}
 .abtn.ability{background:#16314f;border-color:#3d6ea8;color:#d8e8ff}
 .abtn.ability:disabled{background:var(--panel2);color:var(--muted);border-color:var(--line);opacity:.8}
+
+/* ===== Commander ===== */
+.cmdchip{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:99px;background:#2a2410;border:1px solid var(--gold2);color:#f3d789;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}
+.cmdchip i{font-style:normal;color:#fff;background:rgba(0,0,0,.4);border-radius:8px;padding:0 4px}
+.cmdchip.castable{box-shadow:0 0 0 2px #46c47c;background:#16301f}
+.cmdchip.rec{box-shadow:0 0 0 2px #e3b95a;animation:pulse 1.2s infinite}
+.card .crown{left:50%;top:-9px;transform:translateX(-50%);font-size:12px;padding:1px 4px;background:rgba(40,30,5,.9);border-color:var(--gold)}
+.pbar .name{max-width:60px}
+.cmdlist .deckcard .row h3{font-size:16px}
