@@ -10,7 +10,7 @@ OUT=build; rm -rf $OUT; mkdir -p $OUT/classes $OUT/assets
 cp -r web $OUT/assets/web
 
 # Keystore: debug key, created once and kept out of git
-KS=${KS:-$HOME/.magicduel-debug.keystore}
+KS=${KS:-android/debug.keystore}   # debug key kept in the repo (password "android") so every build has the same signature and installs as an update
 [ -f "$KS" ] || keytool -genkeypair -keystore "$KS" -storepass android -keypass android \
   -alias debug -keyalg RSA -keysize 2048 -validity 36500 -dname "CN=Magic Duel Debug" >/dev/null 2>&1
 
