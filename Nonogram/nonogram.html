@@ -19,7 +19,8 @@ html,body{margin:0;height:100%;background:#14161c;color:#e7e9ee;font-family:syst
 #app{height:100%;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 header{display:flex;align-items:center;gap:8px;padding:8px 10px;flex:0 0 auto}
 header h1{font-size:18px;margin:0;flex:1;font-weight:700;letter-spacing:.02em}
-header h1 small{font-weight:500;color:#8b93a7;font-size:12px;margin-left:6px}
+header h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header h1 small{font-weight:500;color:#8b93a7;font-size:11px;margin-left:6px}
 button{font:inherit;color:#e7e9ee;background:#262b38;border:1px solid #343b4d;border-radius:10px;padding:9px 12px;cursor:pointer;touch-action:manipulation}
 button:active{background:#323a4e}
 button.on{background:#e8c26a;color:#1b1608;border-color:#e8c26a;font-weight:700}
@@ -49,7 +50,7 @@ details ul{margin:8px 0 0;padding-left:18px}
 #boardWrap{flex:1;min-height:0;position:relative}
 canvas#board{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #tools{display:flex;gap:8px;padding:8px 10px;flex:0 0 auto;flex-wrap:wrap;justify-content:center}
-#tools button{flex:1 1 0;min-width:68px}
+#tools button{flex:1 1 0;min-width:52px;padding:9px 4px;font-size:14px}
 #modal{position:fixed;inset:0;background:rgba(10,11,15,.8);display:none;align-items:center;justify-content:center;z-index:5;padding:20px}
 #modal .box{background:#1d212c;border:1px solid #343b4d;border-radius:16px;padding:18px;text-align:center;max-width:340px;width:100%}
 #modal canvas{width:160px;height:160px;image-rendering:pixelated;background:#14161c;border-radius:8px}
@@ -78,6 +79,8 @@ canvas#board{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
     <summary>How it works</summary>
     <ul>
      <li>Each number is a run of filled cells in that row or column, in order, with at least one gap between runs.</li>
+     <li>Cells marked X are locked: you cannot fill them. To change one, use X mode and tap the X again. Filled cells are locked against X the same way.</li>
+     <li>Zoom in with a two-finger pinch (two fingers also pan) or the <b>Zoom</b> button (1×, 2×, 3×). The mouse wheel zooms on desktop.</li>
      <li>Tap or drag to fill cells. Switch to <b>X</b> mode to mark cells you know are empty. On desktop, right-click also marks.</li>
      <li>When you finish a line correctly, its empty cells fill with X automatically, the line flashes and its clues grey out.</li>
      <li>Every puzzle can be solved by logic alone, no guessing needed.</li>
@@ -93,6 +96,7 @@ canvas#board{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
   <div id="boardWrap"><canvas id="board"></canvas></div>
   <div id="tools">
    <button id="modeBtn">Fill</button>
+   <button id="zoomBtn">Zoom</button>
    <button id="undoBtn">Undo</button>
    <button id="checkBtn">Check</button>
    <button id="hintBtn">Hint</button>
@@ -111,7 +115,7 @@ canvas#board{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 <script>
 (function(){
 "use strict";
-const VERSION='v1.3 · 17 Dec 2026';
+const VERSION='v1.4 · 17 Dec 2026';
 var PUZZLES=[{"id":"e1","name":"Heart","theme":"classic","n":5,"bg":"#f7d6e0","art":[".r.r.","rmrrr","rrrrr",".rrr.","..r.."]},{"id":"e2","name":"House","theme":"classic","n":5,"bg":"#bfe3f7","art":["..r..",".rrr.","rrrrr","ee.ee","ee.ee"]},{"id":"e3","name":"Cat","theme":"classic","n":5,"bg":"#2d2a4a","art":["o...o","oo.oo","ooooo","o.o.o",".ooo."]},{"id":"e4","name":"Mushroom","theme":"classic","n":5,"bg":"#cfe8c8","art":[".rrr.","r.r.r","rrrrr","..e..",".eee."]},{"id":"e5","name":"Ghost","theme":"classic","n":5,"bg":"#2a2440","art":[".www.","w.w.w","wwwww","wwwww","w.w.w"]},{"id":"e6","name":"Cactus","theme":"classic","n":5,"bg":"#f0c987","art":["..g..","g.g.g","ggggg","..g..","..g.."]},{"id":"m1","name":"Tree","theme":"classic","n":10,"bg":"#223055","art":["....gg....","...gggg...","..gggggg..","...gggg...","..gggggg..",".gggggggg.","..gggggg..","....nn....","....nn....","....nn...."]},{"id":"m2","name":"Fish","theme":"classic","n":10,"bg":"#2a6fa8","art":["..........","....oo....","..oooooo.y",".oooooooyy","oo.oooooyy",".oooooooyy","..oooooo.y","....oo....","..........",".........."]},{"id":"m3","name":"Cat Face","theme":"classic","n":10,"bg":"#cdbfe8","art":["e.......ee","ee......ee","eee....eee","eeeeeeeeee","eeeeeeeeee","ee.eeee.ee","eeeeeeeeee","eee.ee.eee",".eeeeeeee.","..eeeeee.."]},{"id":"m4","name":"Rocket","theme":"classic","n":10,"bg":"#101630","art":["....rr....","...rrrr...","...rrrr...","..aaaaaa..","..aa..aa..","..aaaaaa..","..aaaaaa..",".rrrrrrrr.","rr.rrrr.rr","o...oo.o.o"]},{"id":"m5","name":"Toadstool","theme":"classic","n":10,"bg":"#bfe0c0","art":["...rrrr...","..rrrrrr..",".rrrrrrrr.",".rr.rr.rr.","rrrrrrrrrr","rrrrrrrrrr",".rrrrrrrr.","...eeee...","...eeee...","...eeee..."]},{"id":"m6","name":"Big Heart","theme":"classic","n":10,"bg":"#fbe3ea","art":["..........",".rrr..rrr.","rrmmrrrrrr","rrrrrrrrrr","rrrrrrrrrr",".rrrrrrrr.","..rrrrrr..","...rrrr...","....rr....",".........."]},{"id":"m7","name":"Duck","theme":"classic","n":10,"bg":"#8fd0e8","art":["....yy....","...yyyy...","...y.yy...","...yyyy...","....yy..o.","....yyyyy.","..yyyyyyy.",".yyyyyyyyy",".yyyyyyyyy","..yyyyyyy."]},{"id":"m8","name":"Mug","theme":"classic","n":10,"bg":"#efe2c6","art":["..a..a....","...a..a...",".bbbbbb...",".bbbbbb.bb",".bbbbbb..b",".bbbbbb.bb",".bbbbbb...","..bbbb....","..........",".........."]},{"id":"h1","name":"Sailboat","theme":"classic","n":15,"bg":"#7fc4e8","art":["......n........",".....wn.w......",".....wn.ww.....","....wwn.www....","....wwn.wwww...","...wwwn.wwwww..","...wwwn.wwwwww.","..wwwwn.wwwwwww","..wwwwn.wwwwwww","..wwwwn.wwwwwww","......n........","NNNNNNNNNNNNNNN",".NNNNNNNNNNNNN.","..NNNNNNNNNNN..","...NNNNNNNNN..."]},{"id":"h2","name":"Castle","theme":"classic","n":15,"bg":"#5aa0d8","art":["A.A.A.A...A.A.A","aaaaaaaaaaaaaaa",".aaaaaaaaaaaaa.",".aaaaaaaaaaaaa.",".aaa..aaa..aaa.",".aaa..aaa..aaa.",".aaaaaaaaaaaaa.",".aaaaa...aaaaa.",".aaaaa.a.aaaaa.",".aaaaa.a.aaaaa.",".aaaaa.a.aaaaa.",".aaaaaaaaaaaaa.",".aaaaaaaaaaaaa.","AAAAAAAAAAAAAAA","AAAAAAAAAAAAAAA"]},{"id":"h3","name":"Invader","theme":"classic","n":15,"bg":"#0d1020","art":["...............","...............","...............","....g.....g....",".....g...g.....","....ggggggg....","...gg.ggg.gg...","..ggggggggggg..","..g.ggggggg.g..","..g.g.....g.g..","......gg.gg....","...............","...............","...............","..............."]},{"id":"h4","name":"Pine Tree","theme":"classic","n":15,"bg":"#1b2340","art":[".......y.......","......ggg......",".....ggggg.....","......ggg......",".....ggggg.....","....ggggggg....",".....ggggg.....","....ggggggg....","...ggggggggg...","..ggggggggggg..","....ggggggg....","...ggggggggg...","..ggggggggggg..",".......nnn.....",".......nnn....."]},{"id":"h5","name":"Mountains","theme":"classic","n":15,"bg":"#9fd4f0","art":["...........yyy.","..........yyyyy","..........yyyyy","...A.......yyy.","..AAA..........",".AAAAA....A....",".AAAAA...AAA...","AAAAAAA.AAAAA..","AAAAAAA.AAAAA..","bbbbbbbbbbbbbbb","bbbbbbbbbbbbbbb","bb.bbbb.bbbb.bb","bbbbbbbbbbbbbbb","bbbb.bbbb.bbbbb","bbbbbbbbbbbbbbb"]},{"id":"h6","name":"Skull","theme":"classic","n":15,"bg":"#2a1f2f","art":["....wwwwwww....","..wwwwwwwwwww..",".wwwwwwwwwwwww.",".wwwwwwwwwwwww.",".ww...www...ww.",".ww...www...ww.",".wwwwwwwwwwwww.","..www..w..www..","...www...www...","....wwwwwww....","....a.a.a.a....","....a.a.a.a....","....aaaaaaa....","...............","..............."]},{"id":"e7","name":"Apple","theme":"classic","n":5,"bg":"#dff0d8","art":["..nl.",".rrr.","rrrrr","rrrrr",".r.r."]},{"id":"e8","name":"Ice Cream","theme":"classic","n":5,"bg":"#cfe8f7","art":[".mmm.","mmmmm","enene",".eee.","..e.."]},{"id":"m9","name":"Butterfly","theme":"classic","n":10,"bg":"#bfe7f2","art":["pp..kk..pp","ppppkkpppp","pmppkkppmp","ppppkkpppp",".pppkkppp.","..ppkkpp..",".pbpkkpbp.",".pppkkppp.","..ppkkpp..","....kk...."]},{"id":"m10","name":"Cherries","theme":"classic","n":10,"bg":"#f6e8c3","art":["......nl..","...n.n.ll.","....n..n..","...n...n..","..n.....n.",".rrr..rrr.","rrwrr.rwrr","rrrrr.rrrr",".rrr..rrr.",".........."]},{"id":"m11","name":"Sun","theme":"classic","n":10,"bg":"#6ab4e8","art":["....yy....",".y.yyyy.y.","..yyyyyy..",".yykyykyy.","yyyyyyyyyy","yyoyyyyoyy",".yyoooyyy.","..yyyyyy..",".y.yyyy.y.","....yy...."]},{"id":"m12","name":"Penguin","theme":"classic","n":10,"bg":"#a8d8f0","art":["...kkkk...","..kkkkkk..","..kwkkwk..","..kkoook..",".kkwwwwkk.",".kwwwwwwk.",".kwwwwwwk.","..kwwwwk..","..kkwwkk..","...oo.oo.."]},{"id":"h7","name":"Rainbow","theme":"classic","n":15,"bg":"#8fc8f0","art":["......rrr......","....rrrrrrr....","...rrrooorrr...","...rooooooor...","..rrooyyyoorr..","..rooyyyyyoor..",".rooyygggyyoor.",".royygggggyyor.",".royggbbbggyor.","rroygbbbbbgyorr","royygbpppbgyyor","rwwgbbpppbbgwwr","wwwwbp...pbwwww","wwwwwp...pwwwww","wwwwww...wwwwww"]},{"id":"h8","name":"Hot Air Balloon","theme":"classic","n":15,"bg":"#8fc8f0","art":["22222yggbb22222","222oyyggbbpp222","22ooyyggbbppm22","2rooyyggbbppmm2","rrooyyggbbppmmr","rrooyyggbbppmmr","rrooyyggbbppmmr","2rooyyggbbppmm2","22ooyyggbbppm22","222oyyggbbpp222","22222yggbb22222","22222a222a22222","22222nnnnn22222","44444nnnnn44444","44444NNNNN44444"]},{"id":"h9","name":"Lighthouse","theme":"classic","n":15,"bg":"#8fc8f0","art":["2222222y2222222","222222yyy222222","22222kkkkk22222","222222rrr222222","222222www222222","22222rrrrr22222","22222wwwww22222","22222rrrrr22222","2222wwwwwww2222","2222rrrrrrr2222","2222wwwkwww2222","888rrrrrrrrr888","88AAAAAAAAAAA88","8AAAAAAAAAAAAA8","AAAAAAAAAAAAAAA"]},{"id":"h10","name":"Owl","theme":"classic","n":15,"bg":"#2a3f6b","art":[".nn.........nn.",".nnn.......nnn.",".nnnnnnnnnnnnn.",".nwwwwnnnwwwwn.",".nwwkwnonwkwwn.",".nwwwwnnnwwwwn.",".nnnnnnnnnnnnn.",".nneeeeeeeeenn.",".nneNeNeNeNenn.",".nneeeeeeeeenn.",".nnNeNeNeNeNnn.","..nneeeeeeenn..","...nnnnnnnnn...","..ooo.....ooo..","NNNNNNNNNNNNNNN"]},{"id":"x1","name":"Star","theme":"xmas","n":5,"bg":"#1b2340","art":["..y..","yyYyy",".yyy.",".yyy.",".y.y."]},{"id":"x2","name":"Candy Cane","theme":"xmas","n":5,"bg":"#2f6b4a","art":[".rwrr","w...r","r....","w....","r...."]},{"id":"x3","name":"Bauble","theme":"xmas","n":5,"bg":"#14304a","art":["..a..",".rrr.","rwrrr","rrrrr",".rrr."]},{"id":"x4","name":"Present","theme":"xmas","n":10,"bg":"#1b4d3a","art":["..yy..yy..",".yyyyyyyy.","..yyyyyy..","rrrryyrrrr","rrrryyrrrr","yyyyyyyyyy","rrrryyrrrr","rrrryyrrrr","rrrryyrrrr","rrrryyrrrr"]},{"id":"x5","name":"Snowman","theme":"xmas","n":10,"bg":"#3b5a8c","art":["...kkkk...","...kkkk...","..kkkkkk..","..wkwwkw..","..wwooww..","..rrrrrr..",".wwwwwwww.",".wwwkwwww.",".wwwwwwww.","..wwwwww.."]},{"id":"x6","name":"Gingerbread Man","theme":"xmas","n":10,"bg":"#f3e6c8","art":["...nnnn...","..nnnnnn..","..nknnkn..","..nnmmnn..","...nnnn...","nnnnnnnnnn","nnnnrnnnnn","..nnnnnn..","..nnn.nnn.","..nn...nn."]},{"id":"x7","name":"Santa Hat","theme":"xmas","n":10,"bg":"#2d5f46","art":["....ww....","...rrrr...","..rrrrrr..","..rrrrrr..",".rrrrrrrr.",".rrrrrrrr.","rrrrrrrrrr","rrrrrrrrrr","wwwwwwwwww","wwwwwwwwww"]},{"id":"x8","name":"Wreath","theme":"xmas","n":10,"bg":"#f3e6c8","art":["..gggggg..",".gGggggGg.","ggg....ggg","gGg....gGg","ggg....ggg","gg......gg","gGg....gGg",".ggrrrrgg.","..ggrrgg..","...rr.rr.."]},{"id":"x9","name":"Christmas Tree","theme":"xmas","n":15,"bg":"#1b2340","art":["1111111y1111111","111111yyy111111","11111ggggg11111","1111grggygg1111","11111ggggg11111","1111mggrggy1111","111gggyggggg111","1111ggggggg1111","111ggyggmggr111","11gbgggrggwgg11","1gggyggggmgggg1","1111111nn111111","3rrrr33nn3bbbb3","3rYYr33nn3bYYb3","3rrrr33333bbbb3"]},{"id":"x10","name":"Santa","theme":"xmas","n":15,"bg":"#2d5f46","art":["......www......",".....rrrrr.....","....rrrrrrr....","...rrrrrrrrr...","..rrrrrrrrrrr..",".wwwwwwwwwwwww.",".wwwwwwwwwwwww.","..sssssssssss..","..sskssssskss..","..sssssfsssss..",".wwwssssssswww.",".wwwwwwrwwwwww.",".wwwwwwwwwwwww.","..wwwwwwwwwww..","....wwwwwww...."]},{"id":"x11","name":"Reindeer","theme":"xmas","n":15,"bg":"#cfe4f3","art":["N..N.......N..N","NN.N.......N.NN",".NNN.......NNN.","..NNN.....NNN..","...nnnnnnnnn...","..nnnnnnnnnnn..",".nnnknnnnnknnn.",".nnnnnnnnnnnnn.","..nnnnnnnnnnn..","..nnnnnnnnnnn..","...nnnnnnnnn...","....eeeeeee....","....eerrree....",".....eeeee.....","......eee......"]},{"id":"x12","name":"Gingerbread House","theme":"xmas","n":15,"bg":"#2a3f6b","art":[".......w.......","......www......",".....wwwww.....","....wwwwwww....","...wwwwwwwww...","..wwwwwwwwwww..","..nnnnnnnnnnn..","..nnyynnnyynn..","..nnyynnnyynn..","..nnnnnnnnnnn..","..nnnnrrrnnnn..","..nnnnrrrnnnn..","..nnnnrrYnnnn..","..nnnnrrrnnnn..","wwwwwwwwwwwwwww"]},{"id":"d1","name":"Potion","theme":"dnd","n":5,"bg":"#2a2440","art":["..n..","..a..",".ppp.","ppmpp",".ppp."]},{"id":"d2","name":"Sword","theme":"dnd","n":5,"bg":"#3a3d4a","art":["..w..","..a..","..a..","YYYYY","..n.."]},{"id":"d3","name":"Shield","theme":"dnd","n":5,"bg":"#3a3d4a","art":["bbbbb","bwwwb","bwwwb",".bwb.","..b.."]},{"id":"d4","name":"D20","theme":"dnd","n":10,"bg":"#1f1a33","art":["...PPPP...","..PppppP..",".PppmmppP.","PppmmmmppP","PpmmmmmmpP","PmmmmmmmmP","PppppppppP",".PppppppP.","..PppppP..","...PPPP..."]},{"id":"d5","name":"Treasure Chest","theme":"dnd","n":10,"bg":"#3a3d4a","art":[".nnnnnnnn.","nnnnnnnnnn","nYnnnnnnYn","YYYYYYYYYY","nnnnyynnnn","nnnnyynnnn","nYnnnnnnYn","nnnnnnnnnn","nnnnnnnnnn","NNNNNNNNNN"]},{"id":"d6","name":"Wizard Hat","theme":"dnd","n":10,"bg":"#14182e","art":["....pp....","...pppp...","...ppyp...","..pppppp..","..pppypp..",".pppppppp.",".ppypppyp.","pppppppppp","PPPPPPPPPP","PPPPPPPPPP"]},{"id":"d7","name":"Torch","theme":"dnd","n":10,"bg":"#2a2440","art":["....r.....","...rrr....","..rooor...","..royor...","..royor...","...rrr....","...nnn....","....n.....","....n.....","....N....."]},{"id":"d8","name":"Knight Helmet","theme":"dnd","n":10,"bg":"#4a3b30","art":["....rr....","...rrrr...","...aaaa...","..aaaaaa..",".aaaaaaaa.",".akkkkkka.",".aaakkaaa.",".aaakkaaa.",".aaaaaaaa.","..aaaaaa.."]},{"id":"d9","name":"Dragon","theme":"dnd","n":15,"bg":"#2b1b2e","art":["a.............a","aa...........aa",".aa..ggggg..aa.","..aggggggggga..",".ggggggggggggg.",".ggyygggggyygg.",".ggggggggggggg.","..ggggggggggg..","...ggkgggkgg...","...ggggggggg...","...w.w.w.w.w...","...ggggggggg...","....ggggggg....",".....yyyyy.....","....ooooooo...."]},{"id":"d10","name":"Wizard Tower","theme":"dnd","n":15,"bg":"#1b2340","art":["1111111y1111111","111111ppp111111","11111ppppp11111","1111ppyppp11111","111ppppppppp111","11ppppppppppp11","1111aaaaaaa1111","1111aaayaaa1111","1111aaaaaaa1111","1111aaaaaaa1111","111aaaaaaaaa111","111aayaaayaa111","111aaaaaaaaa111","111aaaNNNaaa111","11aaaaNNNaaaa11"]},{"id":"d11","name":"Beholder","theme":"dnd","n":15,"bg":"#2a1f2f","art":["y...y..y..y...y","P...P..P..P...P",".P..P..P..P.PPP",".PP.P..P..P.P..","...PPPPPPPPP...","..ppppppppppp..",".ppppppppppppp.",".pppwwwwwwwppp.","pppwwwgggwwwppp","pppwwgkkkgwwppp","pppwwwgggwwwppp",".pppwwwwwwwppp.",".ppppppppppppp.","..pprrrrrrrpp..","...ppppppppp..."]},{"id":"d12","name":"Goblin","theme":"dnd","n":15,"bg":"#2b3a2b","art":["....ggggggg....","..ggggggggggg..",".ggggggggggggg.","gg.ggggggggg.gg","ggggykgggkygggg",".ggggggggggggg.","..gggkgggkggg..","..ggggggggggg..","...ggwgggwgg...","....ggggggg....",".....ggggg.....","...nnnnnnnnn...","..nnnnnnnnnnn..",".nnnnnnnnnnnnn.","nnnnnnnnnnnnnnn"]}];
 var SAVE_KEY="nonogram_save_v1";
 var COLORS=["#e8c26a","#7fd1b9","#f08a8a","#8fb4ff","#c79bff","#ffb870"];
@@ -131,7 +135,7 @@ function clues(line){var c=[],r=0;for(var i=0;i<line.length;i++){if(line[i]===1)
 function same(a,b){if(a.length!==b.length)return false;for(var i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true;}
 
 // puzzle state
-var WIN_P1=900,WIN_STEP=30,WIN_FADE=350,winTimer=0,fxTimer=0,rDone=[],cDone=[],flashes=[],winStart=0,raf=0,cur=null,n=0,sol=[],grid=[],rowC=[],colC=[],history=[],mode="fill",elapsed=0,tStart=0,timerId=0,done=false,wrong=null,idx=0;
+var view={s:1,tx:0,ty:0},lockFlash=null,ptrs={},gesture=null,lastCell=null,WIN_P1=900,WIN_STEP=30,WIN_FADE=350,winTimer=0,fxTimer=0,rDone=[],cDone=[],flashes=[],winStart=0,raf=0,cur=null,n=0,sol=[],grid=[],rowC=[],colC=[],history=[],mode="fill",elapsed=0,tStart=0,timerId=0,done=false,wrong=null,idx=0;
 // layout
 var L={};
 var cv=$("board"),ctx=cv.getContext("2d");
@@ -182,7 +186,7 @@ function fmt(t){t=Math.floor((t||0));var m=Math.floor(t/60),s=t%60;return m+":"+
 var fsTried=false;
 function openPuzzle(i){
   if(!fsTried){fsTried=true;try{var de=document.documentElement;if(!(window.AndroidApp)&&(de.requestFullscreen||de.webkitRequestFullscreen)&&!document.fullscreenElement){var pr=(de.requestFullscreen||de.webkitRequestFullscreen).call(de,{navigationUI:"hide"});if(pr&&pr.catch)pr.catch(function(){});}}catch(e){}}
-  idx=i;cur=PUZZLES[i];n=cur.n;sol=parse(cur);
+  idx=i;cur=PUZZLES[i];n=cur.n;sol=parse(cur);view={s:1,tx:0,ty:0};lastCell=null;gesture=null;ptrs={};drag=null;zoomLabel();
   rowC=sol.map(function(r){return clues(r);});
   colC=[];for(var x=0;x<n;x++){var col=[];for(var y=0;y<n;y++)col.push(sol[y][x]);colC.push(clues(col));}
   var s=save.p[cur.id]||{};
@@ -195,7 +199,7 @@ function openPuzzle(i){
   startTimer();winStart=0;flashes=[];syncDone();layout();draw();
 }
 function closePuzzle(){
-  persist();stopTimer();if(winTimer){clearTimeout(winTimer);winTimer=0;}if(fxTimer){clearTimeout(fxTimer);fxTimer=0;}fxx.clearRect(0,0,fxc.width,fxc.height);parts=[];winStart=0;$("play").style.display="none";$("menu").style.display="";$("backBtn").style.display="none";
+  persist();stopTimer();view={s:1,tx:0,ty:0};if(winTimer){clearTimeout(winTimer);winTimer=0;}if(fxTimer){clearTimeout(fxTimer);fxTimer=0;}fxx.clearRect(0,0,fxc.width,fxc.height);parts=[];winStart=0;$("play").style.display="none";$("menu").style.display="";$("backBtn").style.display="none";
   buildMenu();
 }
 function persist(){
@@ -233,7 +237,7 @@ function autoX(){
 function animating(){
   var now=performance.now();
   flashes=flashes.filter(function(f){return now-f.t<600;});
-  return flashes.length>0||(winStart&&now-winStart<WIN_P1+2*n*WIN_STEP+WIN_FADE+150);
+  return flashes.length>0||(lockFlash&&now-lockFlash.t<420)||(winStart&&now-winStart<WIN_P1+2*n*WIN_STEP+WIN_FADE+150);
 }
 function kick(){
   if(raf)return;
@@ -278,26 +282,44 @@ function layout(){
   c=Math.floor(Math.min(c,64));
   var gw=c*n,cw=c*u*maxR,ch=c*u*maxC;
   var ox=Math.floor((W-(cw+gw))/2),oy=Math.floor(Math.max(pad,(H-(ch+gw))/2));
-  L={c:c,u:u,cw:cw,ch:ch,gx:ox+cw,gy:oy+ch,ox:ox,oy:oy,W:W,H:H,maxR:maxR,maxC:maxC};
+  var gxx=ox+cw,gyy=oy+ch;
+  L={c:c,u:u,cw:cw,ch:ch,gx:gxx,gy:gyy,ox:ox,oy:oy,W:W,H:H,maxR:maxR,maxC:maxC,vwMax:Math.max(gw,Math.floor(W-gxx-2)),vhMax:Math.max(gw,Math.floor(H-gyy-2))};
+  clampView();
+}
+function clampView(){
+  if(view.s<1.02){view.s=1;view.tx=0;view.ty=0;return;}
+  var cz=L.c*view.s,vw=Math.min(L.vwMax,n*cz),vh=Math.min(L.vhMax,n*cz);
+  view.tx=Math.min(0,Math.max(vw-n*cz,view.tx));view.ty=Math.min(0,Math.max(vh-n*cz,view.ty));
+}
+function zoomLabel(){$("zoomBtn").textContent=view.s>1?((Math.round(view.s*10)/10)+"\u00d7"):"Zoom";$("zoomBtn").classList.toggle("on",view.s>1);}
+function zoomAt(ns,px,py){
+  ns=Math.max(1,Math.min(4,ns));
+  var gxp=(px-(L.gx+view.tx))/(L.c*view.s),gyp=(py-(L.gy+view.ty))/(L.c*view.s);
+  view.s=ns;view.tx=px-L.gx-gxp*L.c*ns;view.ty=py-L.gy-gyp*L.c*ns;clampView();zoomLabel();draw();
 }
 function lineMatchRow(y){return same(clues(grid[y]),rowC[y]);}
 function lineMatchCol(x){var col=[];for(var y=0;y<n;y++)col.push(grid[y][x]===1?1:0);return same(clues(col),colC[x]);}
 function draw(){
   if(!cur)return;
-  var c=L.c,gx=L.gx,gy=L.gy;
+  var c0=L.c,c=c0*view.s,gx0=L.gx,gy0=L.gy,gx=gx0+view.tx,gy=gy0+view.ty,vw=Math.min(L.vwMax,n*c),vh=Math.min(L.vhMax,n*c);
   ctx.clearRect(0,0,L.W,L.H);
-  // clue bands
-  var step=Math.max(5,n>10?5:n>5?5:0);
-  ctx.fillStyle="#1a1e28";ctx.fillRect(L.ox,gy,L.cw,c*n);ctx.fillRect(gx,L.oy,c*n,L.ch);
-  var fs=Math.floor(c*0.5);ctx.font="600 "+fs+"px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillStyle="#1a1e28";ctx.fillRect(L.ox,gy0,L.cw,vh);ctx.fillRect(gx0,L.oy,vw,L.ch);
+  var fs=Math.floor(c0*0.5);ctx.font="600 "+fs+"px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.save();ctx.beginPath();ctx.rect(L.ox,gy0,L.cw,vh);ctx.clip();
   for(var y=0;y<n;y++){
+    var yy=gy+y*c+c/2;if(yy<gy0-c||yy>gy0+vh+c)continue;
     var ok=lineMatchRow(y),cl=rowC[y];ctx.fillStyle=ok?"#4a5164":"#e7e9ee";
-    for(var k=0;k<cl.length;k++){var px=gx-(cl.length-k-0.5)*c*L.u;ctx.fillText(cl[k],px,gy+y*c+c/2+1);}
+    for(var k=0;k<cl.length;k++){var px=gx0-(cl.length-k-0.5)*c0*L.u;ctx.fillText(cl[k],px,yy+1);}
   }
+  ctx.restore();
+  ctx.save();ctx.beginPath();ctx.rect(gx0,L.oy,vw,L.ch);ctx.clip();
   for(var x=0;x<n;x++){
+    var xx=gx+x*c+c/2;if(xx<gx0-c||xx>gx0+vw+c)continue;
     var ok2=lineMatchCol(x),cc=colC[x];ctx.fillStyle=ok2?"#4a5164":"#e7e9ee";
-    for(var k2=0;k2<cc.length;k2++){var py=gy-(cc.length-k2-0.5)*c*L.u;ctx.fillText(cc[k2],gx+x*c+c/2,py+1);}
+    for(var k2=0;k2<cc.length;k2++){var py=gy0-(cc.length-k2-0.5)*c0*L.u;ctx.fillText(cc[k2],xx,py+1);}
   }
+  ctx.restore();
+  ctx.save();ctx.beginPath();ctx.rect(gx0,gy0,vw,vh);ctx.clip();
   // cells
   var col=pColor(idx),nowW=performance.now(),tw=winStart?nowW-winStart:-1;
   for(var y2=0;y2<n;y2++)for(var x2=0;x2<n;x2++){
@@ -330,6 +352,7 @@ function draw(){
       ctx.stroke();ctx.lineCap="butt";
     }
   }
+  if(lockFlash){var lage=performance.now()-lockFlash.t;if(lage<400){ctx.strokeStyle="rgba(240,80,80,"+(1-lage/400)+")";ctx.lineWidth=Math.max(2,c*0.1);ctx.strokeRect(gx+lockFlash.x*c+1,gy+lockFlash.y*c+1,c-2,c-2);}}
   var nowT=performance.now();
   for(var q=0;q<flashes.length;q++){
     var f=flashes[q],ag=nowT-f.t;if(ag>=600)continue;
@@ -344,49 +367,94 @@ function draw(){
   if(n>5){ctx.strokeStyle="#8b93a7";ctx.lineWidth=2;ctx.beginPath();
     for(var j=0;j<=n;j+=5){ctx.moveTo(gx+j*c,gy);ctx.lineTo(gx+j*c,gy+n*c);ctx.moveTo(gx,gy+j*c);ctx.lineTo(gx+n*c,gy+j*c);}
     ctx.stroke();}
-  ctx.strokeStyle="#8b93a7";ctx.lineWidth=2;ctx.strokeRect(gx,gy,n*c,n*c);ctx.globalAlpha=1;
+  ctx.strokeStyle="#8b93a7";ctx.lineWidth=2;ctx.strokeRect(gx,gy,n*c,n*c);ctx.globalAlpha=1;ctx.restore();
 }
 
 // input
 var drag=null;
 function cellAt(e){
-  var r=cv.getBoundingClientRect();var x=Math.floor((e.clientX-r.left-L.gx)/L.c),y=Math.floor((e.clientY-r.top-L.gy)/L.c);
+  var r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top,cz=L.c*view.s;
+  var vw=Math.min(L.vwMax,n*cz),vh=Math.min(L.vhMax,n*cz);
+  if(px<L.gx||py<L.gy||px>L.gx+vw||py>L.gy+vh)return null;
+  var x=Math.floor((px-L.gx-view.tx)/cz),y=Math.floor((py-L.gy-view.ty)/cz);
   if(x<0||y<0||x>=n||y>=n)return null;return {x:x,y:y};
 }
 function snapshot(){var s="";for(var y=0;y<n;y++)for(var x=0;x<n;x++)s+=grid[y][x];return s;}
+function restore(s){for(var k=0;k<n*n;k++)grid[Math.floor(k/n)][k%n]=+s[k];}
+function flashLock(c){lockFlash={x:c.x,y:c.y,t:performance.now()};try{if(navigator.vibrate)navigator.vibrate(12);}catch(e){}kick();}
 cv.addEventListener("contextmenu",function(e){e.preventDefault();});
+function ptrList(){return Object.keys(ptrs).map(function(k){return ptrs[k];});}
+function startGesture(){
+  var p=ptrList(),r=cv.getBoundingClientRect();if(p.length<2)return;
+  var cx=(p[0].x+p[1].x)/2-r.left,cy=(p[0].y+p[1].y)/2-r.top,cz=L.c*view.s;
+  gesture={d0:Math.max(10,Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)),gxp:(cx-L.gx-view.tx)/cz,gyp:(cy-L.gy-view.ty)/cz,s0:view.s};
+}
 cv.addEventListener("pointerdown",function(e){
   if(done&&cur){showWin();return;}
-  if(!cur)return;var c=cellAt(e);if(!c)return;e.preventDefault();
+  if(!cur)return;
+  ptrs[e.pointerId]={x:e.clientX,y:e.clientY};
+  if(ptrList().length>=2){
+    if(drag){restore(drag.before);drag=null;draw();}
+    startGesture();e.preventDefault();return;
+  }
+  if(gesture)return;
+  var c=cellAt(e);if(!c)return;e.preventDefault();
   try{cv.setPointerCapture(e.pointerId);}catch(_){}
+  lastCell=c;
   var m=(e.button===2)?"mark":(mode==="mark"?"mark":"fill");
   var target=(m==="fill")?1:2,v=grid[c.y][c.x];
+  if(v!==0&&v!==target){flashLock(c);return;}   // the other kind of mark is locked
   var val=(v===target)?0:target;
-  drag={before:snapshot(),start:c,val:val,target:target,axis:null,changed:false};
+  drag={before:snapshot(),start:c,val:val,target:target,axis:null,changed:false,sx:e.clientX,sy:e.clientY};
   wrong=null;apply(c);
 });
 cv.addEventListener("pointermove",function(e){
-  if(!drag)return;var c=cellAt(e);if(!c)return;
-  if(!drag.axis){
-    if(c.x===drag.start.x&&c.y===drag.start.y)return;
-    drag.axis=Math.abs(c.x-drag.start.x)>=Math.abs(c.y-drag.start.y)?"h":"v";
+  if(ptrs[e.pointerId]){ptrs[e.pointerId].x=e.clientX;ptrs[e.pointerId].y=e.clientY;}
+  if(gesture){
+    var p=ptrList();if(p.length<2)return;var r=cv.getBoundingClientRect();
+    var cx=(p[0].x+p[1].x)/2-r.left,cy=(p[0].y+p[1].y)/2-r.top,d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
+    var s=Math.max(1,Math.min(4,gesture.s0*d/gesture.d0));
+    view.s=s;view.tx=cx-L.gx-gesture.gxp*L.c*s;view.ty=cy-L.gy-gesture.gyp*L.c*s;clampView();zoomLabel();draw();return;
   }
-  var cc=drag.axis==="h"?{x:c.x,y:drag.start.y}:{x:drag.start.x,y:c.y};
-  // fill in the gap from last cell to avoid skips
-  var last=drag.last||drag.start;var dx=Math.sign(cc.x-last.x),dy=Math.sign(cc.y-last.y);var p={x:last.x,y:last.y};
-  while(p.x!==cc.x||p.y!==cc.y){p.x+=dx;p.y+=dy;apply({x:p.x,y:p.y});}
+  if(!drag)return;
+  var cz=L.c*view.s;
+  if(!drag.axis){
+    var dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
+    if(Math.max(Math.abs(dx),Math.abs(dy))<cz*0.45)return;   // wait until the finger clearly moves along a line
+    drag.axis=Math.abs(dx)>=Math.abs(dy)?"h":"v";
+  }
+  var r2=cv.getBoundingClientRect();
+  var fx=Math.floor((e.clientX-r2.left-L.gx-view.tx)/cz),fy=Math.floor((e.clientY-r2.top-L.gy-view.ty)/cz);
+  var cc=drag.axis==="h"?{x:Math.max(0,Math.min(n-1,fx)),y:drag.start.y}:{x:drag.start.x,y:Math.max(0,Math.min(n-1,fy))};
+  var last=drag.last||drag.start;var dxs=Math.sign(cc.x-last.x),dys=Math.sign(cc.y-last.y);var p2={x:last.x,y:last.y};
+  while(p2.x!==cc.x||p2.y!==cc.y){p2.x+=dxs;p2.y+=dys;apply({x:p2.x,y:p2.y});}
   drag.last=cc;
 });
-function end(){
+function end(e){
+  if(e&&ptrs[e.pointerId])delete ptrs[e.pointerId];
+  if(gesture){if(!ptrList().length)gesture=null;return;}
   if(!drag)return;
   if(drag.changed){autoX();draw();history.push(drag.before);if(history.length>300)history.shift();persist();checkWin();}
   drag=null;
 }
 cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end);
+cv.addEventListener("wheel",function(e){
+  if(!cur||done)return;e.preventDefault();
+  var r=cv.getBoundingClientRect();zoomAt(view.s*(e.deltaY<0?1.15:1/1.15),e.clientX-r.left,e.clientY-r.top);
+},{passive:false});
+$("zoomBtn").onclick=function(){
+  if(!cur||done)return;
+  var ns=view.s<1.5?2:view.s<2.5?3:1;
+  var cz=L.c*view.s,ax,ay;
+  if(lastCell){ax=L.gx+view.tx+(lastCell.x+0.5)*cz;ay=L.gy+view.ty+(lastCell.y+0.5)*cz;}
+  else{ax=L.gx+L.c*n/2;ay=L.gy+L.c*n/2;}
+  zoomAt(ns,ax,ay);
+};
 function apply(c){
   var v=grid[c.y][c.x];
   if(drag.val===0){ if(v===drag.target){grid[c.y][c.x]=0;drag.changed=true;} }
-  else { if(v===0||(drag.target===2&&v===1&&false)){grid[c.y][c.x]=drag.val;drag.changed=true;} else if(v!==drag.val&&v!==0){ /* don't overwrite other type while dragging */ if(c.x===drag.start.x&&c.y===drag.start.y){grid[c.y][c.x]=drag.val;drag.changed=true;} } }
+  else if(v===0){grid[c.y][c.x]=drag.val;drag.changed=true;}
+  else if(v!==drag.val){flashLock(c);}
   draw();
 }
 function checkWin(){
@@ -406,7 +474,7 @@ function showWin(){
   $("modal").style.display="flex";
 }
 function win(){
-  done=true;stopTimer();
+  done=true;stopTimer();view={s:1,tx:0,ty:0};zoomLabel();
   var s=save.p[cur.id]||{};s.done=true;s.best=s.best?Math.min(s.best,elapsed):elapsed;delete s.grid;s.elapsed=0;save.p[cur.id]=s;store();
   for(var y=0;y<n;y++)for(var x=0;x<n;x++)if(grid[y][x]===2)grid[y][x]=0;
   winStart=performance.now();kick();
@@ -457,7 +525,7 @@ $("clearBtn").onclick=function(){
 // fullscreen
 function isFS(){return document.fullscreenElement||document.webkitFullscreenElement;}
 function appFS(){return !!(window.AndroidApp&&typeof window.AndroidApp.toggleFullscreen==="function");}
-function setFsLabel(on){$("fsBtn").innerHTML=on?"\u26F6 Exit full screen":"\u26F6 Full screen";}
+function setFsLabel(on){$("fsBtn").innerHTML=on?"\u26F6 Exit":"\u26F6 Full screen";}
 $("fsBtn").onclick=function(){
   if(appFS()){try{setFsLabel(!!window.AndroidApp.toggleFullscreen());}catch(e){}setTimeout(function(){if(cur&&$("play").style.display!=="none"){layout();draw();}},250);return;}
   var el=document.documentElement;
@@ -479,7 +547,7 @@ window.addEventListener("resize",function(){if(cur&&$("play").style.display!=="n
 document.addEventListener("visibilitychange",function(){if(document.hidden)persist();else if(cur&&!done&&$("play").style.display!=="none"){tStart=Date.now()-elapsed*1000;}});
 window.addEventListener("pagehide",persist);
 
-window.__nono={open:openPuzzle,grid:function(){return grid;},sol:function(){return sol;},layout:function(){return L;},setCell:function(x,y,v){grid[y][x]=v;draw();},check:checkWin,count:PUZZLES.length,ids:PUZZLES.map(function(p){return p.id;})};
+window.__nono={open:openPuzzle,grid:function(){return grid;},sol:function(){return sol;},layout:function(){return L;},setCell:function(x,y,v){grid[y][x]=v;draw();},check:checkWin,count:PUZZLES.length,view:function(){return view;},lock:function(){return lockFlash;},ids:PUZZLES.map(function(p){return p.id;})};
 buildMenu();
 $("ver").textContent=" "+VERSION;
 (function(){
