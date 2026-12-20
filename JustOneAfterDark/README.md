@@ -8,7 +8,7 @@ Adults-only and gay-themed words for Just One, as a phone app. Works fully offli
 - Hints are one word, or a title or name of up to 3 words (like King Kong for gorilla).
 - **Draw a card**: 5 numbered words for your real box. The guesser says 1-5. Hide the card to pass it round.
 - **Pick a word**: tap the word the guesser chose. It lights up and the others dim; tap again to undo. Picked words come up less often.
-- **Your words first**: words you add yourself get 4x the chance, and every card has at least one until each has been picked.
+- **Your words**: words you add yourself are 3x as likely to show up.
 - **Hint icons** (switch on the front screen): a 💡 on each word shows five clue ideas.
 - **Edit cards**: every card listed A–Z; tap a card to change its word or hints (Reset restores the original), remove any you don't want (restore later), search, and add your own. Removals and edits are saved on the device and survive updates
   to any deck with optional hints. **Rude ones** switch: starred words are hidden when off.
