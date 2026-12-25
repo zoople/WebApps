@@ -148,6 +148,7 @@ body.tv #winDlg{padding-bottom:3vmin;width:80vw}
       <li>Winners are listed under Results</li>
     </ul>
   </details>
+  <p id="getApk" hidden style="margin-top:10px"><a href="NameWheel.apk" download style="color:var(--acc)">⬇ Get the Android app (works offline)</a></p>
   <div class="btns"><span id="ver2" style="margin-right:auto;align-self:center;color:var(--dim);font-size:13px"></span><button class="pri" data-close>Done</button></div>
 </dialog>
 
@@ -155,6 +156,7 @@ body.tv #winDlg{padding-bottom:3vmin;width:80vw}
   <h2>Cast to TV</h2>
   <div class="btns" style="justify-content:flex-start;margin-top:0"><button id="castGo" class="pri">Choose a TV</button><button id="castStop" hidden>Stop casting</button></div>
   <p id="castStatus" style="margin-top:8px"></p>
+  <div id="webCast">
   <details open><summary>Quickest: mirror your screen</summary>
     <ul>
       <li><b>Android:</b> Google Home app → your TV → Cast my screen</li>
@@ -174,6 +176,15 @@ body.tv #winDlg{padding-bottom:3vmin;width:80vw}
       <li>Then use Chrome on Android or a computer</li>
     </ul>
   </details>
+  </div>
+  <div id="appCast" hidden>
+    <ul>
+      <li>Tap <b>Cast my screen</b> and pick your TV</li>
+      <li>No list? Use Google Home app → your TV → Cast my screen</li>
+      <li>Then tap 🔍 Big here</li>
+    </ul>
+    <div class="btns" style="justify-content:flex-start"><button id="appCastGo" class="pri">📺 Cast my screen</button></div>
+  </div>
   <details><summary>Which devices work</summary>
     <ul>
       <li>Chromecast, Google TV, Nest Hub: yes</li>
@@ -197,10 +208,12 @@ body.tv #winDlg{padding-bottom:3vmin;width:80vw}
 
 <script>
 'use strict';
-const VERSION='v1 · 25 Dec 2026';
+const VERSION='v2 · 25 Dec 2026';
 const $=id=>document.getElementById(id);
 const TV = /[?&]tv\b/.test(location.search) || !!(navigator.presentation && navigator.presentation.receiver);
 const NS='urn:x-cast:namewheel';
+const APP=window.NameWheelApp||null; // set inside the Android app
+const WEB_URL='https://zoople.github.io/WebApps/NameWheel/name-wheel.html';
 const DEFAULT_APP_ID=''; // Google Cast app ID, once registered
 const TAU=Math.PI*2;
 const THEMES={
@@ -650,20 +663,23 @@ function saveWheel(){
 }
 $('saveBtn').onclick=saveWheel;
 $('expBtn').onclick=()=>{
+  const file=(W.title||'wheel').replace(/[^\w -]/g,'')+'.json';
+  if(APP){APP.save(file,JSON.stringify(W));return;}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(W)],{type:'application/json'}));
-  a.download=(W.title||'wheel').replace(/[^\w -]/g,'')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  a.download=file;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 };
 $('impBtn').onclick=()=>{$('filePick').value='';$('filePick').click();};
 $('filePick').onchange=async()=>{
   try{const o=JSON.parse(await $('filePick').files[0].text());if(!Array.isArray(o.entries))throw 0;loadWheel(o);$('filesDlg').close();}
   catch(_){alert("That isn't a wheel file.");}
 };
-const pageUrl=()=>location.origin+location.pathname;
+const pageUrl=()=>APP?WEB_URL:location.origin+location.pathname;
 $('shareBtn').onclick=()=>{
   const o={...W,centre:'',entries:W.entries.map(({img,...e})=>e)};
   const b=new TextEncoder().encode(JSON.stringify(o));let s='';for(const c of b)s+=String.fromCharCode(c);
   const url=pageUrl()+'#w='+btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-  if(navigator.share) navigator.share({title:W.title||'Name Wheel',url}).catch(()=>{});
+  if(APP) APP.share(url);
+  else if(navigator.share) navigator.share({title:W.title||'Name Wheel',url}).catch(()=>{});
   else copy(url,'Link copied (pictures not included)');
 };
 function fromLink(){
@@ -754,9 +770,20 @@ function castStatus(){
   $('castStop').hidden=!on;
   $('castBtn').textContent=on?'📺 Casting':'📺 Cast to TV';
   $('castGo').hidden=on||!(castReady||(!appId&&window.PresentationRequest));
-  $('castStatus').textContent=on?'Connected. Spin from here.':$('castGo').hidden?(appId?'Cast not ready: needs Chrome and internet.':"Direct casting isn't set up on this device yet. Use one of these:"):'';
+  $('castStatus').textContent=APP?'':on?'Connected. Spin from here.':$('castGo').hidden?(appId?'Cast not ready: needs Chrome and internet.':"Direct casting isn't set up on this device yet. Use one of these:"):'';
 }
-$('castBtn').onclick=()=>{loadCast();castStatus();$('rxUrl').textContent=(location.protocol==='https:'?pageUrl():'https://zoople.github.io/WebApps/NameWheel/name-wheel.html')+'?tv';$('castDlg').showModal();};
+$('castBtn').onclick=()=>{loadCast();castStatus();$('rxUrl').textContent=(location.protocol==='https:'?pageUrl():WEB_URL)+'?tv';$('castDlg').showModal();};
+if(APP){
+  $('webCast').hidden=true;$('appCast').hidden=false;$('castGo').parentElement.hidden=true;$('fsBtn').hidden=true;
+  $('sApp').hidden=$('sLocal').parentElement.hidden=true;document.querySelector('label[for=sApp]').hidden=true;
+  $('appCastGo').onclick=()=>APP.openCast();
+}
+/* Android back button: close what's open before leaving the app */
+function appBack(){
+  const d=[...document.querySelectorAll('dialog[open]')].pop(); if(d){d.close();return true;}
+  if(document.body.classList.contains('big')){$('bigBtn').click();return true;}
+  return false;
+}
 $('castGo').onclick=async()=>{
   audio();
   try{
@@ -839,6 +866,7 @@ async function checkUpdate(){
 
 $('ver').textContent=`Version ${VERSION}`;$('ver2').textContent=`Version ${VERSION}`;
 theme();
+$('getApk').hidden=!!APP||!/Android/.test(navigator.userAgent)||location.protocol!=='https:';
 if(TV) startTV();
 else{
   fromLink();showResults();changed(true);
