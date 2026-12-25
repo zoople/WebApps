@@ -1,0 +1,854 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Name Wheel</title>
+<meta name="theme-color" content="#14161f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="name-wheel.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-32.png">
+<style>
+:root{--bg:#14161f;--panel:#1d2030;--line:#343952;--ink:#f2f3f8;--dim:#a7abc0;--acc:#4c7dff}
+body.light{--bg:#eef0f6;--panel:#fff;--line:#cfd3e2;--ink:#1a1c26;--dim:#5b6078}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button,.btn{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:0 12px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+input[type=text],input[type=number],select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;min-height:42px;width:100%}
+input[type=range]{width:100%;height:36px}
+input[type=checkbox]{width:24px;height:24px;flex:none}
+#app{display:flex;flex-direction:column;height:100%;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;gap:6px;padding:6px 8px;align-items:center;overflow-x:auto;flex:none}
+header b{margin-right:auto;white-space:nowrap;font-size:18px}
+header button{white-space:nowrap;flex:none}
+#note{display:flex;gap:10px;align-items:center;justify-content:center;padding:4px 8px;background:var(--acc);color:#fff;font-size:14px}
+main{flex:1;display:flex;min-height:0}
+#stage{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;align-items:center}
+#title{font-size:clamp(18px,3.5vmin,44px);text-align:center;padding:0 8px;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:none}
+#wheelBox{flex:1;width:100%;position:relative;min-height:0}
+#wheel{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation;cursor:pointer;outline-offset:-4px}
+#ver{font-size:12px;color:var(--dim);padding:2px;flex:none}
+aside{width:min(380px,40%);display:flex;flex-direction:column;background:var(--panel);border-left:1px solid var(--line);min-height:0}
+.tabs,.tools{display:flex;gap:6px;padding:8px 8px 0;flex-wrap:wrap}
+.tabs button{flex:1}
+.pane{flex:1;display:flex;flex-direction:column;min-height:0}
+#entries{flex:1;margin:8px;width:auto;resize:none;font-size:17px;min-height:60px}
+#adv,#results{flex:1;overflow:auto;padding:8px;min-height:60px}
+.row{display:grid;grid-template-columns:28px 1fr 64px 44px 44px 44px;gap:6px;align-items:center;margin-bottom:6px}
+.row input[type=color]{width:44px;height:42px;border:0;background:none}
+.row button{min-height:42px;padding:0;overflow:hidden}
+.row button img{width:40px;height:40px;object-fit:cover}
+#results li{margin:0 0 6px 24px;font-size:18px;overflow-wrap:anywhere}
+.check{display:flex;gap:10px;align-items:center;min-height:40px}
+@media (orientation:portrait){main{flex-direction:column}aside{width:100%;height:42%;border-left:0;border-top:1px solid var(--line)}}
+body.big aside,body.big header b,body.big #ver{display:none}
+body.big header{position:absolute;right:env(safe-area-inset-right);top:env(safe-area-inset-top);z-index:2;opacity:.55}
+body.big header button:not(#bigBtn):not(#fsBtn),body.tv header,body.tv aside,body.tv #ver,body.tv #note{display:none}
+body.tv #wheel{cursor:none}
+body.tv #title{font-size:6vmin;padding-top:2vmin}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:16px;width:min(520px,94vw);max-height:90vh;margin:auto;overflow:auto}
+dialog::backdrop{background:#0009}
+dialog h2{font-size:20px;margin-bottom:10px}
+dialog label{display:block;margin:10px 0 4px;color:var(--dim);font-size:14px}
+dialog label.check{display:flex;color:var(--ink);font-size:16px;margin:4px 0}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;justify-content:flex-end}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}
+summary{min-height:36px;cursor:pointer;font-weight:600}
+ul{margin:4px 0 4px 20px}
+#winDlg{text-align:center;padding:0;width:min(640px,92vw)}
+#winHead{padding:14px;font-size:clamp(18px,4vmin,34px);font-weight:600;color:#fff;text-shadow:0 1px 3px #0008}
+#winName{padding:4vmin 16px;font-size:clamp(32px,9vmin,96px);font-weight:700;overflow-wrap:anywhere}
+#winImg{max-width:80%;max-height:28vh;margin-top:10px}
+#winDlg .btns{padding:0 16px 16px;justify-content:center}
+body.tv #winDlg .btns{display:none}
+body.tv #winDlg{padding-bottom:3vmin;width:80vw}
+#confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;border:0;background:none;margin:0;padding:0;max-width:none;max-height:none;overflow:visible}
+.saved{display:flex;gap:6px;margin-bottom:6px}.saved button:first-child{flex:1;justify-content:flex-start;overflow:hidden}
+.colors{display:flex;gap:6px;flex-wrap:wrap}.colors input{width:44px;height:44px;border:0;background:none}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <b>🎡 Name Wheel</b>
+    <button id="castBtn" class="pri">📺 Cast to TV</button>
+    <button id="bigBtn" title="Big wheel">🔍 Big</button>
+    <button id="newBtn">New</button>
+    <button id="filesBtn">Save / Open</button>
+    <button id="shareBtn">Share</button>
+    <button id="setBtn">⚙ Settings</button>
+    <button id="fsBtn" aria-label="Full screen">⛶</button>
+  </header>
+  <div id="note" hidden></div>
+  <main>
+    <section id="stage">
+      <h1 id="title"></h1>
+      <div id="wheelBox"><canvas id="wheel" tabindex="0" role="button" aria-label="Spin the wheel"></canvas></div>
+      <div id="ver"></div>
+    </section>
+    <aside>
+      <div class="tabs"><button id="tabE" class="on">Entries <span id="nE"></span></button><button id="tabR">Results <span id="nR"></span></button></div>
+      <div class="pane" id="paneE">
+        <div class="tools">
+          <button id="shufBtn">🔀 Shuffle</button><button id="sortBtn">↕ Sort</button>
+          <button id="advBtn">Advanced</button>
+        </div>
+        <textarea id="entries" spellcheck="false" placeholder="One name per line" aria-label="Entries, one per line"></textarea>
+        <div id="adv" hidden></div>
+      </div>
+      <div class="pane" id="paneR" hidden>
+        <div class="tools"><button id="rSort">↕ Sort</button><button id="rCopy">Copy</button><button id="rClear">Clear</button></div>
+        <ol id="results"></ol>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<dialog id="winDlg">
+  <div id="winHead"></div>
+  <img id="winImg" alt="" hidden>
+  <div id="winName"></div>
+  <div class="btns"><button id="winClose">Close</button><button id="winRemove" class="pri">Remove</button><button id="winRemoveAll">Remove all of this name</button></div>
+</dialog>
+
+<dialog id="setDlg">
+  <h2>Settings</h2>
+  <label for="sTitle">Wheel title</label><input type="text" id="sTitle" maxlength="80">
+  <label for="sTime">Spin time: <span id="sTimeV"></span> s</label><input type="range" id="sTime" min="2" max="60" step="1">
+  <label for="sTick">Sound while spinning</label>
+  <select id="sTick"><option value="tick">Ticking</option><option value="wood">Wood block</option><option value="drum">Soft drum</option><option value="bell">Bell</option><option value="none">No sound</option></select>
+  <label for="sWin">Winner sound</label>
+  <select id="sWin"><option value="fanfare">Fanfare</option><option value="applause">Applause</option><option value="chime">Chime</option><option value="none">No sound</option></select>
+  <label for="sVol">Volume</label><input type="range" id="sVol" min="0" max="100">
+  <label for="sTheme">Colours</label><select id="sTheme"></select>
+  <div class="colors" id="sColors"></div>
+  <label>Centre picture</label>
+  <div class="btns" style="justify-content:flex-start;margin:0"><button id="sCentre">Choose picture</button><button id="sCentreX">Remove picture</button></div>
+  <label for="sMsg">Winner message</label><input type="text" id="sMsg" maxlength="80">
+  <label class="check"><input type="checkbox" id="sPopup"> Show winner pop-up</label>
+  <label class="check"><input type="checkbox" id="sConfetti"> Confetti</label>
+  <label class="check"><input type="checkbox" id="sAuto"> Remove winner automatically</label>
+  <label class="check"><input type="checkbox" id="sIdle"> Slow turn while waiting</label>
+  <label class="check"><input type="checkbox" id="sDark"> Dark mode</label>
+  <label class="check"><input type="checkbox" id="sLocal"> Also play sound here while casting</label>
+  <label for="sApp">Chromecast app ID (see Cast to TV)</label><input type="text" id="sApp" maxlength="16" autocapitalize="characters" spellcheck="false">
+  <details><summary>How it works</summary>
+    <ul>
+      <li>Type one name per line</li>
+      <li>Tap the wheel to spin (or Ctrl + Enter)</li>
+      <li>Advanced: chance, colour, picture, hide</li>
+      <li>Repeat a name to give it more chances</li>
+      <li>Winners are listed under Results</li>
+    </ul>
+  </details>
+  <div class="btns"><span id="ver2" style="margin-right:auto;align-self:center;color:var(--dim);font-size:13px"></span><button class="pri" data-close>Done</button></div>
+</dialog>
+
+<dialog id="castDlg">
+  <h2>Cast to TV</h2>
+  <div class="btns" style="justify-content:flex-start;margin-top:0"><button id="castGo" class="pri">Choose a TV</button><button id="castStop" hidden>Stop casting</button></div>
+  <p id="castStatus" style="margin-top:8px"></p>
+  <details open><summary>Quickest: mirror your screen</summary>
+    <ul>
+      <li><b>Android:</b> Google Home app → your TV → Cast my screen</li>
+      <li>Or swipe down → Screen Cast / Smart View</li>
+      <li><b>Computer:</b> Chrome menu ⋮ → Cast, save and share → Cast</li>
+      <li>Then tap 🔍 Big here</li>
+    </ul>
+  </details>
+  <details><summary>Best picture from a phone (one-off set-up)</summary>
+    <ul>
+      <li>Go to <b>cast.google.com/publish</b> (Google charges a one-off US$5)</li>
+      <li>Add new application → Custom Receiver</li>
+      <li>Receiver URL: <b id="rxUrl" style="overflow-wrap:anywhere"></b></li>
+      <li>Publish it, or add your Chromecast's serial number as a test device</li>
+      <li>Copy the app ID into ⚙ Settings</li>
+      <li>Restart the Chromecast after 15 minutes</li>
+      <li>Then use Chrome on Android or a computer</li>
+    </ul>
+  </details>
+  <details><summary>Which devices work</summary>
+    <ul>
+      <li>Chromecast, Google TV, Nest Hub: yes</li>
+      <li>Google Home / Nest speakers: no screen, so no wheel</li>
+      <li>iPhone: can't cast to Chromecast from the browser</li>
+    </ul>
+  </details>
+  <div class="btns"><button data-close>Close</button></div>
+</dialog>
+
+<dialog id="filesDlg">
+  <h2>Save / Open</h2>
+  <div class="btns" style="margin:0 0 10px;justify-content:flex-start"><button id="saveBtn" class="pri">Save this wheel</button><button id="expBtn">Export file</button><button id="impBtn">Import file</button></div>
+  <div id="savedList"></div>
+  <div class="btns"><button data-close>Close</button></div>
+</dialog>
+
+<div id="confetti" popover="manual"></div>
+<input type="file" id="imgPick" accept="image/*" hidden>
+<input type="file" id="filePick" accept=".json,.wheel,application/json" hidden>
+
+<script>
+'use strict';
+const VERSION='v1 · 25 Dec 2026';
+const $=id=>document.getElementById(id);
+const TV = /[?&]tv\b/.test(location.search) || !!(navigator.presentation && navigator.presentation.receiver);
+const NS='urn:x-cast:namewheel';
+const DEFAULT_APP_ID=''; // Google Cast app ID, once registered
+const TAU=Math.PI*2;
+const THEMES={
+  Classic:['#3369e8','#d50f25','#eeb211','#009925'],
+  Pastel:['#f7a8b8','#ffd8a8','#fff3a8','#b8e6b0','#a8d8f0','#cbb8f0'],
+  Sunset:['#ff6b6b','#ff9f43','#feca57','#c44569','#6a2c70'],
+  Ocean:['#05386b','#1b6ca8','#17a2b8','#5cdb95','#8ee4af'],
+  Party:['#ff2e88','#7b2ff7','#00c2ff','#00e08a','#ffd000','#ff6a00'],
+  Christmas:['#c1121f','#146b3a','#f8f4e3','#d4a017']
+};
+const defaults=()=>({title:'',entries:['Ali','Beatriz','Charles','Diya','Eric','Fatima','Gabriel','Hanna'].map(t=>({text:t})),
+  time:10,tick:'tick',win:'fanfare',vol:60,theme:'Classic',custom:THEMES.Classic.slice(),centre:'',msg:'We have a winner!',popup:true,confetti:true,auto:false,idle:true});
+const store={
+  get(k,d){try{const v=localStorage.getItem('namewheel.'+k);return v===null?d:JSON.parse(v);}catch(_){return d;}},
+  set(k,v){try{localStorage.setItem('namewheel.'+k,JSON.stringify(v));return true;}catch(_){return false;}}
+};
+
+/* Anything from storage, a file, a link or the sender is rebuilt field by field. */
+const isColor=c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c);
+const isImg=s=>typeof s==='string'&&/^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(s);
+function clean(o){
+  const d=defaults(); if(!o||typeof o!=='object') return d;
+  const str=(v,f,n)=>typeof v==='string'?v.slice(0,n):f;
+  d.title=str(o.title,'',80); d.msg=str(o.msg,d.msg,80);
+  if(Array.isArray(o.entries)) d.entries=o.entries.slice(0,5000).map(e=>{
+    const r={text:str(e&&e.text,'',200)};
+    if(e&&+e.weight>0&&+e.weight!==1) r.weight=Math.min(+e.weight,1000);
+    if(e&&isColor(e.color)) r.color=e.color;
+    if(e&&isImg(e.img)) r.img=e.img;
+    if(e&&e.hidden) r.hidden=true;
+    return r;});
+  d.time=Math.min(60,Math.max(2,+o.time||d.time));
+  if(['tick','wood','drum','bell','none'].includes(o.tick)) d.tick=o.tick;
+  if(['fanfare','applause','chime','none'].includes(o.win)) d.win=o.win;
+  if(Number.isFinite(o.vol)) d.vol=Math.min(100,Math.max(0,o.vol));
+  if(o.theme==='Custom'||Object.hasOwn(THEMES,o.theme)) d.theme=o.theme;
+  if(Array.isArray(o.custom)){const c=o.custom.filter(isColor).slice(0,6); if(c.length) d.custom=c;}
+  if(isImg(o.centre)) d.centre=o.centre;
+  for(const k of ['popup','confetti','auto','idle']) if(typeof o[k]==='boolean') d[k]=o[k];
+  return d;
+}
+
+let W=clean(TV?null:store.get('current',null));
+if(TV) W.entries=[];
+let results=TV?[]:store.get('results',[]).filter(r=>typeof r==='string');
+let dark=store.get('dark',true), localSound=store.get('localSound',false), appId=store.get('appId','')||DEFAULT_APP_ID;
+
+/* ---------- pictures ---------- */
+const pics=new Map();
+function pic(src){
+  if(!src) return null;
+  let p=pics.get(src);
+  if(!p){p=new Image();p.onload=()=>{dirty=true;};p.src=src;pics.set(src,p);}
+  return p.complete&&p.naturalWidth?p:null;
+}
+
+/* ---------- wheel ---------- */
+const cv=$('wheel'), g=cv.getContext('2d'), disc=document.createElement('canvas');
+let rot=0, dirty=true, spin=null, R=100, CX=0, CY=0, DPR=1, slices=[];
+function layout(){
+  const palette=W.theme==='Custom'?W.custom:THEMES[W.theme];
+  const list=W.entries.map((e,i)=>({e,i})).filter(x=>!x.e.hidden&&(x.e.text.trim()||x.e.img));
+  const total=list.reduce((s,x)=>s+(x.e.weight||1),0);
+  let a=0;
+  slices=list.map((x,k)=>{
+    let c=k%palette.length;
+    if(k===list.length-1&&c===0&&palette.length>2) c=1; // don't put two of the same colour side by side
+    const size=(x.e.weight||1)/total*TAU, s={e:x.e,i:x.i,a0:a,a1:a+size,color:x.e.color||palette[c]};
+    a+=size; return s;});
+}
+const inkOn=c=>{const n=parseInt(c.slice(1),16);return ((n>>16)*.299+((n>>8)&255)*.587+(n&255)*.114)>150?'#111':'#fff';};
+function drawDisc(){
+  const S=Math.ceil(R*2*DPR); disc.width=disc.height=S;
+  const d=disc.getContext('2d'); d.translate(S/2,S/2); d.scale(DPR,DPR);
+  if(!slices.length){d.fillStyle='#777';d.beginPath();d.arc(0,0,R,0,TAU);d.fill();return;}
+  for(const s of slices){
+    d.fillStyle=s.color;d.beginPath();d.moveTo(0,0);d.arc(0,0,R,s.a0,s.a1);d.closePath();d.fill();
+  }
+  const hub=R*.17;
+  for(const s of slices){
+    const size=s.a1-s.a0, high=Math.min(size,1.2)*R*.62;
+    if(high<5) continue;
+    d.save();d.rotate((s.a0+s.a1)/2);
+    let edge=R*.95;
+    const im=pic(s.e.img);
+    if(im){
+      const side=Math.min(high*.95,R*.3), k=side/Math.max(im.width,im.height);
+      d.drawImage(im,edge-im.width*k,-im.height*k/2,im.width*k,im.height*k); edge-=side+R*.02;
+    }
+    let fs=Math.min(R*.13,high*.8);
+    d.fillStyle=inkOn(s.color);d.textAlign='right';d.textBaseline='middle';
+    d.font=`600 ${fs}px system-ui,sans-serif`;
+    let t=s.e.text.trim(); const room=edge-hub-R*.03, w=d.measureText(t).width;
+    if(w>room){fs=Math.max(fs*room/w,Math.min(fs,R*.055));d.font=`600 ${fs}px system-ui,sans-serif`;}
+    if(d.measureText(t).width>room){const ch=Array.from(t);while(ch.length>1&&d.measureText(ch.join('')+'…').width>room)ch.pop();t=ch.join('')+'…';}
+    d.fillText(t,edge,0);d.restore();
+  }
+}
+function resize(){
+  const b=$('wheelBox').getBoundingClientRect(); DPR=Math.min(devicePixelRatio||1,2);
+  if(!b.width||!b.height) return;
+  cv.width=b.width*DPR; cv.height=b.height*DPR;
+  R=Math.max(20,Math.min(b.width/2-24,b.height/2-10)); CX=b.width/2; CY=b.height/2; dirty=true;
+}
+new ResizeObserver(resize).observe($('wheelBox'));
+function arcText(text,radius,mid,under){
+  const w=g.measureText(text).width, dir=under?-1:1;
+  let a=mid-dir*w/radius/2;
+  for(const ch of text){
+    const cw=g.measureText(ch).width; a+=dir*cw/radius/2;
+    g.save();g.rotate(a);g.translate(radius,0);g.rotate(dir*Math.PI/2);
+    g.strokeText(ch,0,0);g.fillText(ch,0,0);g.restore();
+    a+=dir*cw/radius/2;
+  }
+}
+function draw(){
+  if(dirty){layout();drawDisc();dirty=false;}
+  g.setTransform(DPR,0,0,DPR,0,0);g.clearRect(0,0,cv.width,cv.height);
+  g.save();g.translate(CX,CY);
+  g.shadowColor='#0007';g.shadowBlur=18;g.beginPath();g.arc(0,0,R,0,TAU);g.fillStyle='#777';g.fill();g.shadowBlur=0;
+  g.save();g.rotate(rot);g.drawImage(disc,-R,-R,R*2,R*2);g.restore();
+  const hub=R*.17, im=pic(W.centre);
+  g.fillStyle='#fff';g.beginPath();g.arc(0,0,hub,0,TAU);g.fill();
+  if(im){g.save();g.beginPath();g.arc(0,0,hub*.94,0,TAU);g.clip();
+    const k=hub*1.88/Math.min(im.width,im.height);g.drawImage(im,-im.width*k/2,-im.height*k/2,im.width*k,im.height*k);g.restore();}
+  if(!spin&&!TV&&!spun&&slices.length){
+    g.font=`700 ${R*.12}px system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';
+    g.lineWidth=R*.02;g.lineJoin='round';g.strokeStyle='#000a';g.fillStyle='#fff';
+    arcText('Tap to spin',R*.56,-Math.PI/2,false);arcText('or Ctrl + Enter',R*.56,Math.PI/2,true);
+  }
+  // pointer on the right, in the colour of the slice it rests on
+  const s=sliceAt(rot);
+  g.fillStyle=s?s.color:'#ccc';g.strokeStyle=dark?'#fff':'#222';g.lineWidth=2;
+  g.beginPath();g.moveTo(R-R*.07,0);g.lineTo(R+20,-R*.07-4);g.lineTo(R+20,R*.07+4);g.closePath();g.fill();g.stroke();
+  g.restore();
+}
+function sliceAt(r){
+  if(!slices.length) return null;
+  const a=((-r%TAU)+TAU)%TAU;
+  let lo=0,hi=slices.length-1;
+  while(lo<hi){const m=(lo+hi)>>1; if(slices[m].a1<=a) lo=m+1; else hi=m;}
+  return slices[lo];
+}
+
+/* ---------- sound: everything is rendered to buffers up front, then just played ---------- */
+let AC=null, out=null, sounds={}, lastTick=0, winSrc=null;
+const audible=()=>TV||!linked()||localSound;
+function audio(){
+  if(!AC){
+    const C=window.AudioContext||window.webkitAudioContext; if(!C) return;
+    try{AC=new C({latencyHint:'playback'});}catch(_){AC=new C();}
+    out=AC.createGain();out.connect(AC.destination);renderSounds();
+  }
+  if(AC.state==='suspended') AC.resume().catch(()=>{});
+}
+function render(secs,build){
+  const O=window.OfflineAudioContext||window.webkitOfflineAudioContext, o=new O(1,Math.ceil(secs*AC.sampleRate),AC.sampleRate);
+  const hp=o.createBiquadFilter();hp.type='highpass';hp.frequency.value=90;
+  const hs=o.createBiquadFilter();hs.type='highshelf';hs.frequency.value=5000;hs.gain.value=-6;
+  const comp=o.createDynamicsCompressor();comp.attack.value=.02;comp.release.value=.2;comp.threshold.value=-18;comp.ratio.value=3;
+  const m=o.createGain();m.gain.value=.6;
+  hp.connect(hs);hs.connect(comp);comp.connect(m);m.connect(o.destination);
+  build(o,hp);
+  return new Promise((res,rej)=>{o.oncomplete=e=>res(e.renderedBuffer);const p=o.startRendering();if(p&&p.catch)p.catch(rej);});
+}
+function tone(o,dest,freq,at,dur,vol,type='sine',bend){
+  const s=o.createOscillator(),a=o.createGain();s.type=type;s.frequency.setValueAtTime(freq,at);
+  if(bend) s.frequency.exponentialRampToValueAtTime(bend,at+dur);
+  a.gain.setValueAtTime(0,at);a.gain.linearRampToValueAtTime(vol,at+.008);a.gain.exponentialRampToValueAtTime(.0001,at+dur);a.gain.linearRampToValueAtTime(0,at+dur+.01);
+  s.connect(a);a.connect(dest);s.start(at);s.stop(at+dur+.02);
+}
+function renderSounds(){
+  const put=(k,p)=>p.then(b=>{sounds[k]=b;}).catch(()=>{});
+  put('tick',render(.1,(o,d)=>tone(o,d,1500,.01,.035,.35,'triangle',900)));
+  put('wood',render(.15,(o,d)=>{tone(o,d,820,.01,.07,.45);tone(o,d,1230,.01,.04,.15);}));
+  put('drum',render(.2,(o,d)=>tone(o,d,240,.01,.12,.6,'sine',120)));
+  put('bell',render(.4,(o,d)=>{tone(o,d,1046,.01,.3,.25);tone(o,d,1568,.01,.2,.1);}));
+  put('fanfare',render(2.2,(o,d)=>{
+    const lp=o.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2400;lp.connect(d);
+    [[523,0,.16],[659,.15,.16],[784,.3,.16],[1046,.46,1.3],[784,.46,1.3],[659,.46,1.3]].forEach(([f,t,l])=>{
+      tone(o,lp,f,.02+t,l,.12,'sawtooth');tone(o,lp,f*1.005,.02+t,l,.12,'triangle');});}));
+  put('chime',render(2.4,(o,d)=>[784,988,1175,1568].forEach((f,i)=>tone(o,d,f,.02+i*.18,1.6,.2))));
+  put('applause',render(3.5,(o,d)=>{
+    const len=Math.floor(o.sampleRate*3.4),buf=o.createBuffer(1,len,o.sampleRate),x=buf.getChannelData(0),sr=o.sampleRate;
+    for(let n=0;n<700;n++){ // hundreds of short noise bursts = many hands
+      const t=Math.random()*3.2, at=Math.floor(t*sr), l=Math.floor(sr*(.012+Math.random()*.012));
+      const v=(.2+Math.random()*.3)*Math.min(1,t/.3)*Math.min(1,(3.2-t)/1.2);
+      for(let i=0;i<l&&at+i<len;i++) x[at+i]+=(Math.random()*2-1)*v*Math.min(1,i/40)*Math.exp(-4*i/l);
+    }
+    const s=o.createBufferSource(),bp=o.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1800;bp.Q.value=.6;
+    s.buffer=buf;s.connect(bp);bp.connect(d);s.start(.01);}));
+}
+let voices=0;
+function play(name){
+  const b=sounds[name]; if(!AC||!b||!audible()||voices>12) return null;
+  const s=AC.createBufferSource();s.buffer=b;out.gain.setValueAtTime(W.vol/100,AC.currentTime);
+  s.connect(out);voices++;s.onended=()=>{voices--;s.disconnect();};s.start(AC.currentTime+.02);return s;
+}
+document.addEventListener('visibilitychange',()=>{
+  if(AC&&!TV) document.hidden?AC.suspend():AC.resume().catch(()=>{});
+  if(!document.hidden) wake();
+});
+let wl=null;
+async function wake(){try{if(navigator.wakeLock&&(!wl||wl.released)) wl=await navigator.wakeLock.request('screen');}catch(_){}}
+
+/* ---------- spinning ---------- */
+let spun=false, winner=null;
+const rnd=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296;
+function startSpin(){
+  if(spin||document.querySelector('dialog:modal')) return;
+  if(dirty){layout();drawDisc();dirty=false;}
+  if(!slices.length) return;
+  audio();wake();
+  // pick the winner by weight, then a resting point inside that slice
+  const a=rnd()*TAU, s=slices.find(x=>a<x.a1)||slices[slices.length-1];
+  const stop=s.a0+(s.a1-s.a0)*(.04+.92*rnd());
+  const turns=Math.round(W.time*.9)+3, from=rot%TAU;
+  const to=from+turns*TAU+((((-stop-from)%TAU)+TAU)%TAU);
+  const win={text:s.e.text.trim(),img:s.e.img||'',color:s.color,i:s.i};
+  flush();
+  send({t:'spin',from,to,dur:W.time,win});
+  runSpin(from,to,W.time,win);
+}
+function runSpin(from,to,dur,win){
+  stopCelebration(); spin={from,to,dur:dur*1000,t0:performance.now(),win,prev:null}; spun=true; rot=from;
+  clearTimeout(backstop); backstop=setTimeout(step,dur*1000+200); // finish even if the page is hidden
+}
+let backstop=0;
+function curve(p){ // quick wind-up, then a long slow-down
+  const k=.08, q=x=>1-Math.pow(1-x,4);
+  if(p>=1) return 1;
+  const v=4/(1-k/2), area=v*k/2; // speed rises to v over k, then decays
+  if(p<k) return v*p*p/(2*k);
+  return area+(1-area)*q((p-k)/(1-k));
+}
+function step(){
+  if(!spin) return;
+  const p=Math.min(1,(performance.now()-spin.t0)/spin.dur);
+  rot=spin.from+(spin.to-spin.from)*curve(p);
+  const s=sliceAt(rot);
+  if(s&&spin.prev!==null&&s.i!==spin.prev&&W.tick!=='none'){
+    const now=performance.now(); if(now-lastTick>55){lastTick=now;play(W.tick);}
+  }
+  spin.prev=s?s.i:null;
+  if(p>=1){const w=spin.win;rot=spin.to%TAU;spin=null;clearTimeout(backstop);finish(w);}
+}
+function finish(w){
+  winner=w;
+  if(W.win!=='none') winSrc=play(W.win);
+  if(!TV){results.push(w.text||'(picture)');store.set('results',results);showResults();}
+  if(W.popup){
+    $('winHead').textContent=W.msg;$('winHead').style.background=w.color;$('winName').textContent=w.text;
+    $('winImg').hidden=!w.img; if(w.img) $('winImg').src=w.img;
+    $('winDlg').querySelectorAll('.btns button').forEach(b=>b.hidden=false);
+    $('winRemove').hidden=W.auto;
+    $('winRemoveAll').hidden=W.auto||W.entries.filter(e=>e.text.trim()===w.text).length<2;
+    if(!$('winDlg').open) $('winDlg').showModal();
+  }
+  if(W.confetti) confetti();
+  if(W.auto&&!TV) removeWinner(false);
+}
+function stopCelebration(){
+  if($('winDlg').open) $('winDlg').close();
+  if(winSrc){try{winSrc.stop();}catch(_){}winSrc=null;}
+  bits=[];
+}
+$('winDlg').addEventListener('close',()=>{ if(spin) return; stopCelebration(); send({t:'close'}); });
+function removeWinner(all){
+  if(!winner) return;
+  if(all) W.entries=W.entries.filter(e=>e.text.trim()!==winner.text);
+  else{
+    let i=winner.i;
+    if(!W.entries[i]||W.entries[i].text.trim()!==winner.text) i=W.entries.findIndex(e=>e.text.trim()===winner.text);
+    if(i>=0) W.entries.splice(i,1);
+  }
+  changed(true);
+}
+$('winClose').onclick=()=>$('winDlg').close();
+$('winRemove').onclick=()=>{removeWinner(false);$('winDlg').close();};
+$('winRemoveAll').onclick=()=>{removeWinner(true);$('winDlg').close();};
+
+/* ---------- confetti ---------- */
+let bits=[], cc=null, cctx=null;
+function confetti(){
+  const box=$('confetti');
+  if(!cc){cc=document.createElement('canvas');cc.style.cssText='width:100%;height:100%';box.appendChild(cc);cctx=cc.getContext('2d');}
+  try{if(box.showPopover){if(box.matches(':popover-open'))box.hidePopover();box.showPopover();}else box.hidden=false;}catch(_){}
+  cc.width=innerWidth;cc.height=innerHeight;
+  const cols=W.theme==='Custom'?W.custom:THEMES[W.theme];
+  bits=Array.from({length:180},(_,i)=>({x:Math.random()*cc.width,y:-Math.random()*cc.height*.8,vx:(Math.random()-.5)*2,vy:2+Math.random()*3,
+    r:Math.random()*TAU,vr:(Math.random()-.5)*.3,c:cols[i%cols.length]}));
+}
+function stepConfetti(){
+  if(!cc) return;
+  cctx.clearRect(0,0,cc.width,cc.height);
+  bits=bits.filter(b=>b.y<cc.height+20);
+  for(const b of bits){b.x+=b.vx;b.y+=b.vy;b.r+=b.vr;cctx.save();cctx.translate(b.x,b.y);cctx.rotate(b.r);cctx.fillStyle=b.c;cctx.fillRect(-5,-3,10,6*Math.abs(Math.cos(b.r*2))+1);cctx.restore();}
+}
+if(!$('confetti').showPopover) $('confetti').hidden=true;
+
+let lastFrame=performance.now();
+function frame(now){
+  const dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;
+  if(spin) step();
+  else if(W.idle&&!winner&&!spun) rot+=dt*.12;
+  draw();stepConfetti();
+  requestAnimationFrame(frame);
+}
+
+/* ---------- entries, results ---------- */
+let advanced=false;
+function changed(rebuildList){
+  dirty=true;
+  if(!TV){
+    if(!store.set('current',W)) note('Storage full: pictures too large to keep');
+    if(rebuildList) showEntries();
+    $('nE').textContent=W.entries.filter(e=>!e.hidden&&(e.text.trim()||e.img)).length;
+    queueState();
+  }
+  $('title').textContent=W.title; $('title').hidden=!W.title;
+}
+function showEntries(){
+  $('entries').hidden=advanced;$('adv').hidden=!advanced;$('advBtn').classList.toggle('on',advanced);
+  if(!advanced){$('entries').value=W.entries.map(e=>e.text).join('\n');return;}
+  const box=$('adv');box.textContent='';
+  const add=(tag,props,parent)=>{const el=Object.assign(document.createElement(tag),props);parent.appendChild(el);return el;};
+  W.entries.slice(0,300).forEach((e,i)=>{
+    const row=add('div',{className:'row'},box);
+    add('input',{type:'checkbox',checked:!e.hidden,title:'Show on wheel',onchange:ev=>{e.hidden=!ev.target.checked;changed();}},row);
+    add('input',{type:'text',value:e.text,ariaLabel:'Name',oninput:ev=>{e.text=ev.target.value;changed();}},row);
+    add('input',{type:'number',min:.1,step:'any',value:e.weight||1,title:'Chance (weight)',ariaLabel:'Weight',onchange:ev=>{const v=+ev.target.value;if(v>0)e.weight=Math.min(v,1000);else delete e.weight;changed();}},row);
+    add('input',{type:'color',value:e.color||(slices.find(s=>s.i===i)||{}).color||'#888888',title:'Colour',onchange:ev=>{e.color=ev.target.value;changed();}},row);
+    const pb=add('button',{title:e.img?'Remove picture':'Add picture',textContent:e.img?'':'🖼',onclick:()=>{
+      if(e.img){delete e.img;changed(true);}else pickImage(160,d=>{e.img=d;changed(true);});}},row);
+    if(e.img) add('img',{src:e.img,alt:''},pb);
+    add('button',{textContent:'✕',title:'Delete',onclick:()=>{W.entries.splice(i,1);changed(true);}},row);
+  });
+  add('button',{textContent:'+ Add entry',onclick:()=>{W.entries.push({text:''});changed(true);box.scrollTop=1e9;}},box);
+  if(W.entries.length>300) add('p',{textContent:'First 300 shown. Use the text box for the rest.'},box);
+}
+$('entries').addEventListener('input',()=>{
+  // keep each line's colour, picture and weight when lines move
+  const old=new Map();
+  for(const e of W.entries){if(!old.has(e.text))old.set(e.text,[]);old.get(e.text).push(e);}
+  const lines=$('entries').value.split('\n');
+  W.entries=lines.map((t,i)=>{const q=old.get(t);if(q&&q.length)return q.shift();
+    const prev=lines.length===W.entries.length?W.entries[i]:null;
+    return prev?{...prev,text:t.slice(0,200)}:{text:t.slice(0,200)};});
+  spun=spun&&!!spin; winner=null; changed();
+});
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+const byText=(a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'});
+const tidy=()=>W.entries.filter(e=>e.text.trim()||e.img);
+$('shufBtn').onclick=()=>{if(!spin){W.entries=shuffle(tidy());changed(true);}};
+$('sortBtn').onclick=()=>{if(!spin){W.entries=tidy().sort((a,b)=>byText(a.text,b.text));changed(true);}};
+$('advBtn').onclick=()=>{advanced=!advanced;showEntries();};
+function tab(r){$('paneE').hidden=r;$('paneR').hidden=!r;$('tabE').classList.toggle('on',!r);$('tabR').classList.toggle('on',r);}
+$('tabE').onclick=()=>tab(false);$('tabR').onclick=()=>tab(true);
+function showResults(){
+  $('results').textContent='';
+  for(const r of results){const li=document.createElement('li');li.textContent=r;$('results').appendChild(li);}
+  $('nR').textContent=results.length||'';
+  $('results').scrollTop=1e9;
+}
+$('rSort').onclick=()=>{results.sort(byText);store.set('results',results);showResults();};
+$('rClear').onclick=()=>{results=[];store.set('results',results);showResults();};
+$('rCopy').onclick=()=>copy(results.join('\n'),'Results copied');
+
+/* ---------- settings, files, share ---------- */
+let noteTimer=0;
+function note(text){
+  if(TV) return;
+  clearTimeout(noteTimer);$('note').textContent=text;$('note').hidden=false;
+  noteTimer=setTimeout(()=>{$('note').hidden=true;if(newer)offerUpdate();},6000);
+}
+function copy(text,done){
+  (navigator.clipboard?navigator.clipboard.writeText(text):Promise.reject()).then(()=>note(done),()=>prompt('Copy this:',text));
+}
+function pickImage(size,cb){
+  const f=$('imgPick');f.value='';
+  f.onchange=()=>{
+    const file=f.files[0];if(!file)return;
+    const url=URL.createObjectURL(file),im=new Image();
+    im.onload=()=>{
+      const k=Math.min(1,size/Math.max(im.width,im.height)),c=document.createElement('canvas');
+      c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));
+      c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);
+      let d=c.toDataURL('image/webp',.85); if(!d.startsWith('data:image/webp')) d=c.toDataURL('image/png');
+      cb(d);
+    };
+    im.onerror=()=>{URL.revokeObjectURL(url);note("That picture couldn't be opened");};
+    im.src=url;
+  };
+  f.click();
+}
+for(const n of [...Object.keys(THEMES),'Custom']) $('sTheme').add(new Option(n,n));
+function showColors(){
+  const box=$('sColors');box.textContent='';
+  (W.theme==='Custom'?W.custom:THEMES[W.theme]).forEach((c,i)=>{
+    const inp=document.createElement('input');inp.type='color';inp.value=c;inp.ariaLabel='Colour '+(i+1);
+    inp.onchange=()=>{if(W.theme!=='Custom'){W.custom=THEMES[W.theme].slice(0,6);W.theme='Custom';}W.custom[i]=inp.value;$('sTheme').value='Custom';changed();showColors();};
+    box.appendChild(inp);
+  });
+}
+const fields={sTitle:['title','value'],sTime:['time','value',Number],sTick:['tick','value'],sWin:['win','value'],sVol:['vol','value',Number],sTheme:['theme','value'],
+  sMsg:['msg','value'],sPopup:['popup','checked'],sConfetti:['confetti','checked'],sAuto:['auto','checked'],sIdle:['idle','checked']};
+for(const [id,[key,prop,conv]] of Object.entries(fields)) $(id).addEventListener('input',()=>{
+  W[key]=conv?conv($(id)[prop]):$(id)[prop];
+  if(key==='time') $('sTimeV').textContent=W.time;
+  if(key==='theme') showColors();
+  if(key==='tick'||key==='win'){audio();setTimeout(()=>play(W[key]),120);}
+  changed();
+});
+function openSettings(){
+  for(const [id,[key,prop]] of Object.entries(fields)) $(id)[prop]=W[key];
+  $('sTimeV').textContent=W.time;$('sDark').checked=dark;$('sLocal').checked=localSound;$('sApp').value=appId;
+  showColors();$('setDlg').showModal();
+}
+$('setBtn').onclick=openSettings;
+$('sDark').onchange=()=>{dark=$('sDark').checked;store.set('dark',dark);theme();queueState();};
+$('sLocal').onchange=()=>{localSound=$('sLocal').checked;store.set('localSound',localSound);};
+$('sApp').onchange=()=>{appId=$('sApp').value.replace(/[^0-9a-z]/gi,'').toUpperCase();store.set('appId',appId);loadCast();};
+$('sCentre').onclick=()=>pickImage(320,d=>{W.centre=d;changed();});
+$('sCentreX').onclick=()=>{W.centre='';changed();};
+function theme(){document.body.classList.toggle('light',!dark);}
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+
+function loadWheel(o){ if(spin) return; stopCelebration(); W=clean(o); winner=null; spun=false; changed(true); }
+$('newBtn').onclick=()=>{if(confirm('Start a new wheel? Unsaved changes are lost.')){results=[];store.set('results',results);showResults();loadWheel(null);}};
+function showSaved(){
+  const box=$('savedList'),all=store.get('saved',[]);box.textContent='';
+  if(!all.length){box.textContent='No saved wheels yet.';return;}
+  all.forEach((s,i)=>{
+    const row=document.createElement('div');row.className='saved';
+    const open=document.createElement('button');open.textContent=s.name;open.onclick=()=>{loadWheel(s.wheel);$('filesDlg').close();};
+    const del=document.createElement('button');del.textContent='✕';del.ariaLabel='Delete '+s.name;
+    del.onclick=()=>{if(confirm('Delete "'+s.name+'"?')){all.splice(i,1);store.set('saved',all);showSaved();}};
+    row.append(open,del);box.appendChild(row);
+  });
+}
+$('filesBtn').onclick=()=>{showSaved();$('filesDlg').showModal();};
+function saveWheel(){
+  const name=(prompt('Name for this wheel',W.title||'My wheel')||'').trim();if(!name)return;
+  const all=store.get('saved',[]).filter(s=>s.name!==name);all.unshift({name,wheel:W});
+  if(!store.set('saved',all)) alert('Not enough storage. Use Export file instead.');
+  showSaved();
+}
+$('saveBtn').onclick=saveWheel;
+$('expBtn').onclick=()=>{
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(W)],{type:'application/json'}));
+  a.download=(W.title||'wheel').replace(/[^\w -]/g,'')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+};
+$('impBtn').onclick=()=>{$('filePick').value='';$('filePick').click();};
+$('filePick').onchange=async()=>{
+  try{const o=JSON.parse(await $('filePick').files[0].text());if(!Array.isArray(o.entries))throw 0;loadWheel(o);$('filesDlg').close();}
+  catch(_){alert("That isn't a wheel file.");}
+};
+const pageUrl=()=>location.origin+location.pathname;
+$('shareBtn').onclick=()=>{
+  const o={...W,centre:'',entries:W.entries.map(({img,...e})=>e)};
+  const b=new TextEncoder().encode(JSON.stringify(o));let s='';for(const c of b)s+=String.fromCharCode(c);
+  const url=pageUrl()+'#w='+btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  if(navigator.share) navigator.share({title:W.title||'Name Wheel',url}).catch(()=>{});
+  else copy(url,'Link copied (pictures not included)');
+};
+function fromLink(){
+  const m=location.hash.match(/^#w=([\w-]+)/);if(!m)return;
+  history.replaceState(null,'',location.pathname+location.search);
+  try{const s=atob(m[1].replace(/-/g,'+').replace(/_/g,'/'));W=clean(JSON.parse(new TextDecoder().decode(Uint8Array.from(s,c=>c.charCodeAt(0)))));results=[];}
+  catch(_){note("That share link couldn't be read");}
+}
+addEventListener('hashchange',()=>{fromLink();winner=null;spun=false;showResults();changed(true);});
+
+/* ---------- casting ----------
+   The phone is in charge. The TV runs this same page and draws the wheel itself from small messages.
+   Two ways to reach it: Google Cast (needs an app ID) or the browser's Presentation API (computer Chrome). */
+let pres=null, castReady=false, stateTimer=0, castLoading=false;
+const sentImgs=new Set();
+const castSession=()=>castReady?cast.framework.CastContext.getInstance().getCurrentSession():null;
+function linked(){return !!castSession()||(!!pres&&pres.state==='connected');}
+let msgId=0, queue=Promise.resolve();
+function send(m){
+  if(TV||!linked()) return;
+  const s=JSON.stringify(m), id=++msgId, n=Math.ceil(s.length/20000)||1;
+  for(let i=0;i<n;i++){ // Cast messages are capped at 64 KB
+    const part=JSON.stringify({id,i,n,d:s.slice(i*20000,(i+1)*20000)});
+    queue=queue.then(()=>{const c=castSession(); if(c) return c.sendMessage(NS,part); if(pres&&pres.state==='connected') pres.send(part);}).catch(()=>{});
+  }
+}
+function sendImg(src){
+  if(!src) return '';
+  let h=0;for(let i=0;i<src.length;i++) h=(h*31+src.charCodeAt(i))|0;
+  const key=h+'_'+src.length;
+  if(!sentImgs.has(key)){sentImgs.add(key);send({t:'img',key,src});}
+  return key;
+}
+function sendState(){
+  if(TV||!linked()) return;
+  const wheel={...W,centre:sendImg(W.centre),entries:W.entries.map(e=>e.img?{...e,img:sendImg(e.img)}:e)};
+  send({t:'state',wheel,dark,rot,spun});
+}
+function queueState(){clearTimeout(stateTimer);if(linked())stateTimer=setTimeout(flush,250);}
+function flush(){clearTimeout(stateTimer);sendState();}
+function connected(){sentImgs.clear();sendState();castStatus();note('Casting: tap the wheel here to spin it on the TV');wake();}
+
+const parts=new Map(), rxImgs=new Map();
+function receive(raw){
+  try{
+    const p=JSON.parse(raw);
+    let q=parts.get(p.id); if(!q){parts.clear();parts.set(p.id,q=[]);}
+    q[p.i]=p.d; if(q.filter(x=>x!==undefined).length<p.n) return;
+    parts.delete(p.id); handle(JSON.parse(q.join('')));
+  }catch(_){}
+}
+function handle(m){
+  if(m.t==='img'){if(isImg(m.src))rxImgs.set(m.key,m.src);}
+  else if(m.t==='state'){
+    const w=m.wheel||{};
+    w.centre=rxImgs.get(w.centre)||'';
+    if(Array.isArray(w.entries)) w.entries=w.entries.map(e=>e&&e.img?{...e,img:rxImgs.get(e.img)}:e);
+    W=clean(w);dark=!!m.dark;theme();
+    if(!spin){ if(!spun||!m.spun) rot=+m.rot||0; spun=!!m.spun; if(!spun){winner=null;stopCelebration();} }
+    changed();
+  }else if(m.t==='spin'){
+    audio();
+    const w=m.win||{};
+    runSpin(+m.from||0,+m.to||0,Math.min(60,+m.dur||10),{text:String(w.text||''),img:isImg(w.img)?w.img:'',color:isColor(w.color)?w.color:'#3369e8',i:+w.i});
+  }else if(m.t==='close') stopCelebration();
+}
+function script(src,ok){const s=document.createElement('script');s.src=src;s.onload=ok||null;s.onerror=()=>{s.remove();castLoading=false;castStatus();};document.head.appendChild(s);}
+/* Google's Cast library is only fetched once an app ID is set, after the page is up, so the app still works offline. */
+function loadCast(){
+  if(TV||!appId||!/^https?:$/.test(location.protocol)||!window.chrome) return;
+  if(castReady){setCastOptions();return;}
+  if(castLoading||!navigator.onLine) return;
+  castLoading=true;
+  window.__onGCastApiAvailable=ok=>{
+    if(!ok){castStatus();return;}
+    castReady=true;setCastOptions();
+    cast.framework.CastContext.getInstance().addEventListener(cast.framework.CastContextEventType.SESSION_STATE_CHANGED,e=>{
+      const S=cast.framework.SessionState;
+      if(e.sessionState===S.SESSION_STARTED||e.sessionState===S.SESSION_RESUMED) connected(); else castStatus();
+    });
+    castStatus();
+  };
+  script('https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1');
+}
+function setCastOptions(){cast.framework.CastContext.getInstance().setOptions({receiverApplicationId:appId,autoJoinPolicy:chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED});}
+function castStatus(){
+  const on=linked();
+  $('castStop').hidden=!on;
+  $('castBtn').textContent=on?'📺 Casting':'📺 Cast to TV';
+  $('castGo').hidden=on||!(castReady||(!appId&&window.PresentationRequest));
+  $('castStatus').textContent=on?'Connected. Spin from here.':$('castGo').hidden?(appId?'Cast not ready: needs Chrome and internet.':"Direct casting isn't set up on this device yet. Use one of these:"):'';
+}
+$('castBtn').onclick=()=>{loadCast();castStatus();$('rxUrl').textContent=(location.protocol==='https:'?pageUrl():'https://zoople.github.io/WebApps/NameWheel/name-wheel.html')+'?tv';$('castDlg').showModal();};
+$('castGo').onclick=async()=>{
+  audio();
+  try{
+    if(castReady) await cast.framework.CastContext.getInstance().requestSession();
+    else{
+      const c=await new PresentationRequest([pageUrl()+'?tv']).start();
+      pres=c;
+      c.onconnect=connected;c.onclose=c.onterminate=()=>{if(pres===c)pres=null;castStatus();};
+      if(c.state==='connected') connected();
+    }
+    $('castDlg').close();
+  }catch(e){
+    if(!e||(e.name!=='NotAllowedError'&&e!=='cancel'&&e.code!=='cancel')) $('castStatus').textContent='No TV found from the browser. Try screen mirroring below.';
+  }
+};
+$('castStop').onclick=()=>{
+  if(castSession()) cast.framework.CastContext.getInstance().endCurrentSession(true);
+  if(pres){try{pres.terminate();}catch(_){}pres=null;}
+  setTimeout(castStatus,300);
+};
+
+function startTV(){
+  document.body.classList.add('tv');dark=true;theme();
+  W.title='Name Wheel';changed();
+  const p=navigator.presentation&&navigator.presentation.receiver;
+  if(p) p.connectionList.then(list=>{
+    const hook=c=>{c.onmessage=e=>receive(e.data);};
+    list.connections.forEach(hook);list.onconnectionavailable=e=>hook(e.connection);
+  });
+  else if(/CrKey|Cast/.test(navigator.userAgent)) script('https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js',()=>{
+    const ctx=cast.framework.CastReceiverContext.getInstance();
+    ctx.addCustomMessageListener(NS,e=>receive(e.data));
+    const o=new cast.framework.CastReceiverOptions();
+    o.disableIdleTimeout=true;o.customNamespaces={[NS]:cast.framework.system.MessageType.STRING};
+    ctx.start(o);
+  });
+  audio();
+}
+
+/* ---------- full screen, version, updates ---------- */
+const root=document.documentElement;
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+const fsReq=root.requestFullscreen||root.webkitRequestFullscreen;
+function goFull(){try{const p=fsReq&&fsReq.call(root,{navigationUI:'hide'});if(p&&p.catch)p.catch(()=>{});}catch(_){}}
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+$('fsBtn').onclick=()=>{
+  if(!fsReq){note('Full screen on iPhone: Share → Add to Home Screen');return;}
+  fsEl()?(document.exitFullscreen||document.webkitExitFullscreen).call(document):goFull();
+};
+let firstTap=true;
+cv.addEventListener('click',()=>{
+  if(TV) return;
+  // first Play tap on a phone goes full screen
+  if(firstTap&&matchMedia('(pointer:coarse)').matches&&!fsEl()) goFull();
+  firstTap=false;startSpin();
+});
+$('bigBtn').onclick=()=>{const on=document.body.classList.toggle('big');$('bigBtn').textContent=on?'✕ Close':'🔍 Big';if(on)goFull();};
+addEventListener('keydown',e=>{
+  if(TV) return;
+  if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();if($('winDlg').open)$('winDlg').close();startSpin();}
+  else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();saveWheel();}
+  else if(document.activeElement===cv&&(e.key===' '||e.key==='Enter')){e.preventDefault();startSpin();}
+});
+
+let newer='';
+function offerUpdate(){
+  const box=$('note');clearTimeout(noteTimer);box.textContent=`🔄 New version ${newer} `;
+  const b=document.createElement('button');b.textContent='Update now';
+  b.onclick=()=>location.replace(location.pathname+'?v='+encodeURIComponent(newer.split(' ')[0]));
+  box.appendChild(b);box.hidden=false;
+}
+async function checkUpdate(){
+  if(TV||!/^https?:$/.test(location.protocol)) return;
+  try{
+    const r=await fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'});
+    const m=(await r.text()).match(/const VERSION='([^']+)'/);
+    if(m&&m[1]!==VERSION){newer=m[1];offerUpdate();}
+  }catch(_){}
+}
+
+$('ver').textContent=`Version ${VERSION}`;$('ver2').textContent=`Version ${VERSION}`;
+theme();
+if(TV) startTV();
+else{
+  fromLink();showResults();changed(true);
+  if(isIOS&&!navigator.standalone) note('Full screen: Share → Add to Home Screen');
+  setTimeout(()=>{loadCast();checkUpdate();},1500);
+  setInterval(checkUpdate,240000);
+  addEventListener('online',loadCast);
+  if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
