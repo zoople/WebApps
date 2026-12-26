@@ -20,6 +20,11 @@ Before balancing a new story, read the lessons in `DESIGN.md`.
 - `sw.js`: the offline cache. List new files in `SHELL` and bump `CACHE`.
 - `merge-stories.html`: **generated** one-file copy (engine, shelf, every story and icons inside it), for opening straight from a phone's files. Rebuild it after every change: `python3 tools/bundle-merge-stories.py`.
 
+## Android app
+- `MergeStories.apk`: the one-file copy (`merge-stories.html`) inside a full-screen WebView. No internet permission, so it only ever runs offline. Saves stay on the phone.
+- Built by `.github/workflows/merge-stories-apk.yml` (runs `android/build.sh` on GitHub, then commits the APK back) whenever `merge-stories.html` or `android/` changes.
+- Bump `versionCode`/`versionName` in `android/AndroidManifest.xml` on every release. `android/debug.keystore` stays in the repo so updates install over the old app.
+
 ## Item types (reserved chain keys)
 
 A story names these chains and sets their numbers. The engine decides how they behave.
