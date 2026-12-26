@@ -53,6 +53,10 @@ A story names these chains and sets their numbers. The engine decides how they b
 - Tap the button to open the spaces over the info panel. Drag an item in; tap a stored item to put it back on the board.
 - Stored items are off the board: orders, the stall and hints don't see them. Generators, wrapped gifts and story rosettes can't be stored.
 - `EVENT.passMore = {every, rw}`: after the last pass tier, every `every` points pays `rw`, for ever (default 20 points → a level-3 coin).
+- `EVENT.helper`: the little avatar on the hint line (default 🐕).
+- `EVENT.deck.words`: the deck's wording, e.g. `{one:'Spell', icon:'📖', cards:'spells', read:'cast', reading:'spell', next:'the next spell', turn:'Turn the page', open:'Open', how:[4 lines]}` turns the tarot table into a spellbook.
+- `EVENT.rewards.sell = {normal:[by level], rare:[by level], top:×}`: sell prices, so finished items are worth real money (the top of a chain gets ×top).
+- An item with `secret:true` and `lore` (optional `loreTitle`) shows its lore when first found and keeps it in the journal: use it for the chain no order asks for.
 - `CONFIG.sosTimer:false` hides the free egg timer in "I'm stuck" (for stories where timers are bought).
 
 ## What a story sets

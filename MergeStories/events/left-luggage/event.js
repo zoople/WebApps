@@ -53,6 +53,7 @@ const EVENT = {
   wheel: null,
   /* Vesna's tarot: 22 major arcana, drawn without replacement. Each card is a reading and a small blessing. */
   deck: { title: '🔮 Vesna’s Table', sub: 'Twenty-two cards',
+    words: { next:'Vesna’s next reading' },
     /* one price per card, fitted to the coins a player has by the time the story needs that many cards.
        Income counts every source (orders, kiosk, quests, collection, pass, card blessings); bot: about 11 coins
        by the end of chapter 1, then 65 / 130 / 225 / 490 / 610. Cards needed: 1 / 3 / 6 / 10 / 15 / 22. Merging coins first adds about 40–100;

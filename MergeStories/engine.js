@@ -153,7 +153,7 @@ function shopGive(it){ (S.shopN=S.shopN||{})[it.id]=((S.shopN||{})[it.id]||0)+1;
 /* a gentle warning when a purchase would leave you short of the reading the story needs next (never a block) */
 function readingShort(p){ if(typeof DECK_N==='undefined'||!DECK_N||S.coins<p) return '';
   const need=activeTasks().some(t=>t.cards&&deckDone()<t.cards); const left=S.coins-p;
-  return need && left<deckPrice() ? `⚠️ You’d have 🪙 ${left} left, but a story order needs Vesna’s next reading (🪙 ${deckPrice()})` : ''; }
+  return need && left<deckPrice() ? `⚠️ You’d have 🪙 ${left} left, but a story order needs ${DW.next} (🪙 ${deckPrice()})` : ''; }
 const earnLine = () => `Earn coins from orders${CAST.S&&S.sideOn?` and the ${CAST.S.name} stall`:''}`;
 /* the mini shop: one item, offered right where you need it (a resting generator, the wheel when you're short).
    Saves a trip to the menu. `use` runs after paying (e.g. refill this generator now). */
@@ -268,6 +268,9 @@ function ticketShop(){
    reading is a new card (no repeats, no luck wall). Each card is a short scene and a small blessing (effect).
    Story orders can need a number of cards read (cards:n). */
 const DK = EVENT.deck || {cards:[]}, DECK_N = DK.cards.length, DECK_KEY = Object.keys(CHAINS).find(k=>CHAINS[k].deck);
+/* the deck's words, so a story can make it a spellbook ("spells cast") instead of tarot ("cards read") */
+const DW = Object.assign({icon:'🃏', cards:'cards', read:'read', reading:'reading', next:'the next reading', turn:'Turn it over', open:'Read',
+  how:['every reading is a new card','Each reading costs a little more than the last','Every card gives a small blessing','Story orders need cards read']}, DK.words||{});
 const deckDone = () => (S.deck||[]).length;
 /* price: a table (one price per card, matched to the story's coin income) or base + step per card */
 const deckPrice = () => { const p=DK.price||{base:5,step:1}; if(p.table) return p.table[Math.min(deckDone(),p.table.length-1)]; return Math.min(p.max||1e9, p.base + p.step*deckDone()); };
@@ -288,13 +291,13 @@ function openDeck(i){
     return `<div class="tcard${got?' up':''}${S.deckLast===j?' new':''}">${got?`<span>${c.e}</span><small>${c.num}</small>`:'<span class="back">✦</span>'}</div>`; }).join('');
   openModal(`<h2>${DK.title||'The Cards'}</h2>
     <div class="tgrid">${grid}</div>
-    <p style="text-align:center;margin:6px 0;font-variant-numeric:tabular-nums">🃏 <b>${done}/${DECK_N}</b> cards read · 🪙 ${S.coins}</p>
+    <p style="text-align:center;margin:6px 0;font-variant-numeric:tabular-nums">${DW.icon} <b>${done}/${DECK_N}</b> ${DW.cards} ${DW.read} · 🪙 ${S.coins}</p>
     ${last?`<div class="wbanner new"><div class="wb1">${last.e} ${last.num} · ${last.n}</div><div class="wb2">${effLabel(last.effect)}</div></div>`:''}
     ${all?'':`<p class="tsay">${DK.ask||'Shall we?'}</p>`}
     <div class="row-btns" style="justify-content:center;margin-top:4px">${all?'':`<button class="bigbtn${ok?' gold':''}" id="deckGo" ${ok&&!deckBusy?'':'disabled style="opacity:.5"'}>${DK.button||'Draw a card'} · 🪙 ${p}</button>`}<button class="bigbtn" id="deckClose">Close</button></div>
     ${ok||all?'':`<p style="text-align:center;color:var(--muted);font-size:13px;margin:4px 0">${earnLine()}</p>`}
     ${done?`<details class="howto"><summary>Your cards</summary>${(S.deck||[]).map(j=>{ const c=DK.cards[j]; return `<div class="lore"><span>${c.e}</span><div><b>${c.num} · ${c.n}</b><br>${c.story[0][1]}</div></div>`; }).join('')}</details>`:''}
-    <details class="howto"><summary>How it works</summary><p>• ${DECK_N} cards, each drawn once: every reading is a new card<br>• Each reading costs a little more than the last<br>• Every card gives a small blessing<br>• Story orders need cards read</p></details>`);
+    <details class="howto"><summary>How it works</summary><p>• ${DECK_N} ${DW.cards}, each drawn once: ${DW.how[0]}<br>• ${DW.how[1]}<br>• ${DW.how[2]}<br>• ${DW.how[3]}</p></details>`);
   $('deckClose').onclick=()=>{ if(!deckBusy){ S.deckLast=null; closeModal(); } };
   if($('deckGo')) $('deckGo').onclick=drawCard;
   if(!S.deckIntro && DK.intro){ S.deckIntro=1; save(); playScene({clear:true, title:DK.title||'The Cards', sub:DK.sub||'', lines:DK.intro}); }
@@ -310,7 +313,7 @@ function drawCard(){
     <div class="tstage"><div class="tshuf"><i></i><i></i><i></i></div>
       <div class="tbig" id="tbig"><div class="tface tback">✦</div><div class="tface tfront"><span class="te">${c.e}</span><b>${c.num}</b><small>${c.n}</small></div></div></div>
     <p class="tsay" id="tsay">${tease}</p>
-    <div class="row-btns" style="justify-content:center"><button class="bigbtn gold" id="tTurn" disabled style="opacity:.5">Turn it over</button></div>`;
+    <div class="row-btns" style="justify-content:center"><button class="bigbtn gold" id="tTurn" disabled style="opacity:.5">${DW.turn}</button></div>`;
   SND.play('page');
   setTimeout(()=>{ const b=$('tTurn'); if(!b) return; b.disabled=false; b.style.opacity=1; $('tbig').classList.add('ready'); $('tbig').onclick=b.onclick=turn; },1300);
   function turn(){
@@ -319,7 +322,7 @@ function drawCard(){
     setTimeout(()=>{ tb.classList.add('shown'); tb.classList.remove('half'); SND.play('magic'); },290);
     setTimeout(()=>{ $('tsay').innerHTML=`${c.num} · ${c.n}<br><small>${effLabel(c.effect)}</small>`; },450);
     setTimeout(()=>{ deckBusy=false; closeModal();
-      playScene({title:`Card ${deckDone()} of ${DECK_N} · ${c.num}`, sub:`${c.e} ${c.n}`, lines:c.story.concat([['N',`<em>(${c.e} ${effLabel(c.effect)})</em>`]], deckDone()===DECK_N&&DK.last?DK.last:[])}, ()=>openDeck()); },1900);
+      playScene({title:`${DW.one||'Card'} ${deckDone()} of ${DECK_N} · ${c.num}`, sub:`${c.e} ${c.n}`, lines:c.story.concat([['N',`<em>(${c.e} ${effLabel(c.effect)})</em>`]], deckDone()===DECK_N&&DK.last?DK.last:[])}, ()=>openDeck()); },1900);
   }
 }
 function showTicketHelp(){
@@ -710,7 +713,7 @@ function discover(it, quiet){
   if(isGen(it) && GEN_STORY[k] && !(S.genSeen||{})[k]){ (S.genQ=S.genQ||[]).push(k); return; }
   if(quiet) return;
   const d=def(it), ch=CHAINS[it.k];
-  if(ch.story && d.lore){ setTimeout(()=>showLore(it),350); }
+  if((ch.story||d.secret) && d.lore){ setTimeout(()=>showLore(it),350); }
   else toast(`New: ${d.e} <b>${d.n}</b> · reveal it in 📖 for a reward`,2600);
 }
 
@@ -976,7 +979,12 @@ function doMerge(a,b){
 /* a spare generator (another of its kind is on the board) can be sold, so extras never clog the board;
    your last one can't, so you can never sell yourself into a corner */
 const spareGen = it => isGen(it) && !CHAINS[it.k].wheel && !CHAINS[it.k].deck && S.cells.some(c=>c.s==='open'&&c.it&&c.it!==it&&c.it.k===it.k);
-function sellValue(it){ if(isCharger(it)) return it.on?Math.max(1,(it.l-4)*2):0; if(spareGen(it)) return it.l*2; return isGen(it)||isRes(it)||isBoost(it)||it.k==='ET'||CHAINS[it.k].dust?0 : CHAINS[it.k].story ? it.l*4 : CHAINS[it.k].rare ? it.l*3 : it.l*2; }
+/* sell prices. A story can set rewards.sell = {normal:[by level], rare:[by level], top:×} so finished items are worth real money */
+function sellValue(it){ if(isCharger(it)) return it.on?Math.max(1,(it.l-4)*2):0; if(spareGen(it)) return it.l*2;
+  if(isGen(it)||isRes(it)||isBoost(it)||it.k==='ET'||CHAINS[it.k].dust) return 0;
+  const ch=CHAINS[it.k], T2=RW.sell;
+  if(T2 && !ch.story){ const t=ch.rare?T2.rare:T2.normal, v=t[Math.min(it.l,t.length)-1]; return Math.round(v*(it.l===maxL(it.k)?(T2.top||1):1)); }
+  return ch.story ? it.l*4 : ch.rare ? it.l*3 : it.l*2; }
 function sell(i){
   const it=S.cells[i].it, v=sellValue(it);
   S.coins+=v; S.cells[i].it=null; sel=-1; stat('sell');
@@ -1082,7 +1090,7 @@ function hintTask(t){
   S.cells.forEach((c,i)=>{ if(c.s==='open'&&c.it&&(ks.has(c.it.k)||(isGen(c.it)&&(ks.has(CHAINS[c.it.k].main)||ks.has(CHAINS[c.it.k].rare))))) fx[i]='hint'; });
   const parts=t.need.map(([k,l])=>{ const d=CHAINS[k].items[l-1]; const g=srcLabel(k); return `${d.e} ${d.n}${g?` <small>(${CHAINS[k].rare?'rare from ':''}${g})</small>`:''}`; });
   if(t.wheel && wheelDone()<t.wheel) parts.push(`💡 ${t.wheel} wheel lights <small>(${wheelDone()} so far)</small>`);
-  if(t.cards && deckDone()<t.cards){ parts.push(`🃏 ${t.cards} cards read <small>(${deckDone()} so far)</small>`); S.cells.forEach((c,i)=>{ if(c.s==='open'&&c.it&&CHAINS[c.it.k].deck) fx[i]='hint'; }); }
+  if(t.cards && deckDone()<t.cards){ parts.push(`${DW.icon} ${t.cards} ${DW.cards} ${DW.read} <small>(${deckDone()} so far)</small>`); S.cells.forEach((c,i)=>{ if(c.s==='open'&&c.it&&CHAINS[c.it.k].deck) fx[i]='hint'; }); }
   toast(`${CAST[t.who].av} <i>${t.say}</i><br>Needs: ${parts.join(' + ')}`, 4200);
   render();
 }
@@ -1129,7 +1137,7 @@ function showOrder(t){
   const rows=t.need.map(([k,l],j)=>{ const d=CHAINS[k].items[l-1], g=genFor(k);
       return `<div class="op-need${st.have[j]?' have':''}${CHAINS[k].tile?' tile':''}"><span class="e">${d.e}</span><span class="n">${d.n}<small>Lv ${l} of ${maxL(k)}${CHAINS[k].name!==d.n?' · '+CHAINS[k].name:''}${g?` · ${CHAINS[k].rare?'rare from':'from'} ${srcLabel(k)}`:''}${st.have[j]?'':bestHave(k,l)}</small></span><b>${st.have[j]?'✓':''}</b></div>`; }).join('')
     + (t.wheel?`<div class="op-need${st.wok?' have':''}"><span class="e">💡</span><span class="n">${t.wheel} wheel lights on<small>${wd} lit so far</small></span><b>${st.wok?'✓':''}</b></div>`:'')
-    + (t.cards?`<div class="op-need${st.cok?' have':''}"><span class="e">🃏</span><span class="n">${t.cards} cards read<small>${deckDone()} read so far · next reading 🪙 ${deckPrice()}</small></span><b>${st.cok?'✓':''}</b></div>`:'')
+    + (t.cards?`<div class="op-need${st.cok?' have':''}"><span class="e">${DW.icon}</span><span class="n">${t.cards} ${DW.cards} ${DW.read}<small>${deckDone()} ${DW.read} so far · next ${DW.reading} 🪙 ${deckPrice()}</small></span><b>${st.cok?'✓':''}</b></div>`:'')
     + (t.sales?`<div class="op-need${st.sok?' have':''}"><span class="e">${CAST.S.av}</span><span class="n">${t.sales} ${CAST.S.name} sales<small>${Math.min(salesFor(t),t.sales)} done since this order came in</small></span><b>${st.sok?'✓':''}</b></div>`:'');
   const rw=(t.side?t.rw:taskRewards(t)).map(([k,l])=>CHAINS[k].items[l-1].e).join(' ');
   const p=document.createElement('div'); p.id='orderPop';
@@ -1265,7 +1273,7 @@ function renderOrders(tasks){
     el.dataset.id=t.id;
     if(!t.side && (!(S.seenOrd||{})[t.id] || flying===String(t.id))) el.classList.add('incoming');
     el.innerHTML=`${!t.side&&!(S.readOrd||{})[t.id]?'<i class="opip" title="New story"></i>':''}<div class="who"><span class="av">${CAST[t.who].av}</span><span>${t.lucky?'🍀 Lucky':CAST[t.who].name}</span></div>
-      <div class="needs">${t.need.map(([k,l],j)=>`<span class="need${st.have[j]?' have':''}${CHAINS[k].tile?' tile':''}">${CHAINS[k].items[l-1].e}${st.have[j]?'<i>✓</i>':''}</span>`).join('')}${t.wheel?`<span class="need wh${st.wok?' have':''}">💡<small>${Math.min(wheelDone(),t.wheel)}/${t.wheel}</small>${st.wok?'<i>✓</i>':''}</span>`:''}${t.cards?`<span class="need wh${st.cok?' have':''}">🃏<small>${Math.min(deckDone(),t.cards)}/${t.cards}</small>${st.cok?'<i>✓</i>':''}</span>`:''}${t.sales?`<span class="need wh${st.sok?' have':''}">${CAST.S.av}<small>${Math.min(salesFor(t),t.sales)}/${t.sales}</small>${st.sok?'<i>✓</i>':''}</span>`:''}</div>
+      <div class="needs">${t.need.map(([k,l],j)=>`<span class="need${st.have[j]?' have':''}${CHAINS[k].tile?' tile':''}">${CHAINS[k].items[l-1].e}${st.have[j]?'<i>✓</i>':''}</span>`).join('')}${t.wheel?`<span class="need wh${st.wok?' have':''}">💡<small>${Math.min(wheelDone(),t.wheel)}/${t.wheel}</small>${st.wok?'<i>✓</i>':''}</span>`:''}${t.cards?`<span class="need wh${st.cok?' have':''}">${DW.icon}<small>${Math.min(deckDone(),t.cards)}/${t.cards}</small>${st.cok?'<i>✓</i>':''}</span>`:''}${t.sales?`<span class="need wh${st.sok?' have':''}">${CAST.S.av}<small>${Math.min(salesFor(t),t.sales)}/${t.sales}</small>${st.sok?'<i>✓</i>':''}</span>`:''}</div>
       <div class="act${st.ready&&!t.side?' rd':''}">${st.ready?(t.side?'Hand over':'✓ Ready'):(t.side?t.rw:taskRewards(t)).map(([k,l])=>CHAINS[k].items[l-1].e).join(' ')}</div>`;
     // tap the card for details; only the green "Hand over" strip delivers
     // story orders only hand over from their details popup; side orders can still go from the strip
@@ -1281,14 +1289,14 @@ function renderInfo(){
   if(sel<0||!c||!c.it||c.s!=='open'){
     const tip = S.gifts.length ? 'You have a gift waiting. Tap 🎁 to put it on the board.'
       : 'Tap a generator twice to make something. Drag matching items together to merge.';
-    box.innerHTML=`<div class="big">🐕</div><div class="txt hintline">${tip}</div>`;
+    box.innerHTML=`<div class="big">${EVENT.helper||'🐕'}</div><div class="txt hintline">${tip}</div>`;
     return;
   }
   const it=c.it, d=def(it), ch=CHAINS[it.k];
   if(it.wrap){ box.innerHTML=`<div class="big">🎁</div><div class="txt"><div class="nm">A present</div><div class="ds">${T.presentDesc} Tap to open it.</div></div>`; return; }
   let ds='';
   if(ch.deck){
-    box.innerHTML=`<div class="big">${d.e}</div><div class="txt"><div class="nm">${d.n}<small>🃏 ${deckDone()}/${DECK_N} read</small></div><div class="ds">Tap to open. Next reading 🪙 ${deckPrice()}. Story orders need cards read.</div></div><div class="btns"><button class="sbtn" id="dOpen">Read</button></div>`;
+    box.innerHTML=`<div class="big">${d.e}</div><div class="txt"><div class="nm">${d.n}<small>${DW.icon} ${deckDone()}/${DECK_N} ${DW.read}</small></div><div class="ds">Tap to open. Next ${DW.reading} 🪙 ${deckPrice()}. ${DW.how[3]}.</div></div><div class="btns"><button class="sbtn" id="dOpen">${DW.open}</button></div>`;
     $('dOpen').onclick=()=>openDeck(sel); return;
   }
   if(ch.wheel){
@@ -1501,7 +1509,7 @@ function showChain(k,cur){
 function showLore(it){
   const d=def(it);
   SND.play('magic');
-  openModal(`<h3 style="margin-top:0">${T.loreFound}</h3><div style="font-size:54px;text-align:center">${d.e}</div><h2 style="text-align:center">${d.n}</h2><p style="font-style:italic;text-align:center">${d.lore}</p><div class="row-btns" style="justify-content:center"><button class="bigbtn gold" onclick="closeModal()">Into the journal</button></div>`,true);
+  openModal(`<h3 style="margin-top:0">${d.loreTitle||T.loreFound}</h3><div style="font-size:54px;text-align:center">${d.e}</div><h2 style="text-align:center">${d.n}</h2><p style="font-style:italic;text-align:center">${d.lore}</p><div class="row-btns" style="justify-content:center"><button class="bigbtn gold" onclick="closeModal()">Into the journal</button></div>`,true);
 }
 function journalHtml(){
   let html=(S.complete&&REFLECTIONS.length?'<div class="row-btns" style="margin-top:4px"><button class="bigbtn gold" data-refl="1">✨ Reflections</button></div>':'')+`<h3 style="margin-top:4px">Chapters</h3>`;
@@ -1514,8 +1522,10 @@ function journalHtml(){
   html+=`<h3>${T.loreHeading}</h3>`;
   const lore=CHAINS.M.items.map((d,j)=>S.disc[key('M',j+1)]?`<div class="lore"><span>${d.e}</span><div><b>${d.n}</b>${d.lore}</div></div>`:'').join('');
   html+= lore || `<p style="color:var(--muted)">${T.loreEmpty}</p>`;
+  /* a secret item (one no order asks for) keeps its lore in the journal once found */
+  Object.keys(CHAINS).forEach(k=>CHAINS[k].items.forEach((d,j)=>{ if(d.secret&&d.lore&&S.disc[key(k,j+1)]) html+=`<h3>${d.loreTitle||d.n}</h3><div class="lore"><span>${d.e}</span><div><b>${d.n}</b>${d.lore}</div></div>`; }));
   if(deckDone()>0){
-    html+=`<h3>🃏 ${DK.title||'The Cards'} <span style="color:var(--muted);font-weight:400;font-size:13px">${deckDone()}/${DECK_N}</span></h3>`;
+    html+=`<h3>${DK.title||'🃏 The Cards'} <span style="color:var(--muted);font-weight:400;font-size:13px">${deckDone()}/${DECK_N}</span></h3>`;
     html+=(S.deck||[]).map(j=>{ const c=DK.cards[j]; return `<div class="lore"><span>${c.e}</span><div><b>${c.num} · ${c.n}</b><br>${c.story.map(l=>l[1]).join(' ')}</div></div>`; }).join('');
   }
   if(wheelDone()>0){
