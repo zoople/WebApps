@@ -130,3 +130,10 @@ These come from playing Larkspur Attic and Pennywhistle Fete to the end. Each le
 - **Sell prices sized by a bot.** The first table (top of a chain 52, rare top 68) let a bot that merges everything to the top and sells it earn more than the whole story pays (600–1,000 coins). Now 30 and 39: a seller ends with about 400–700 spare, plain play about 100–200, the same as Left Luggage.
 - **The deck can be anything.** `deck.words` renames cards, readings and the turn button, so the tarot mechanic became a spellbook with no engine change beyond the wording.
 - **Tests were rebuilt** (the old scripts were lost with a workspace): a bot that plays the real engine with a fake clock in five styles (plain, shop, greedy, seller, spender), a spoiler scanner, and smoke/audio/offline checks.
+- **Harsh review before shipping (v20).** Read every scene and order in play order (the bot can log them), then tested each mechanic in the real UI. Found and fixed:
+  - A character gave an order before the story introduced her. Check who speaks first in each chapter.
+  - Generators must be able to make what they drop: a notebook can't produce a broom (now a magnifying glass that searches the shop), a mixing bowl can't produce flour (now a shopping basket and the grocer's van).
+  - Small contradictions (who is lending what, a phrase shared by two characters' notes), and a suspect who was never actually cleared.
+  - After a reveal, relabel the speaker (Pudding → "Agatha (the cat)").
+  - Say the motive plainly, and thank the player for what they actually did in play.
+- **Selling can't pump money.** A bot that grinds, merges to the top and sells earns a lot (500–1,300 extra coins over 150–700 extra taps), but a bought timer (35–150) only gives about 24 taps, worth about 35 coins of tops. So selling turns spare time into coins and never pays for its own timers.
