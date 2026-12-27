@@ -4,7 +4,7 @@
    Balance is Wickham Green's (the right one): same generators, order sizes, side stall, sell prices and coin spend per chapter,
    with the spellbook's coins moved onto repairs (orders with pay) and a new mechanic, Admiral's bottles, in its place. */
 const EVENT = {
-  id: 'saltmarsh-lido', title: 'The Saltmarsh Lido', tagline: 'Get In', version: 'v2',
+  id: 'saltmarsh-lido', title: 'The Saltmarsh Lido', tagline: 'Get In', version: 'v3',
   themeColor: '#0f2a36', helper: '🦭',
   cover: { art: `<svg class="cover" viewBox="0 0 360 230" role="img" aria-label="An old seaside lido at sunrise: bunting over a blue pool, a diving board, a white swimming hat with a daisy on the poolside, and a seal on the steps"><defs><linearGradient id="slSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b5f7a"/><stop offset=".55" stop-color="#f0a46b"/><stop offset="1" stop-color="#f7d58a"/></linearGradient><linearGradient id="slSea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f8fa8"/><stop offset="1" stop-color="#1b5a73"/></linearGradient></defs><rect width="360" height="230" fill="url(#slSky)"/><circle cx="250" cy="98" r="30" fill="#ffe7a1"/><rect y="98" width="360" height="40" fill="url(#slSea)"/><path d="M0 108 Q30 104 60 108 T120 108 T180 108 T240 108 T300 108 T360 108" stroke="#bfe6ee" stroke-width="1.5" fill="none" opacity=".7"/><path d="M190 104 h120" stroke="#fff3c4" stroke-width="3" opacity=".7"/><rect y="138" width="360" height="92" fill="#e9e2cf"/><rect x="40" y="150" width="280" height="60" rx="6" fill="#5fb8c9" stroke="#f7f1e3" stroke-width="5"/><path d="M60 170 h240 M60 190 h240" stroke="#ffffff" stroke-width="1.5" stroke-dasharray="6 6" opacity=".6"/><g transform="translate(286 128)"><rect x="0" y="0" width="6" height="30" fill="#f7f1e3"/><rect x="-34" y="-2" width="40" height="6" rx="2" fill="#2e86a8"/></g><path d="M10 40 Q90 70 180 52 T350 48" stroke="#2a3b46" stroke-width="1.2" fill="none"/><g><path d="M30 48 l8 0 l-4 10z" fill="#e8735a"/><path d="M70 58 l8 0 l-4 10z" fill="#f2c14e"/><path d="M110 62 l8 0 l-4 10z" fill="#5fb8c9"/><path d="M150 56 l8 0 l-4 10z" fill="#e8735a"/><path d="M190 52 l8 0 l-4 10z" fill="#f2c14e"/><path d="M230 52 l8 0 l-4 10z" fill="#5fb8c9"/><path d="M270 52 l8 0 l-4 10z" fill="#e8735a"/><path d="M310 50 l8 0 l-4 10z" fill="#f2c14e"/></g><g transform="translate(336 186) scale(.8)"><ellipse cx="0" cy="10" rx="24" ry="5" fill="#00000022"/><ellipse cx="0" cy="0" rx="22" ry="12" fill="#ffffff"/><path d="M-22 0 a22 12 0 0 1 44 0" fill="#ffffff"/><circle cx="2" cy="-4" r="4" fill="#f2c14e"/><g fill="#ffffff" stroke="#e7dcc0" stroke-width=".8"><circle cx="2" cy="-10" r="3"/><circle cx="8" cy="-4" r="3"/><circle cx="-4" cy="-4" r="3"/><circle cx="2" cy="2" r="3"/></g><circle cx="2" cy="-4" r="2.5" fill="#f2c14e"/></g><g transform="translate(36 152)"><ellipse cx="0" cy="8" rx="20" ry="9" fill="#7d8a93"/><circle cx="-14" cy="0" r="9" fill="#8c99a2"/><circle cx="-17" cy="-2" r="1.4" fill="#1d2a31"/><circle cx="-11" cy="-2" r="1.4" fill="#1d2a31"/><path d="M-16 3 q2 2 4 0" stroke="#1d2a31" stroke-width="1" fill="none"/><path d="M14 10 q10 -2 12 4" stroke="#7d8a93" stroke-width="5" fill="none" stroke-linecap="round"/></g><g fill="#ffffff" opacity=".8"><path d="M60 24 q5 -5 10 0 q5 -5 10 0" stroke="#ffffff" stroke-width="2" fill="none"/><path d="M300 20 q4 -4 8 0 q4 -4 8 0" stroke="#ffffff" stroke-width="2" fill="none"/></g></svg>`,
     sub: 'Get In',
@@ -13,7 +13,7 @@ const EVENT = {
   terms: {
     passName: 'Hope', tokenNoun: 'bright spell', tokenIcon: '🌤️',
     passHelp: '• Hope 🌤️ drops from generators, orders, the wishing fountain and Bernie’s table<br>• Tap twice to claim it any time: 🌤️ 1 · ☀️ 3 · 🌈 7 · 🌅 16 points<br>• Merging first is worth more, but takes board space<br>• Every 3rd reward comes with a letter from Frank ✉️',
-    notesTitle: 'From June’s notebook', notesItem: 'A new kind of hope. Tap it to read what June wrote about it. It can’t be merged until you do.',
+    notesTitle: 'From June’s notebook', notesItem: 'A new kind of hope. June kept a notebook page for each kind of weather: tap it to read hers. It can’t be merged until you do.',
     lettersTitle: 'Letters from Frank', letterWord: 'Letter',
     sheetBlocked: 'That part of the lido is still under a tarpaulin.', sheetTap: 'Still under a tarpaulin.',
     sideSold: '🏷️ Sold at Bernie’s table. Rewards are on the board',
@@ -410,10 +410,10 @@ const FELIX=[
 ];
 /* June's notebook: one line for each kind of hope, building to the thesis without saying it */
 const MOON_NOTES=[
-  [['N','On the back of the bright spell is a line in June’s handwriting.'],['J','“On grey days, look for the bright spells. They’re short. That’s what makes them bright.”']],
-  [['J','“You don’t have to feel like it. You just have to start. The feeling usually turns up halfway.”']],
-  [['J','“Rain first, then the rainbow. Nobody has ever managed it the other way round.”']],
-  [['J','“Every morning the sea starts again from nothing. So can you.”']],
+  [['N','June kept a notebook with a page for each kind of weather. The first page says “Bright spells”.'],['J','“On grey days, look for the bright spells. They’re short. That’s what makes them bright.”']],
+  [['N','The page headed “Sunshine”.'],['J','“You don’t have to feel like it. You just have to start. The feeling usually turns up halfway.”']],
+  [['N','The page headed “Rainbows”.'],['J','“Rain first, then the rainbow. Nobody has ever managed it the other way round.”']],
+  [['N','The page headed “Sunrise”, in the oldest ink.'],['J','“Every morning the sea starts again from nothing. So can you.”']],
 ];
 const P2={ shopName:'The Kiosk', shopBlurb:'June’s old stock, at June’s old prices. Repairs cost coins too, so keep some back' };
 const SHOP_ITEMS=[
