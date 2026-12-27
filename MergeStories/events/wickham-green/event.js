@@ -5,12 +5,12 @@
    kitchen timers capped at 150, finished items that sell for real money, storage from stage 5, and one chain
    (Mabel's spell jars) that no order asks for, left on purpose and offered as a last mystery at the end. */
 const EVENT = {
-  id: 'wickham-green', title: 'The Wickham Green Hex', tagline: 'Who Cast It?', version: 'v2',
+  id: 'wickham-green', title: 'The Wickham Green Hex', tagline: 'Who Cast It?', version: 'v3',
   themeColor: '#141a2b', helper: '🐈‍⬛',   // the hint line's little helper
   cover: { art: `<svg class="cover" viewBox="0 0 360 230" role="img" aria-label="A snowy village shop at night with lit windows, lanterns on a string, a broom by the door and a black cat on the step, with snow drifting upwards"><defs><linearGradient id="wgSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c2547"/><stop offset="1" stop-color="#141a2b"/></linearGradient><radialGradient id="wgGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffcf6e" stop-opacity=".55"/><stop offset="1" stop-color="#ffcf6e" stop-opacity="0"/></radialGradient></defs><rect width="360" height="230" fill="url(#wgSky)"/><circle cx="300" cy="44" r="18" fill="#f4ecda" opacity=".9"/><circle cx="307" cy="39" r="16" fill="#1c2547"/><path d="M0 196 Q90 182 180 192 T360 188 V230 H0Z" fill="#e9edf7"/><path d="M0 204 Q100 194 200 202 T360 198" stroke="#c9d2ea" stroke-width="2" fill="none"/><g transform="translate(96 92)"><path d="M-8 34 L84 -18 L176 34Z" fill="#3a2f4a"/><path d="M-12 36 L84 -22 L180 36" stroke="#e9edf7" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="4" y="34" width="160" height="72" fill="#5b4a6b"/><rect x="130" y="-6" width="14" height="30" fill="#4a3d58"/><rect x="127" y="-10" width="20" height="6" fill="#e9edf7"/><rect x="16" y="48" width="44" height="34" rx="3" fill="#ffcf6e"/><path d="M38 48 V82 M16 65 H60" stroke="#5b4a6b" stroke-width="3"/><rect x="108" y="48" width="44" height="34" rx="3" fill="#ffcf6e"/><path d="M130 48 V82 M108 65 H152" stroke="#5b4a6b" stroke-width="3"/><rect x="70" y="56" width="28" height="50" rx="12" fill="#2f6b52"/><circle cx="92" cy="82" r="2" fill="#e8b44f"/><rect x="36" y="22" width="96" height="16" rx="3" fill="#2a2140" stroke="#e8b44f" stroke-width="1.5"/><text x="84" y="34" font-size="9" text-anchor="middle" fill="#e8b44f" font-family="serif" letter-spacing="1">THISTLEWOOD’S</text></g><rect x="60" y="100" width="240" height="110" fill="url(#wgGlow)"/><path d="M20 60 Q100 92 180 72 T340 70" stroke="#2a2140" stroke-width="1.5" fill="none"/><g><circle cx="52" cy="70" r="6" fill="#ffcf6e"/><circle cx="104" cy="82" r="6" fill="#e88f6e"/><circle cx="156" cy="76" r="6" fill="#ffcf6e"/><circle cx="208" cy="70" r="6" fill="#8fd1a7"/><circle cx="262" cy="68" r="6" fill="#ffcf6e"/><circle cx="314" cy="70" r="6" fill="#e88f6e"/></g><g transform="translate(260 150) rotate(14)"><rect x="-2" y="-46" width="4" height="58" rx="2" fill="#8a6a45"/><path d="M-10 10 L10 10 L14 30 L-14 30Z" fill="#c9a25a"/><path d="M-6 12 L-8 30 M0 12 V30 M6 12 L8 30" stroke="#8a6a45" stroke-width="1.5"/></g><g transform="translate(172 172)"><ellipse cx="0" cy="18" rx="16" ry="12" fill="#151320"/><circle cx="0" cy="0" r="11" fill="#151320"/><path d="M-10 -6 L-8 -18 L-2 -9Z M10 -6 L8 -18 L2 -9Z" fill="#151320"/><circle cx="-4" cy="-1" r="2.4" fill="#8fd1a7"/><circle cx="4" cy="-1" r="2.4" fill="#8fd1a7"/><path d="M14 22 Q30 20 26 4" stroke="#151320" stroke-width="5" fill="none" stroke-linecap="round"/></g><g fill="#ffffff"><circle cx="30" cy="150" r="2"/><circle cx="44" cy="118" r="1.6"/><circle cx="70" cy="40" r="1.4"/><circle cx="128" cy="30" r="1.8"/><circle cx="210" cy="24" r="1.4"/><circle cx="236" cy="120" r="1.6"/><circle cx="330" cy="130" r="2"/><circle cx="344" cy="96" r="1.4"/><circle cx="20" cy="96" r="1.4"/><circle cx="190" cy="52" r="1.2"/></g><g stroke="#ffffff" stroke-width="1" opacity=".5"><path d="M30 156 v8 M236 126 v8 M330 136 v8 M44 124 v7"/></g></svg>`,
     sub: 'Who Cast It?',
     key: [["🔍", "Find out who hexed Wickham Green, and why"], ["🧩", "Merge and fill orders to mind Great-Aunt Agatha’s shop"], ["☀️", "No timer. Play at your own pace"]],
-    more: ["Tap a generator twice to make items; drag two matching items together to merge", "Generators are free to tap; they rest after a while", "⏲️ Kitchen timers refill a resting generator. You get one; after that, buy them at the till. Each costs more than the last, up to 150", "🚪 The broom cupboard opens at stage 5, with another shelf every second stage: room to keep things off the board", "📖 Agatha’s spellbook: pay coins to cast a spell; every spell is new and gives a small blessing", "Story orders need spells cast, so keep some coins back", "🏷️ Mabel’s Swap Shelf takes anything you can spare, for coins and glimmers; her story orders need swaps", "Finished items sell for good money, rare ones most of all", "Tea isn’t for drinking: drop it on a generator and it finds rare items more often", "🫕 The cauldron takes what you’re done with and gives you a glimmer of wonder", "📦 Doorstep parcels are free to tap, then fold flat", "⏱️ Time chargers make the generators around them recharge twice as fast", "Tap 🪙 for the shop till"] },
+    more: ["Tap a generator twice to make items; drag two matching items together to merge", "Generators are free to tap; they rest after a while", "⏲️ Kitchen timers refill a resting generator. You get one; after that, buy them at the till. Each costs more than the last, up to 150", "🚪 The broom cupboard opens at stage 5, with another shelf every second stage: room to keep things off the board", "📖 Agatha’s spellbook: pay coins to cast a spell; every spell is new and gives a small blessing", "Story orders need spells cast, so keep some coins back. The book only opens a couple of spells ahead of the story", "🏷️ Mabel’s Swap Shelf takes anything you can spare, for coins and glimmers; her story orders need swaps", "Finished items sell for good money, rare ones most of all", "Tea isn’t for drinking: drop it on a generator and it finds rare items more often", "🫕 The cauldron takes what you’re done with and gives you a glimmer of wonder", "📦 Doorstep parcels are free to tap, then fold flat", "⏱️ Time chargers make the generators around them recharge twice as fast", "Tap 🪙 for the shop till"] },
   terms: {
     passName: 'Wonder', tokenNoun: 'glimmer', tokenIcon: '✨',
     passHelp: '• Glimmers ✨ drop from generators, orders, the cauldron and Mabel’s Swap Shelf<br>• Tap twice to claim them any time: ✨ 1 · 💫 3 · 🌠 7 · 🌌 16 points<br>• Merging first is worth more, but takes board space<br>• Every 3rd reward comes with a postcard from Great-Aunt Agatha ✉️',
@@ -54,6 +54,8 @@ const EVENT = {
   wheel: null,
   /* Agatha's spellbook: the engine's deck, as spells. Drawn without replacement; each spell is a short scene and a blessing */
   deck: { title: '📖 Agatha’s Spellbook', sub: 'Twenty-two spells',
+    /* the second stop on spells: at most 2 ahead of what the story has asked for (coins alone can't hold it back late on) */
+    ahead: 2, stuck: 'The next pages are stuck together. Pudding says the book only opens as far as you’re ready for.', stuckShort: 'The pages are stuck. More open as the story goes on',
     words: { one:'Spell', icon:'📖', cards:'spells', read:'cast', reading:'spell', next:'the next spell', turn:'Turn the page', open:'Open',
       how:['every spell is a new one','Each spell costs a little more than the last','Every spell gives a small blessing','Story orders need spells cast'] },
     /* the same per-spell prices as Left Luggage's cards, which were fitted to the coin curve (573 for all 22) */
@@ -66,7 +68,7 @@ const EVENT = {
       ['G','A spell costs a coin. Cross the book with silver, or gold, any works. The good spells cost a bit more.'],
       ['N','You point out that you aren’t a witch.'],
       ['G','Nobody is, until the first page. Turn it.'],
-      ['N','<em>• Pay coins to cast a spell: every page is new<br>• Spells get dearer as you go, so earn as you cast<br>• Each spell gives a small blessing<br>• Story orders need spells cast</em>'],
+      ['N','<em>• Pay coins to cast a spell: every page is new<br>• Spells get dearer as you go, so earn as you cast<br>• Each spell gives a small blessing<br>• Story orders need spells cast<br>• The book only opens a couple of spells ahead of the story</em>'],
     ],
     last: [
       ['G','All twenty-two. The whole book, cover to cover.'],
@@ -136,13 +138,13 @@ const CONFIG = {
 };
 
 const CHAINS = {
-  P:{name:'The Herb Garden', items:[
+  P:{name:'Herbs', items:[
     {e:'🌱',n:'Seedling'},{e:'🌿',n:'Sprig of Sage'},{e:'🍃',n:'Bunch of Mint'},{e:'🌼',n:'Pot of Chamomile'},
     {e:'💐',n:'Herb Posy'},{e:'🍄',n:'Fairy Toadstool'},{e:'🎄',n:'Little Potted Fir'}]},
-  F:{name:'Winter Woollies', items:[
+  F:{name:'Woollies', items:[
     {e:'🧶',n:'Ball of Wool'},{e:'🧦',n:'Woolly Sock'},{e:'🧤',n:'Mittens'},{e:'🧣',n:'Knitted Scarf'},
     {e:'👢',n:'Witch’s Boots'},{e:'🧥',n:'Starry Cloak'},{e:'👜',n:'Carpet Bag'}]},
-  T:{name:'The Bakery', items:[
+  T:{name:'Baking', items:[
     {e:'🌾',n:'Sack of Flour'},{e:'🥚',n:'Fresh Egg'},{e:'🧈',n:'Pat of Butter'},{e:'🍞',n:'Cottage Loaf'},
     {e:'🥨',n:'Pretzel Knot'},{e:'🥧',n:'Mince Pie'},{e:'🎂',n:'Midwinter Cake'}]},
   L:{name:'Spellcraft', items:[

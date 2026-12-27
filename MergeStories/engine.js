@@ -227,16 +227,19 @@ function openWheel(i){
       : `<div class="wbanner"><div class="wb1">Oh, the ${sg.n} again ${sg.e}</div><div class="wb2">Some tickets back for your trouble<br>${got(WHEEL_REPEAT)}</div></div>`;
   openModal(`<h2>🎡 Prize Wheel</h2>
     <div class="wheelwrap"><div class="wheelptr">▼</div><div class="wheelclip"><div class="wheelspin" id="wheelSpin" style="transform:rotate(${S.wheelRot||0}deg)">${wheelSVG()}</div></div></div>
-    <p style="text-align:center;margin:4px 0;font-variant-numeric:tabular-nums">💡 <b>${done}/${WHEEL_N}</b> lights on · 🎟️ ${S.chips||0} tickets</p>${banner}
-    <div class="row-btns" style="justify-content:center;margin-top:4px"><button class="bigbtn gold" id="wheelGo" ${wheelBusy?'disabled':''}>Spin · ${WHEEL_COST} 🎟️</button><button class="bigbtn" id="wheelClose">Close</button></div>
+    <p style="text-align:center;margin:4px 0;font-variant-numeric:tabular-nums">💡 <b>${done}/${WHEEL_N}</b> lights on · 🎟️ ${S.chips||0} tickets</p>${banner}${wheelStuck()?`<p class="tsay" style="text-align:center">${(EVENT.wheel&&EVENT.wheel.stuck)||'The rest of the wheel is roped off for now. More lights open as the story goes on.'}</p>`:''}
+    <div class="row-btns" style="justify-content:center;margin-top:4px"><button class="bigbtn${wheelStuck()?'':' gold'}" id="wheelGo" ${wheelBusy||wheelStuck()?'disabled style="opacity:.5"':''}>${wheelStuck()?'🔒 More lights later in the story':`Spin · ${WHEEL_COST} 🎟️`}</button><button class="bigbtn" id="wheelClose">Close</button></div>
     <h3>💡 Under the lights</h3>${wheelListHtml(false)||'<p style="color:var(--muted);font-size:13px">All dark so far. Each light shows an old Mystery Prize.</p>'}
     <details class="howto"><summary>How it works</summary><p>• ${WHEEL_COST} raffle tickets 🎟️ per spin · every segment equally likely<br>• Stop on a dark segment: 💡 its light comes back on and you see the old prize under it<br>• You don’t win the old prizes<br>• A new light shakes out ${WHEEL_LIGHT.map(([k,l])=>CHAINS[k].items[l-1].e).join(' ')} · a lit one gives back ${WHEEL_REPEAT.map(([k,l])=>CHAINS[k].items[l-1].e+' '+CHAINS[k].items[l-1].n).join(' ')}<br>• Story orders need lights on</p></details>`);
   $('wheelClose').onclick=()=>{ if(!wheelBusy) closeModal(); };
   $('wheelGo').onclick=spinWheel;
   if(!S.wheelIntro){ S.wheelIntro=1; save(); playScene({clear:true, title:'The Prize Wheel', sub:'Twenty dark bulbs', lines:WHEEL_INTRO}); }
 }
+const wheelCap=()=>aheadCap('wheel', (EVENT.wheel&&EVENT.wheel.ahead!==undefined)?EVENT.wheel.ahead:2, WHEEL_N);
+const wheelStuck=()=>wheelDone()<WHEEL_N && wheelDone()>=wheelCap();
 function spinWheel(){
   if(wheelBusy) return;
+  if(wheelStuck()){ SND.play('nope'); flo((EVENT.wheel&&EVENT.wheel.stuckShort)||'Not yet: more lights open as the story goes on'); return; }
   if((S.chips||0)<WHEEL_COST){ SND.play('nope'); ticketShop(); return; }
   S.wheelLast=null; const bn=$('modalBody').querySelector('.wbanner'); if(bn) bn.remove();
   S.chips-=WHEEL_COST; wheelBusy=true; save(); renderHud();
@@ -286,24 +289,34 @@ function deckEffect(f){
 let deckCell=-1, deckBusy=false;
 function openDeck(i){
   if(i!=null) deckCell=i;
-  const done=deckDone(), p=deckPrice(), ok=S.coins>=p, all=done>=DECK_N, last=S.deckLast!=null?DK.cards[S.deckLast]:null;
+  const done=deckDone(), p=deckPrice(), ok=S.coins>=p, all=done>=DECK_N, stuck=deckStuck(), last=S.deckLast!=null?DK.cards[S.deckLast]:null;
   const grid=DK.cards.map((c,j)=>{ const got=(S.deck||[]).includes(j);
     return `<div class="tcard${got?' up':''}${S.deckLast===j?' new':''}">${got?`<span>${c.e}</span><small>${c.num}</small>`:'<span class="back">✦</span>'}</div>`; }).join('');
   openModal(`<h2>${DK.title||'The Cards'}</h2>
     <div class="tgrid">${grid}</div>
     <p style="text-align:center;margin:6px 0;font-variant-numeric:tabular-nums">${DW.icon} <b>${done}/${DECK_N}</b> ${DW.cards} ${DW.read} · 🪙 ${S.coins}</p>
     ${last?`<div class="wbanner new"><div class="wb1">${last.e} ${last.num} · ${last.n}</div><div class="wb2">${effLabel(last.effect)}</div></div>`:''}
-    ${all?'':`<p class="tsay">${DK.ask||'Shall we?'}</p>`}
-    <div class="row-btns" style="justify-content:center;margin-top:4px">${all?'':`<button class="bigbtn${ok?' gold':''}" id="deckGo" ${ok&&!deckBusy?'':'disabled style="opacity:.5"'}>${DK.button||'Draw a card'} · 🪙 ${p}</button>`}<button class="bigbtn" id="deckClose">Close</button></div>
-    ${ok||all?'':`<p style="text-align:center;color:var(--muted);font-size:13px;margin:4px 0">${earnLine()}</p>`}
+    ${all?'':stuck?`<p class="tsay">${DK.stuck||'Not yet. More open as the story goes on.'}</p>`:`<p class="tsay">${DK.ask||'Shall we?'}</p>`}
+    <div class="row-btns" style="justify-content:center;margin-top:4px">${all?'':`<button class="bigbtn${ok&&!stuck?' gold':''}" id="deckGo" ${ok&&!deckBusy&&!stuck?'':'disabled style="opacity:.5"'}>${stuck?`🔒 Next opens later in the story`:`${DK.button||'Draw a card'} · 🪙 ${p}`}</button>`}<button class="bigbtn" id="deckClose">Close</button></div>
+    ${ok||all||stuck?'':`<p style="text-align:center;color:var(--muted);font-size:13px;margin:4px 0">${earnLine()}</p>`}
     ${done?`<details class="howto"><summary>Your cards</summary>${(S.deck||[]).map(j=>{ const c=DK.cards[j]; return `<div class="lore"><span>${c.e}</span><div><b>${c.num} · ${c.n}</b><br>${c.story[0][1]}</div></div>`; }).join('')}</details>`:''}
-    <details class="howto"><summary>How it works</summary><p>• ${DECK_N} ${DW.cards}, each drawn once: ${DW.how[0]}<br>• ${DW.how[1]}<br>• ${DW.how[2]}<br>• ${DW.how[3]}</p></details>`);
+    <details class="howto"><summary>How it works</summary><p>• ${DECK_N} ${DW.cards}, each drawn once: ${DW.how[0]}<br>• ${DW.how[1]}<br>• ${DW.how[2]}<br>• ${DW.how[3]}${DK.ahead===null?'':`<br>• You can run up to ${DK.ahead===undefined?2:DK.ahead} ahead of what the story has asked for; more open as it goes on`}</p></details>`);
   $('deckClose').onclick=()=>{ if(!deckBusy){ S.deckLast=null; closeModal(); } };
   if($('deckGo')) $('deckGo').onclick=drawCard;
   if(!S.deckIntro && DK.intro){ S.deckIntro=1; save(); playScene({clear:true, title:DK.title||'The Cards', sub:DK.sub||'', lines:DK.intro}); }
 }
+/* how far a paid chance mechanic (the deck, the wheel) may run ahead of the story: the most any order so far has asked for, plus `ahead`.
+   Coins alone don't hold it back late on, so this is the second stop. Everything opens after the ending. */
+function aheadCap(field, ahead, total){
+  if(S.complete || ahead===null) return total;
+  const need=Math.max(0, ...TASKS.filter(t=>t.ch<=S.ch && t[field]).map(t=>t[field]));
+  return Math.min(total, need+ahead);
+}
+const deckCap=()=>aheadCap('cards', DK.ahead===undefined?2:DK.ahead, DECK_N);
+const deckStuck=()=>deckDone()<DECK_N && deckDone()>=deckCap();
 function drawCard(){
   const p=deckPrice(); if(deckBusy||S.coins<p||deckDone()>=DECK_N) return;
+  if(deckStuck()){ SND.play('nope'); flo(DK.stuckShort||'Not yet: more open as the story goes on'); return; }
   const left=DK.cards.map((_,j)=>j).filter(j=>!(S.deck||[]).includes(j)), j=left[Math.floor(Math.random()*left.length)], c=DK.cards[j];
   // paid and committed straight away, so closing the app can't re-roll the card
   S.coins-=p; (S.deck=S.deck||[]).push(j); S.deckLast=j; deckEffect(c.effect); stat('deck'); stat('shop');
@@ -1308,9 +1321,12 @@ function renderInfo(){
     else if(d.fuelled) ds = it.fuel>0 ? `Tap again to cook. ${it.fuel} fuel left.` : `Cold. Drag ${fuelNames()} onto it.`;
     else if(d.uses) ds=`Tap again. ${it.left} left, then it ${d.after?`leaves a ${CHAINS[d.after[0]].items[d.after[1]-1].e}`:'folds flat for good'}.${d.free&&it.l<maxL(it.k)?` Merge two unopened ones for a ${ch.items[it.l].n}.`:''}`;
     else if(d.free){ refreshCharges(it); ds = it.ch>0 ? `Tap again to brew. ${it.ch} left.` : `Boiling… ready in ${nextChargeIn(it)}s.`; }
-    else { const mk=ch.main||[...(d.drop||[])].sort((x,y)=>y[2]-x[2])[0][0]; ds=`Tap again to make ${CHAINS[mk].name.toLowerCase()}${ch.rare?`, sometimes a rare ${CHAINS[ch.rare].name.toLowerCase()} item`:''}.`; if(d.charges) ds+= it.ch>0?` ${it.ch} left before a rest.`:` Resting: next in ${fmt(nextChargeIn(it))}.`;
+    else { const mk=ch.main||[...(d.drop||[])].sort((x,y)=>y[2]-x[2])[0][0];
+      /* say "merge two" up front: at the end of the line it got cut off, and players never found the top generators */
+      const up = it.l<maxL(it.k) ? (S.cells.some((c,j)=>j!==sel&&c.it&&c.it.k===it.k&&c.it.l===it.l) ? ` ⬆️ You have two: merge them for a ${ch.items[it.l].n}.` : ` Merge two for a ${ch.items[it.l].n}.`) : '';
+      ds=`Makes ${CHAINS[mk].name.toLowerCase()}${ch.rare?`, sometimes rare ${CHAINS[ch.rare].name.toLowerCase()}`:''}.${up}`; if(d.charges) ds+= it.ch>0?` ${it.ch} left before a rest.`:` Resting: next in ${fmt(nextChargeIn(it))}.`;
       if(canFocus(it)) ds+= it.focus?` Focused for ${it.focus} more taps.`:` Drag ${CHAINS.E.items[0].e} onto it for better rare odds.`; }
-    if(it.l<maxL(it.k) && !d.want && !d.fuelled && !d.free) ds+=` Merge two to get a ${ch.items[it.l].n}.`;
+    if(it.l<maxL(it.k) && !d.want && !d.fuelled && !d.free && !/Merge two|merge them/.test(ds)) ds+=` Merge two to get a ${ch.items[it.l].n}.`;
     if(d.charges && chargedCell(sel)) ds+=' ⏱️ A Time Charger is doubling its recharge speed.';
   } else if(isCharger(it)){
     const here=Math.round(d.hours*60*CONFIG.chargerScale);
