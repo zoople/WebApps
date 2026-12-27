@@ -192,3 +192,19 @@ These come from playing Larkspur Attic and Pennywhistle Fete to the end. Each le
   (`location.href=location.pathname`): the story was forgotten, but the shelf only appeared after restarting the app.
   The app now allows its own page, and the page uses `location.reload()`. Anything new that changes page must be tested
   in the app, not only in a browser: the browser tests can't see the app's navigation rule.
+
+## Room Nine (v26): hook first, nothing reused
+
+- **The Lido bored the player.** It opened on a note and an empty pool: no impossible object, no question, no stakes. The guide's
+  first checklist item is an impossible object or contradiction in the first scene. Room Nine's first two lines are the hook:
+  "the bell for Room Nine rings" / "The Ptarmigan has eight rooms", then the key in your pocket (a personal stake: why *you*?).
+- **Don't reuse the guide's premise.** "A great-aunt leaves you a place and a note" had been used three times. Vary who the player
+  is, why they're there and what's at stake.
+- **No reused lines, ever.** Flavour and how-to-play lines had been copied between stories ("Tea isn't for drinking", "Merge as
+  long as you like", "Tucked into the reward is…"). Run before shipping a story, and expect only code in the results:
+  - `node tests/dupes.js <story>` — sentences shared with any other story
+  - `node tests/phrases.js <story> 5` — five-word phrases shared with any other story
+- **Check every artefact's journey.** The finale's list was in a bricked-up room but ticked "down the years": it had to be posted
+  back and sent up the shaft. Ask of every object in a scene: how did it get here, and who could have touched it?
+- **Numbered running gags must count properly** (Effie's theories went one, two, three… six).
+- The visitor engine reskins well: Admiral's bottles became a dumbwaiter hatch whose secret operator is a reveal of its own.
