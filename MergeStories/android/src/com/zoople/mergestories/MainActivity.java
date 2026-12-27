@@ -29,8 +29,11 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setTextZoom(100);
         web.setWebViewClient(new WebViewClient() {
-            // never leave the bundled page
-            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
+            // never leave the bundled page, but let it reload itself (Change story, Clear save)
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                String u = r.getUrl().toString();
+                return !u.startsWith("file:///android_asset/merge-stories.html");
+            }
         });
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         setContentView(web);

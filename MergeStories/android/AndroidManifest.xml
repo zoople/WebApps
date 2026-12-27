@@ -2,8 +2,8 @@
 <!-- Merge Stories as an Android app. No INTERNET permission: everything is bundled, so it can only ever run offline. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.zoople.mergestories"
-    android:versionCode="23"
-    android:versionName="v23">
+    android:versionCode="24"
+    android:versionName="v24">
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34"/>
     <application
         android:label="Merge Stories"
