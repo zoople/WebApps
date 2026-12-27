@@ -906,7 +906,8 @@ function xpAnim(){
 /* time skip: fast-forwards every generator's recharge */
 function timeSkip(min){
   const ms=min*60000;
-  S.cells.forEach(c=>{ if(c.it&&isGen(c.it)&&def(c.it).charges){ c.it.t-=ms; refreshCharges(c.it); } });
+  S.cells.forEach(c=>{ if(c.it&&isGen(c.it)&&def(c.it).charges){ c.it.t-=ms; refreshCharges(c.it); }
+    if(c.it&&CHAINS[c.it.k].bottles&&c.it.back) c.it.back-=ms; });   // a visitor's rest counts too
 }
 function addXP(v){
   const before=stageOf(S.xp); S.xp+=v; const after=stageOf(S.xp);
@@ -1211,7 +1212,7 @@ function showOrder(t){
     + (t.wheel?`<div class="op-need${st.wok?' have':''}"><span class="e">💡</span><span class="n">${t.wheel} wheel lights on<small>${wd} lit so far</small></span><b>${st.wok?'✓':''}</b></div>`:'')
     + (t.cards?`<div class="op-need${st.cok?' have':''}"><span class="e">${DW.icon}</span><span class="n">${t.cards} ${DW.cards} ${DW.read}<small>${deckDone()} ${DW.read} so far · next ${DW.reading} 🪙 ${deckPrice()}</small></span><b>${st.cok?'✓':''}</b></div>`:'')
     + (t.bottles?`<div class="op-need${st.bok?' have':''}"><span class="e">${BT.icon||'🍾'}</span><span class="n">${t.bottles} ${BT.many||'bottles'} opened<small>${btDone()} so far · ${BT.whoWants||'Give the visitor what it wants'}</small></span><b>${st.bok?'✓':''}</b></div>`:'')
-    + (t.pay?`<div class="op-need${st.pok?' have':''}"><span class="e">🪙</span><span class="n">${t.pay} coins${t.payFor?` for ${t.payFor}`:''}<small>Paid when you hand it over · you have ${S.coins}</small></span><b>${st.pok?'✓':''}</b></div>`:'')
+    + (t.pay?`<div class="op-need${st.pok?' have':''}"><span class="e">🪙</span><span class="n">${t.pay} coins${t.payFor?` for ${t.payFor}`:''}<small>Paid when you hand it over · you have ${S.coins}${st.pok?'':` · short by ${t.pay-S.coins}: sell spares at ${CAST.S?CAST.S.name:'the stall'}`}</small></span><b>${st.pok?'✓':''}</b></div>`:'')
     + (t.sales?`<div class="op-need${st.sok?' have':''}"><span class="e">${CAST.S.av}</span><span class="n">${t.sales} ${CAST.S.name} sales<small>${Math.min(salesFor(t),t.sales)} done since this order came in</small></span><b>${st.sok?'✓':''}</b></div>`:'');
   const rw=(t.side?t.rw:taskRewards(t)).map(([k,l])=>CHAINS[k].items[l-1].e).join(' ');
   const p=document.createElement('div'); p.id='orderPop';
@@ -1393,7 +1394,7 @@ function renderInfo(){
     else if(d.free){ refreshCharges(it); ds = it.ch>0 ? `Tap again to brew. ${it.ch} left.` : `Boiling… ready in ${nextChargeIn(it)}s.`; }
     else { const mk=ch.main||[...(d.drop||[])].sort((x,y)=>y[2]-x[2])[0][0];
       /* say "merge two" up front: at the end of the line it got cut off, and players never found the top generators */
-      const up = it.l<maxL(it.k) ? (S.cells.some((c,j)=>j!==sel&&c.it&&c.it.k===it.k&&c.it.l===it.l) ? ` ⬆️ You have two: merge them for a ${ch.items[it.l].n}.` : ` Merge two for a ${ch.items[it.l].n}.`) : '';
+      const up = it.l<maxL(it.k) ? (S.cells.some((c,j)=>j!==sel&&(c.s==='open'||c.s==='web')&&c.it&&!c.it.wrap&&c.it.k===it.k&&c.it.l===it.l) ? ` ⬆️ You have two: merge them for a ${ch.items[it.l].n}.` : ` Merge two for a ${ch.items[it.l].n}.`) : '';
       ds=`Makes ${CHAINS[mk].name.toLowerCase()}${ch.rare?`, sometimes rare ${CHAINS[ch.rare].name.toLowerCase()}`:''}.${up}`; if(d.charges) ds+= it.ch>0?` ${it.ch} left before a rest.`:` Resting: next in ${fmt(nextChargeIn(it))}.`;
       if(canFocus(it)) ds+= it.focus?` Focused for ${it.focus} more taps.`:` Drag ${CHAINS.E.items[0].e} onto it for better rare odds.`; }
     if(it.l<maxL(it.k) && !d.want && !d.fuelled && !d.free && !/Merge two|merge them/.test(ds)) ds+=` Merge two to get a ${ch.items[it.l].n}.`;
@@ -1408,7 +1409,7 @@ function renderInfo(){
     ds=`Drag onto a generator: its next ${FOCUS[it.l-1]} taps find rare items ${FOCUS_MULT}× more often.`+(it.l<maxL(it.k)?` Merge two for ${FOCUS[it.l]} taps.`:' Top of the chain.');
   } else if(ch.type==='res'){
     const unit = ch.claim==='coins'?'🪙' : ch.claim==='skip'?'min time skip' : ch.claim==='points'?T.passName+' points' : ch.claim==='chips'?'🎟️ (raffle tickets)' : '⭐ applause';
-    if(ch.claim==='skip') ds=`Tap again to skip ${d.v} min on every generator’s recharge.`+(it.l<maxL(it.k)?` Merge two for ${ch.items[it.l].v} min.`:'');
+    if(ch.claim==='skip') ds=`Tap again to skip ${d.v} min on every generator’s recharge${BT_N?' and '+(BT.awayWho||'the visitor')+'’s rest':''}.`+(it.l<maxL(it.k)?` Merge two for ${ch.items[it.l].v} min.`:'');
     else ds=`Tap again to collect +${d.v} ${unit}.`+(it.l<maxL(it.k)?` Merge two for +${ch.items[it.l].v}.`:' Top of the chain.');
   } else if(ch.dust){
     ds=`Drag onto a cobweb tile to clear it. The item underneath is yours.`;
