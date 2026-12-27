@@ -149,3 +149,24 @@ These come from playing Larkspur Attic and Pennywhistle Fete to the end. Each le
 - **Characters need a job, a voice and a small arc, not a running gag.** "Writes NOTICES", "on lesson four" and "hasn't cast since 1979" are tics. Each character needs something they want, and the story should change them.
 - **A twist needs misdirection.** Wickham Green hinted at the cat in almost every chapter with no believable alternative, so it was obvious from the start. Give real red herrings with their own evidence, plant the true clue among them, and let the cat stay uncanny rather than talking.
 - **Don't reveal and then bolt on an ending.** The reveal at the start of chapter 5 left one short chapter about something new (Lantern Night), which felt like a second story. The answer should come late (end of chapter 5) and the finale should pay off threads planted from chapter 1, with every character getting a job in it.
+
+## The Saltmarsh Lido (v22): story first, a visitor instead of a deck
+
+- **Written from the storytelling guide first** (`events/saltmarsh-lido/STORY.md`): premise, cast with one want each, a question
+  ladder with the big reveal at the end of chapter 5 (not chapter 4), a thread matrix, and a thesis said once, in the last note.
+  The finale is the town doing what the heroine did: getting in. No second story after the reveal.
+- **Admiral's bottles (new engine mechanic, `EVENT.bottles`):** a visitor on the board wants one item at a time; give it and he
+  brings the next page of a story told in order, then rests. Orders need `bottles:n`. It runs at most 2 ahead of the story,
+  like the deck and wheel. Pages are the spoiler-safe way to tell a parallel story: page k can't appear before the chapter where
+  (bottles asked so far + 2) ≥ k, so put the answer to a question exactly one page past that limit.
+- **Wishes must be cheap.** At levels 2–4 the visitor cost about 40% more taps than Wickham Green. Levels 1 → 2 (from bottle 4)
+  → 3 (from bottle 9) matched it.
+- **Repairs (`pay:n` on orders) replace the spellbook's coin spend.** Copy the old spend per chapter (9 · 38 · 66 · 106 · 144 · 210)
+  and the end-of-game coins stay where they were.
+- **Page rewards are `gift`, nothing else.** I first wrote `effect:{…}` and the engine silently ignored it. The UI test caught it
+  only because I read the code: check every config key a story uses against the engine before testing.
+- **Every character introduces themselves the first time they speak**, including in generator intros on the opening board
+  (Dev gave two orders before his outro introduction: the Pickering mistake again). Check with the first-speaker script.
+- **Generators must make what they drop, rares included:** a knitting basket can't make pearls (now June's Beach Bag), a
+  workbench can't make fish (now a Tackle Box).
+- **Check the clock in the last chapter:** booking a lifeguard at dawn on the day reads wrong; it's Midsummer's Eve until the outro.

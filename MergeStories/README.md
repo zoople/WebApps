@@ -108,3 +108,10 @@ A story names these chains and sets their numbers. The engine decides how they b
 5. Run `python3 tools/bundle-merge-stories.py` to rebuild `merge-stories.html`.
 
 Each story saves under `merge-stories:<id>`. The chosen story is stored in `merge-stories:current`.
+
+### Visitor with bottles (`EVENT.bottles`)
+
+- A chain with `bottles:true` (one item, e.g. Admiral 🦭) wants one item at a time; drop it on him for the next page.
+- `pages:[{n, story:[[who,text]], gift:[key,level]}]` in order; `rest` ms away after each; `levels:[[opened, level]]` sets what he asks for;
+  `wants:[chain keys]`; `ahead` (default 2), `stuckShort`, `awayShort`, `doneShort`, `intro`, `last`, `how`, `title`, `sub`, `readLabel`.
+- Orders: `bottles:n` needs n pages opened; `pay:n` costs n coins on hand-over (`payFor` names it).
