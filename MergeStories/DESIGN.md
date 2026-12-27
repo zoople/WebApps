@@ -185,3 +185,10 @@ These come from playing Larkspur Attic and Pennywhistle Fete to the end. Each le
 - Engine: "You have two: merge them" counted generators still under a locked tarpaulin (every story). It now counts only cells
   you can reach. Time skips now also shorten a visitor's rest. An order you can't afford says how much you're short and where
   to sell.
+
+## Android app: the page must never navigate (v24)
+
+- The app's WebView blocks every navigation so it can't leave the bundled page, and that also blocked "Change story"
+  (`location.href=location.pathname`): the story was forgotten, but the shelf only appeared after restarting the app.
+  The app now allows its own page, and the page uses `location.reload()`. Anything new that changes page must be tested
+  in the app, not only in a browser: the browser tests can't see the app's navigation rule.

@@ -508,9 +508,10 @@ const CATALOG = [
 <script>
 /* Merge Stories: the console. With no story chosen it shows the shelf; once you pick one, that story's
    cartridge (events/<id>/event.js) and the shared engine load, and the story owns the front screen from then on. */
-const VERSION='v23 · 27 Dec 2026';
+const VERSION='v24 · 27 Dec 2026';
 const CURRENT_KEY='merge-stories:current';
-function ejectStory(){ try{ localStorage.removeItem(CURRENT_KEY); }catch(e){} location.href=location.pathname; }
+/* back to the shelf: forget the story and reload (a reload, not a navigation, so it also works inside the Android app) */
+function ejectStory(){ try{ localStorage.removeItem(CURRENT_KEY); }catch(e){} location.reload(); }
 (function(){
   const $=id=>document.getElementById(id), tag=VERSION.split(' ')[0];
   let cur=null; try{ cur=localStorage.getItem(CURRENT_KEY); }catch(e){}
