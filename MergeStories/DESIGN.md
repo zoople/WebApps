@@ -137,3 +137,15 @@ These come from playing Larkspur Attic and Pennywhistle Fete to the end. Each le
   - After a reveal, relabel the speaker (Pudding → "Agatha (the cat)").
   - Say the motive plainly, and thank the player for what they actually did in play.
 - **Selling can't pump money.** A bot that grinds, merges to the top and sells earns a lot (500–1,300 extra coins over 150–700 extra taps), but a bought timer (35–150) only gives about 24 taps, worth about 35 coins of tops. So selling turns spare time into coins and never pays for its own timers.
+
+## The Wickham Green Hex, finished (27 Dec 2026): balance right, story weak
+- **Balance verdict: this is the right balance.** All chains topped, every side task done, coins tight but fair. Start new stories from these numbers.
+- **Paid chance mechanics need a second stop.** Coins balance well everywhere else, but late on there are enough to race through the spellbook (or wheel). The engine now caps them at the most any order so far has asked for, plus `ahead` (default 2): `deck.ahead`, `wheel.ahead`, with `stuck`/`stuckShort` lines for the story's own reason. A greedy bot now gets at most 2 ahead; every game still finishes. `ahead:null` turns it off.
+- **Players didn't find the top generators.** The "merge two for…" hint was the last thing in the info line and got cut off, while spare generators show a Sell button. The hint now comes second, and says "You have two: merge them" when a pair is on the board. Pass tiers give one level-2 generator for three chains; a board box gives a second level 1, so level 3 needs merging both.
+- **Chain names show in "Makes …".** A chain called "The Herb Garden" read as the Herb Garden generator. Name chains as kinds of thing (Herbs, Baking), never like a generator.
+
+## Story: what went wrong in the last two (and the fix)
+- **The story was the weak part of both Left Luggage and Wickham Green.** Larkspur Attic and the Fete were built from the storytelling guide ("The Attic – Mansion Storytelling"); the last two were invented from scratch, mechanics first. Next story: fill in the guide's story bible, thread × chapter matrix and question ladder *before* any chains or orders, and run its shipping checklist.
+- **Characters need a job, a voice and a small arc, not a running gag.** "Writes NOTICES", "on lesson four" and "hasn't cast since 1979" are tics. Each character needs something they want, and the story should change them.
+- **A twist needs misdirection.** Wickham Green hinted at the cat in almost every chapter with no believable alternative, so it was obvious from the start. Give real red herrings with their own evidence, plant the true clue among them, and let the cat stay uncanny rather than talking.
+- **Don't reveal and then bolt on an ending.** The reveal at the start of chapter 5 left one short chapter about something new (Lantern Night), which felt like a second story. The answer should come late (end of chapter 5) and the finale should pay off threads planted from chapter 1, with every character getting a job in it.
