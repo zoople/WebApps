@@ -170,3 +170,18 @@ These come from playing Larkspur Attic and Pennywhistle Fete to the end. Each le
 - **Generators must make what they drop, rares included:** a knitting basket can't make pearls (now June's Beach Bag), a
   workbench can't make fish (now a Tackle Box).
 - **Check the clock in the last chapter:** booking a lifeguard at dawn on the day reads wrong; it's Midsummer's Eve until the outro.
+
+## Saltmarsh Lido polish (v23)
+
+- **Check the clock on the big day.** A Channel swim takes all day: a radio saying "two miles to go" at the 5 a.m. start, and
+  "touched France" at 7:42 (a.m.), were both impossible. Write out the day's timeline before writing the finale.
+- **Do the sums on every "forty years" and "sixty years"** against the dates in the story (born, started, shut, now). Make a
+  one-line timeline in STORY.md and check every number against it.
+- **Don't hide a note in something the player has carried for five chapters.** They'd have found it. Have someone hand it over.
+- **One joke, once.** "I'm not crying, it's the…" turned up twice; Ivy's "love" was on nine orders (now five).
+- **A clue can point at the secret without pointing at the twist.** "Somebody has tried to swim to France" (chapter 2) gave away
+  the ending; "somebody swims somewhere very cold, on purpose" points at the dawn swims, which chapter 4 then explains, so the
+  chapter 5 reveal still lands.
+- Engine: "You have two: merge them" counted generators still under a locked tarpaulin (every story). It now counts only cells
+  you can reach. Time skips now also shorten a visitor's rest. An order you can't afford says how much you're short and where
+  to sell.
