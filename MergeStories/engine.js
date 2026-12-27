@@ -151,7 +151,10 @@ function shopPrice(it){ const p=it.price; if(typeof p==='number') return p; if(t
 function shopGive(it){ (S.shopN=S.shopN||{})[it.id]=((S.shopN||{})[it.id]||0)+1;
   if(it.chips) S.chips=(S.chips||0)+it.chips; else if(it.item) S.gifts.push(it.item); else if(it.give) it.give(); }
 /* a gentle warning when a purchase would leave you short of the reading the story needs next (never a block) */
-function readingShort(p){ if(typeof DECK_N==='undefined'||!DECK_N||S.coins<p) return '';
+function readingShort(p){ if(S.coins<p) return '';
+  { const pays=activeTasks().filter(t=>t.pay); const need=pays.length?Math.min(...pays.map(t=>t.pay)):0;
+    if(need && S.coins>=need && S.coins-p<need) return `⚠️ You’d have 🪙 ${S.coins-p} left, but a story order costs 🪙 ${need}`; }
+  if(typeof DECK_N==='undefined'||!DECK_N) return '';
   const need=activeTasks().some(t=>t.cards&&deckDone()<t.cards); const left=S.coins-p;
   return need && left<deckPrice() ? `⚠️ You’d have 🪙 ${left} left, but a story order needs ${DW.next} (🪙 ${deckPrice()})` : ''; }
 const earnLine = () => `Earn coins from orders${CAST.S&&S.sideOn?` and the ${CAST.S.name} stall`:''}`;
@@ -305,6 +308,53 @@ function openDeck(i){
   if($('deckGo')) $('deckGo').onclick=drawCard;
   if(!S.deckIntro && DK.intro){ S.deckIntro=1; save(); playScene({clear:true, title:DK.title||'The Cards', sub:DK.sub||'', lines:DK.intro}); }
 }
+/* ============================================================ bottles: a visitor who trades an item for the next page of a story (EVENT.bottles).
+   An item in a chain with bottles:true (Admiral the seal) wants one thing at a time, at a level that climbs as you go
+   (BT.levels: [[opened, level], …]). Give it and a page plays at once (in order), with a small gift; then he's away for BT.rest ms.
+   Orders can need bottles:n, and like the deck he only runs BT.ahead (default 2) ahead of the story. */
+const BT = EVENT.bottles || {pages:[]}, BT_N = BT.pages.length, BT_KEY = Object.keys(CHAINS).find(k=>CHAINS[k].bottles);
+const btDone=()=>(S&&S.bottles)||0;
+function btLevel(){ let l=1; (BT.levels||[[0,2]]).forEach(([from,lv])=>{ if(btDone()>=from) l=lv; }); return l; }
+function btPickWant(){ const all=BT.wants||['P','F','T','L'], ks=all.filter(k=>obtainable(k)), pool=ks.length?ks:all;
+  const k=pool[Math.floor(Math.random()*pool.length)]; return [k, Math.min(btLevel(), maxL(k))]; }
+function btState(it){
+  if(btDone()>=BT_N) return 'done';
+  if(it.back && now()<it.back) return 'away';
+  if(btStuck()) return 'stuck';
+  if(!it.want || !obtainable(it.want[0])) { it.want=btPickWant(); }
+  return 'want';
+}
+function btTap(i){
+  const it=S.cells[i].it, d=def(it);
+  if(!S.btIntro){ S.btIntro=1; save(); playScene({clear:true, title:BT.title||d.n, sub:BT.sub||'', lines:BT.intro||[]}); return; }
+  const st=btState(it);
+  if(st==='done') flo(BT.doneShort||`${d.e} Every bottle is home`, i);
+  else if(st==='away') flo(`${d.e} ${BT.awayShort||'Away'}: back in ${fmt(Math.ceil((it.back-now())/1000))}`, i);
+  else if(st==='stuck') flo(BT.stuckShort||'Not yet: more come as the story goes on', i);
+  else { const w=CHAINS[it.want[0]].items[it.want[1]-1]; flo(`${d.e} Wants ${w.e} ${w.n}. Drop one on ${BT.him||'it'}`, i); }
+  render();
+}
+function btFeed(a,b){
+  const A=S.cells[a].it, B=S.cells[b].it, d=def(B), st=btState(B);
+  if(!A || isGen(A)) return false;
+  if(st==='done'){ SND.play('nope'); flo(BT.doneShort||`${d.e} Every bottle is home`, b); return true; }
+  if(st==='away'){ SND.play('nope'); flo(`${d.e} ${BT.awayShort||'Away'}: back in ${fmt(Math.ceil((B.back-now())/1000))}`, b); return true; }
+  if(st==='stuck'){ SND.play('nope'); flo(BT.stuckShort||'Not yet: more come as the story goes on', b); return true; }
+  const [wk,wl]=B.want, w=CHAINS[wk].items[wl-1];
+  if(A.k!==wk||A.l!==wl){ SND.play('nope'); flo(`${d.e} Wants ${w.e} ${w.n}, not that`, b); return true; }
+  S.cells[a].it=null; if(sel===a) sel=b;
+  S.bottles=btDone()+1; stat('bottle');
+  const pg=BT.pages[S.bottles-1];
+  B.back=now()+(BT.rest||120000); B.want=null; fx[b]='pop'; SND.play('magic');
+  if(pg.gift) give(pg.gift[0],pg.gift[1]);
+  save(); render();
+  playScene({title:`${BT.icon||'🍾'} ${BT.one||'Bottle'} ${S.bottles} of ${BT_N}`, sub:pg.n||'', lines:pg.story.concat(S.bottles===BT_N?(BT.last||[]):[])});
+  return true;
+}
+function btListHtml(){
+  return BT.pages.slice(0,btDone()).map((pg,j)=>`<div class="lore"><span>${BT.icon||'🍾'}</span><div><b>${j+1} · ${pg.n||''}</b><br>${pg.story.map(([w,t])=>t).join(' ')}</div></div>`).join('')
+    || `<p style="color:var(--muted)">${BT.empty||'No bottles yet.'}</p>`;
+}
 /* how far a paid chance mechanic (the deck, the wheel) may run ahead of the story: the most any order so far has asked for, plus `ahead`.
    Coins alone don't hold it back late on, so this is the second stop. Everything opens after the ending. */
 function aheadCap(field, ahead, total){
@@ -313,6 +363,8 @@ function aheadCap(field, ahead, total){
   return Math.min(total, need+ahead);
 }
 const deckCap=()=>aheadCap('cards', DK.ahead===undefined?2:DK.ahead, DECK_N);
+const btCap=()=>aheadCap('bottles', BT.ahead===undefined?2:BT.ahead, BT_N);
+const btStuck=()=>btDone()<BT_N && btDone()>=btCap();
 const deckStuck=()=>deckDone()<DECK_N && deckDone()>=deckCap();
 function drawCard(){
   const p=deckPrice(); if(deckBusy||S.coins<p||deckDone()>=DECK_N) return;
@@ -734,6 +786,7 @@ function produce(i){
   const it=S.cells[i].it, d=def(it);
   if(CHAINS[it.k].wheel){ openWheel(i); return; }
   if(CHAINS[it.k].deck){ openDeck(i); return; }
+  if(CHAINS[it.k].bottles){ btTap(i); return; }
   if(d.want){ const w=CHAINS[it.want[0]].items[it.want[1]-1], F=feedSpec(d); SND.play('nope'); flo(`${d.e} Wants ${w.e}. Drop one on it for ${F.count>1?F.count+'× ':''}${CHAINS[F.gives].items[0].e}`, i); return; }
   if(d.fuelled){ if(!(it.fuel>0)){ SND.play('nope'); toast(`${d.e} The stove is cold. Drag a 🪵 log or some ${CHAINS.P.name.toLowerCase()} onto it.`); return; } }
   else {
@@ -967,6 +1020,7 @@ function drop(a,b){
   if(A.it.wrap||B.it.wrap){ const tmp=B.it; B.it=A.it; A.it=tmp; sel=b; SND.play('move'); save(); render(); return; }
   if(canMerge(A.it,B.it) && A.it.k===STORY_KEY && A.it.l+1>storyCap()){ SND.play('nope'); flo('Not yet. That part of the story comes later', b); return; }
   if(canMerge(A.it,B.it)){ doMerge(a,b); return; }
+  if(CHAINS[B.it.k].bottles && btFeed(a,b)) return;
   if(isGen(B.it) && feed(a,b)) return;
   if(useOn(a,b)) return;
   const tmp=B.it; B.it=A.it; A.it=tmp; sel=b; SND.play('move'); save(); render();
@@ -1030,7 +1084,8 @@ function taskStatus(t){
   const need={}; t.need.forEach(([k,l])=>need[key(k,l)]=(need[key(k,l)]||0)+1);
   const have=t.need.map(([k,l])=>openCount(k,l)>=need[key(k,l)]);
   const wok=!t.wheel || wheelDone()>=t.wheel, sok=!t.sales || salesFor(t)>=t.sales, cok=!t.cards || deckDone()>=t.cards;
-  return {have, wok, sok, cok, ready:have.every(Boolean)&&wok&&sok&&cok};
+  const bok=!t.bottles || btDone()>=t.bottles, pok=!t.pay || S.coins>=t.pay;
+  return {have, wok, sok, cok, bok, pok, ready:have.every(Boolean)&&wok&&sok&&cok&&bok&&pok};
 }
 function completeTask(t){
   // remove items, preferring ones not currently selected
@@ -1040,6 +1095,7 @@ function completeTask(t){
     if(idx===sel) sel=-1;
     S.cells[idx].it=null; fx[idx]='pulse';
   });
+  if(t.pay){ S.coins-=t.pay; flo(`🪙 ${t.pay} paid`); }   // a repair order costs coins (the story's coin sink)
   SND.play('coins');
   if(t.side){
     S.side=S.side.filter(o=>o.id!==t.id); S.sideDone=(S.sideDone||0)+1; stat('side'); dropItems(t.rw); ensureSide();
@@ -1048,7 +1104,7 @@ function completeTask(t){
   }
   S.done[t.id]=1; stat('story');
   if(t.side0) S.sideOn=1;
-  (t.gifts||[]).forEach(g=>{ if((CHAINS[g[0]].wheel||CHAINS[g[0]].deck) && (S.cells.some(c=>c.it&&c.it.k===g[0])||S.gifts.some(x=>x[0]===g[0]))) return; give(g[0],g[1]); });
+  (t.gifts||[]).forEach(g=>{ if((CHAINS[g[0]].wheel||CHAINS[g[0]].deck||CHAINS[g[0]].bottles) && (S.cells.some(c=>c.it&&c.it.k===g[0])||S.gifts.some(x=>x[0]===g[0]))) return; give(g[0],g[1]); });
   dropItems(taskRewards(t));
   const chTasks=TASKS.filter(x=>x.ch===S.ch);
   if(chTasks.every(x=>S.done[x.id])) finishChapter(t.beat, t.more);
@@ -1103,6 +1159,8 @@ function hintTask(t){
   S.cells.forEach((c,i)=>{ if(c.s==='open'&&c.it&&(ks.has(c.it.k)||(isGen(c.it)&&(ks.has(CHAINS[c.it.k].main)||ks.has(CHAINS[c.it.k].rare))))) fx[i]='hint'; });
   const parts=t.need.map(([k,l])=>{ const d=CHAINS[k].items[l-1]; const g=srcLabel(k); return `${d.e} ${d.n}${g?` <small>(${CHAINS[k].rare?'rare from ':''}${g})</small>`:''}`; });
   if(t.wheel && wheelDone()<t.wheel) parts.push(`💡 ${t.wheel} wheel lights <small>(${wheelDone()} so far)</small>`);
+  if(t.bottles && btDone()<t.bottles) parts.push(`${BT.icon||'🍾'} ${t.bottles} ${BT.many||'bottles'} <small>(${btDone()} so far)</small>`);
+  if(t.pay && S.coins<t.pay) parts.push(`🪙 ${t.pay} <small>(you have ${S.coins})</small>`);
   if(t.cards && deckDone()<t.cards){ parts.push(`${DW.icon} ${t.cards} ${DW.cards} ${DW.read} <small>(${deckDone()} so far)</small>`); S.cells.forEach((c,i)=>{ if(c.s==='open'&&c.it&&CHAINS[c.it.k].deck) fx[i]='hint'; }); }
   toast(`${CAST[t.who].av} <i>${t.say}</i><br>Needs: ${parts.join(' + ')}`, 4200);
   render();
@@ -1146,11 +1204,14 @@ function showOrder(t){
   S.cells.forEach((c,i)=>{ if(c.s==='open'&&c.it&&(ks.has(c.it.k)||(isGen(c.it)&&(ks.has(CHAINS[c.it.k].main)||ks.has(CHAINS[c.it.k].rare))))) fx[i]='hint'; });
   if(t.wheel && wd<t.wheel) S.cells.forEach((c,i)=>{ if(c.s==='open'&&c.it&&CHAINS[c.it.k].wheel) fx[i]='hint'; });
   if(t.cards && !st.cok) S.cells.forEach((c,i)=>{ if(c.s==='open'&&c.it&&CHAINS[c.it.k].deck) fx[i]='hint'; });
+  if(t.bottles && !st.bok) S.cells.forEach((c,i)=>{ if(c.s==='open'&&c.it&&CHAINS[c.it.k].bottles) fx[i]='hint'; });
   if(t.sales && !st.sok) document.querySelectorAll('.order.side').forEach(o=>o.classList.add('hint'));
   const rows=t.need.map(([k,l],j)=>{ const d=CHAINS[k].items[l-1], g=genFor(k);
       return `<div class="op-need${st.have[j]?' have':''}${CHAINS[k].tile?' tile':''}"><span class="e">${d.e}</span><span class="n">${d.n}<small>Lv ${l} of ${maxL(k)}${CHAINS[k].name!==d.n?' · '+CHAINS[k].name:''}${g?` · ${CHAINS[k].rare?'rare from':'from'} ${srcLabel(k)}`:''}${st.have[j]?'':bestHave(k,l)}</small></span><b>${st.have[j]?'✓':''}</b></div>`; }).join('')
     + (t.wheel?`<div class="op-need${st.wok?' have':''}"><span class="e">💡</span><span class="n">${t.wheel} wheel lights on<small>${wd} lit so far</small></span><b>${st.wok?'✓':''}</b></div>`:'')
     + (t.cards?`<div class="op-need${st.cok?' have':''}"><span class="e">${DW.icon}</span><span class="n">${t.cards} ${DW.cards} ${DW.read}<small>${deckDone()} ${DW.read} so far · next ${DW.reading} 🪙 ${deckPrice()}</small></span><b>${st.cok?'✓':''}</b></div>`:'')
+    + (t.bottles?`<div class="op-need${st.bok?' have':''}"><span class="e">${BT.icon||'🍾'}</span><span class="n">${t.bottles} ${BT.many||'bottles'} opened<small>${btDone()} so far · ${BT.whoWants||'Give the visitor what it wants'}</small></span><b>${st.bok?'✓':''}</b></div>`:'')
+    + (t.pay?`<div class="op-need${st.pok?' have':''}"><span class="e">🪙</span><span class="n">${t.pay} coins${t.payFor?` for ${t.payFor}`:''}<small>Paid when you hand it over · you have ${S.coins}</small></span><b>${st.pok?'✓':''}</b></div>`:'')
     + (t.sales?`<div class="op-need${st.sok?' have':''}"><span class="e">${CAST.S.av}</span><span class="n">${t.sales} ${CAST.S.name} sales<small>${Math.min(salesFor(t),t.sales)} done since this order came in</small></span><b>${st.sok?'✓':''}</b></div>`:'');
   const rw=(t.side?t.rw:taskRewards(t)).map(([k,l])=>CHAINS[k].items[l-1].e).join(' ');
   const p=document.createElement('div'); p.id='orderPop';
@@ -1197,7 +1258,10 @@ function render(){
       else if(c.s==='open'){
         if(isGen(c.it)){
           cls+=' isgen';
-          if(CHAINS[c.it.k].deck){ html+=`<i class="gen">${deckDone()}/${DECK_N}</i>`; if(S.coins>=deckPrice()&&deckDone()<DECK_N) cls+=' maxed'; }
+          if(CHAINS[c.it.k].bottles){ html+=`<i class="gen">${btDone()}/${BT_N}</i>`; const st=btState(c.it);
+            if(st==='want'){ const w=CHAINS[c.it.want[0]].items[c.it.want[1]-1]; html+=`<i class="bubble">${w.e}<b class="arr">↓</b></i>`; cls+=' hungry'; }
+            else if(st==='away') html+=`<i class="bubble">${BT.awayIcon||'🎣'}</i>`; else if(st==='stuck') html+=`<i class="bubble">💤</i>`; }
+          else if(CHAINS[c.it.k].deck){ html+=`<i class="gen">${deckDone()}/${DECK_N}</i>`; if(S.coins>=deckPrice()&&deckDone()<DECK_N) cls+=' maxed'; }
           else if(CHAINS[c.it.k].wheel){ html+=`<i class="gen">${wheelDone()}/20</i>`; if(S.chips>0) html+=`<i class="slotchips">🎟️${S.chips}</i>`; }
           else if(d.want){ if(!obtainable(c.it.want[0])){ c.it.want=pickWant(d); save(); } const w=CHAINS[c.it.want[0]].items[c.it.want[1]-1]; html+=`<i class="bubble">${w.e}<b class="arr">↓</b></i>`; cls+=' hungry'; }
           else if(d.fuelled){ if(c.it.fuel) html+=`<i class="gen">🔥${c.it.fuel}</i>`; else { html+=`<i class="bubble">🪵<b class="arr">↓</b></i>`; cls+=' cool hungry'; } }
@@ -1286,7 +1350,7 @@ function renderOrders(tasks){
     el.dataset.id=t.id;
     if(!t.side && (!(S.seenOrd||{})[t.id] || flying===String(t.id))) el.classList.add('incoming');
     el.innerHTML=`${!t.side&&!(S.readOrd||{})[t.id]?'<i class="opip" title="New story"></i>':''}<div class="who"><span class="av">${CAST[t.who].av}</span><span>${t.lucky?'🍀 Lucky':CAST[t.who].name}</span></div>
-      <div class="needs">${t.need.map(([k,l],j)=>`<span class="need${st.have[j]?' have':''}${CHAINS[k].tile?' tile':''}">${CHAINS[k].items[l-1].e}${st.have[j]?'<i>✓</i>':''}</span>`).join('')}${t.wheel?`<span class="need wh${st.wok?' have':''}">💡<small>${Math.min(wheelDone(),t.wheel)}/${t.wheel}</small>${st.wok?'<i>✓</i>':''}</span>`:''}${t.cards?`<span class="need wh${st.cok?' have':''}">${DW.icon}<small>${Math.min(deckDone(),t.cards)}/${t.cards}</small>${st.cok?'<i>✓</i>':''}</span>`:''}${t.sales?`<span class="need wh${st.sok?' have':''}">${CAST.S.av}<small>${Math.min(salesFor(t),t.sales)}/${t.sales}</small>${st.sok?'<i>✓</i>':''}</span>`:''}</div>
+      <div class="needs">${t.need.map(([k,l],j)=>`<span class="need${st.have[j]?' have':''}${CHAINS[k].tile?' tile':''}">${CHAINS[k].items[l-1].e}${st.have[j]?'<i>✓</i>':''}</span>`).join('')}${t.wheel?`<span class="need wh${st.wok?' have':''}">💡<small>${Math.min(wheelDone(),t.wheel)}/${t.wheel}</small>${st.wok?'<i>✓</i>':''}</span>`:''}${t.cards?`<span class="need wh${st.cok?' have':''}">${DW.icon}<small>${Math.min(deckDone(),t.cards)}/${t.cards}</small>${st.cok?'<i>✓</i>':''}</span>`:''}${t.bottles?`<span class="need wh${st.bok?' have':''}">${BT.icon||'🍾'}<small>${Math.min(btDone(),t.bottles)}/${t.bottles}</small>${st.bok?'<i>✓</i>':''}</span>`:''}${t.pay?`<span class="need wh${st.pok?' have':''}">🪙<small>${t.pay}</small>${st.pok?'<i>✓</i>':''}</span>`:''}${t.sales?`<span class="need wh${st.sok?' have':''}">${CAST.S.av}<small>${Math.min(salesFor(t),t.sales)}/${t.sales}</small>${st.sok?'<i>✓</i>':''}</span>`:''}</div>
       <div class="act${st.ready&&!t.side?' rd':''}">${st.ready?(t.side?'Hand over':'✓ Ready'):(t.side?t.rw:taskRewards(t)).map(([k,l])=>CHAINS[k].items[l-1].e).join(' ')}</div>`;
     // tap the card for details; only the green "Hand over" strip delivers
     // story orders only hand over from their details popup; side orders can still go from the strip
@@ -1308,6 +1372,12 @@ function renderInfo(){
   const it=c.it, d=def(it), ch=CHAINS[it.k];
   if(it.wrap){ box.innerHTML=`<div class="big">🎁</div><div class="txt"><div class="nm">A present</div><div class="ds">${T.presentDesc} Tap to open it.</div></div>`; return; }
   let ds='';
+  if(ch.bottles){ const st=btState(it), w=st==='want'?CHAINS[it.want[0]].items[it.want[1]-1]:null;
+    const line = st==='want' ? `Wants ${w.e} ${w.n}. Drop one on ${BT.him||'it'} for the next ${(BT.one||'bottle').toLowerCase()}.` : st==='away' ? `${BT.awayShort||'Away'}: back in ${fmt(Math.ceil((it.back-now())/1000))}.` : st==='stuck' ? (BT.stuckShort||'Not yet: more come as the story goes on')+'.' : (BT.doneShort||'Every bottle is home.');
+    box.innerHTML=`<div class="big">${d.e}</div><div class="txt"><div class="nm">${d.n}<small>${BT.icon||'🍾'} ${btDone()}/${BT_N}</small></div><div class="ds">${line}</div></div><div class="btns"><button class="sbtn" id="btRead">${BT.readLabel||'Read'}</button></div>`;
+    $('btRead').onclick=()=>openModal(`<h2>${BT.title||'🍾 Bottles'}</h2>${btListHtml()}<details class="howto"><summary>How it works</summary><p>${(BT.how||['Give the visitor what it wants for the next page','Pages come in order','Story orders need pages read']).map(x=>'• '+x).join('<br>')}<br>• Up to ${BT.ahead===undefined?2:BT.ahead} ahead of what the story has asked for</p></details><div class="row-btns"><button class="bigbtn" onclick="closeModal()">Close</button></div>`);
+    return;
+  }
   if(ch.deck){
     box.innerHTML=`<div class="big">${d.e}</div><div class="txt"><div class="nm">${d.n}<small>${DW.icon} ${deckDone()}/${DECK_N} ${DW.read}</small></div><div class="ds">Tap to open. Next ${DW.reading} 🪙 ${deckPrice()}. ${DW.how[3]}.</div></div><div class="btns"><button class="sbtn" id="dOpen">${DW.open}</button></div>`;
     $('dOpen').onclick=()=>openDeck(sel); return;
@@ -1540,6 +1610,7 @@ function journalHtml(){
   html+= lore || `<p style="color:var(--muted)">${T.loreEmpty}</p>`;
   /* a secret item (one no order asks for) keeps its lore in the journal once found */
   Object.keys(CHAINS).forEach(k=>CHAINS[k].items.forEach((d,j)=>{ if(d.secret&&d.lore&&S.disc[key(k,j+1)]) html+=`<h3>${d.loreTitle||d.n}</h3><div class="lore"><span>${d.e}</span><div><b>${d.n}</b>${d.lore}</div></div>`; }));
+  if(BT_N && btDone()>0){ html+=`<h3>${BT.title||'🍾 Bottles'} <span style="color:var(--muted);font-weight:400;font-size:13px">${btDone()}/${BT_N}</span></h3>`+btListHtml(); }
   if(deckDone()>0){
     html+=`<h3>${DK.title||'🃏 The Cards'} <span style="color:var(--muted);font-weight:400;font-size:13px">${deckDone()}/${DECK_N}</span></h3>`;
     html+=(S.deck||[]).map(j=>{ const c=DK.cards[j]; return `<div class="lore"><span>${c.e}</span><div><b>${c.num} · ${c.n}</b><br>${c.story.map(l=>l[1]).join(' ')}</div></div>`; }).join('');
